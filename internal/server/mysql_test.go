@@ -673,6 +673,12 @@ func TestMySQLJoinPreservesExistingMembers(t *testing.T) {
 	}
 	host.http("POST", "/rooms", nil, http.StatusCreated, &made)
 	room := made.Room
+	if len(room.Members) != 1 || room.Members[0].ID != host.auth.Player.ID {
+		t.Fatal("created room should contain only the host")
+	}
+	// Capture the original seat before decoding another response. JSON decoding
+	// can reuse a slice's backing array; after join, members are sorted by seat.
+	hostSeat := room.Members[0].Seat
 	trigger := "test_guard_" + strings.ReplaceAll(uuid(), "-", "")
 	if _, err := s.db.Exec(fmt.Sprintf(`CREATE TRIGGER %s BEFORE DELETE ON room_members FOR EACH ROW
   BEGIN IF OLD.room_id='%s' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='unexpected member deletion'; END IF; END`, trigger, room.ID)); err != nil {
@@ -680,8 +686,10 @@ func TestMySQLJoinPreservesExistingMembers(t *testing.T) {
 	}
 	t.Cleanup(func() { _, _ = s.db.Exec("DROP TRIGGER IF EXISTS " + trigger) })
 
-	joiner.http("POST", "/rooms/join", joinBody{Code: room.Code}, http.StatusOK, &made)
-	hostSeat := room.Members[0].Seat
+	var joined struct {
+		Room RoomView `json:"room"`
+	}
+	joiner.http("POST", "/rooms/join", joinBody{Code: room.Code}, http.StatusOK, &joined)
 	getSeat := func(player string) int {
 		t.Helper()
 		var seat int
@@ -690,8 +698,11 @@ func TestMySQLJoinPreservesExistingMembers(t *testing.T) {
 		}
 		return seat
 	}
-	if getSeat(host.auth.Player.ID) != hostSeat || len(made.Room.Members) != 2 {
-		t.Fatal("join did not preserve the host and add exactly one member")
+	actualHostSeat := getSeat(host.auth.Player.ID)
+	joinerSeat := getSeat(joiner.auth.Player.ID)
+	if actualHostSeat != hostSeat || joinerSeat == hostSeat || len(joined.Room.Members) != 2 {
+		t.Fatalf("join membership mismatch: original host seat=%d actual host seat=%d joiner seat=%d members=%d",
+			hostSeat, actualHostSeat, joinerSeat, len(joined.Room.Members))
 	}
 	if _, err := s.db.Exec("DROP TRIGGER " + trigger); err != nil {
 		t.Fatal(err)
