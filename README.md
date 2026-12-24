@@ -45,3 +45,5 @@ On Android, use your browser’s **Install app** or **Add to Home screen** comma
 - [PWA setup and troubleshooting](docs/PWA_SETUP.md)
 - [Frontend architecture](docs/FRONTEND_ARCHITECTURE.md)
 - [Frontend test report](docs/FRONTEND_TEST_REPORT.md)
+
+See the [table, artwork, sound and visual audit guide](docs/Omi_UI.md) for the redesigned client, optional sound assets, and screenshot tests.

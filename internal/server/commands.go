@@ -45,19 +45,21 @@ func (s *Server) currentID(ctx context.Context, player string) (string, error) {
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", missing
 	}
-	return id, err
+	return id, databaseStep("room_members.find_current", err)
 }
 
 func (s *Server) commandRoom(ctx context.Context, c command) (string, error) {
-	var id string
+	var id, step string
 	var err error
 	switch {
 	case c.Kind == "room.join":
+		step = "rooms.find_by_code"
 		if !codePattern.MatchString(c.Code) {
 			return "", invalid("invalid_room_code")
 		}
 		err = s.db.QueryRowContext(ctx, "SELECT id FROM rooms WHERE active_code=?", c.Code).Scan(&id)
 	case c.Game != "":
+		step = "games.find_room"
 		err = s.db.QueryRowContext(ctx, "SELECT room_id FROM games WHERE id=?", c.Game).Scan(&id)
 	default:
 		if !idPattern.MatchString(c.Room) {
@@ -68,7 +70,7 @@ func (s *Server) commandRoom(ctx context.Context, c command) (string, error) {
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", missing
 	}
-	return id, err
+	return id, databaseStep(step, err)
 }
 
 func previous(ctx context.Context, q queryer, player, request string, fingerprint []byte) (receipt, bool, error) {
@@ -81,7 +83,7 @@ func previous(ctx context.Context, q queryer, player, request string, fingerprin
 		return receipt{}, false, nil
 	}
 	if err != nil {
-		return receipt{}, false, err
+		return receipt{}, false, databaseStep("action_receipts.lookup", err)
 	}
 	if !bytes.Equal(old, fingerprint) {
 		return receipt{}, false, conflict("request_id_reused")
@@ -134,13 +136,13 @@ func (s *Server) execute(ctx context.Context, i identity, c command, request, co
 	if c.Kind == "room.join" {
 		p, err := s.player(ctx, i.Player)
 		if err != nil {
-			return receipt{}, err
+			return receipt{}, databaseStep("players.load_joiner", err)
 		}
-		return s.change(ctx, id, i.Player, request, fingerprint, func(r *room, now time.Time) ([]game.Event, error) {
+		return s.change(ctx, id, c.Kind, i.Player, request, fingerprint, func(r *room, now time.Time) ([]game.Event, error) {
 			return s.join(r, p, now)
 		})
 	}
-	return s.change(ctx, id, i.Player, request, fingerprint, func(r *room, now time.Time) ([]game.Event, error) {
+	return s.change(ctx, id, c.Kind, i.Player, request, fingerprint, func(r *room, now time.Time) ([]game.Event, error) {
 		return s.apply(r, i.Player, c, now)
 	})
 }
@@ -174,8 +176,8 @@ func (s *Server) createRoom(ctx context.Context, player string, settings *game.S
 			return receipt{}, err
 		}
 		r.Code = fmt.Sprintf("%06d", n)
-		collision, err := s.insertRoom(ctx, r, player, request, fingerprint, result)
-		if collision {
+		err = s.insertRoom(ctx, r, player, request, fingerprint, result)
+		if errors.Is(err, roomCodeCollision) {
 			continue
 		}
 		if err != nil {
@@ -187,38 +189,54 @@ func (s *Server) createRoom(ctx context.Context, player string, settings *game.S
 	return receipt{}, unavailable
 }
 
-func (s *Server) insertRoom(ctx context.Context, r *room, player, request string, fingerprint []byte, result receipt) (bool, error) {
-	defer s.observeDatabase(time.Now())
-	tx, err := s.begin(ctx)
-	if err != nil {
-		return false, err
-	}
-	defer tx.Rollback()
-	if err = saveRoom(ctx, tx, r, true); err != nil {
-		return duplicate(err), err
-	}
-	if err = saveMembers(ctx, tx, r); err != nil {
-		return false, err
-	}
-	if err = saveReceipt(ctx, tx, player, request, fingerprint, result, r.Created); err != nil {
-		return false, err
-	}
-	return false, tx.Commit()
+var roomCodeCollision = errors.New("room code collision")
+
+func (s *Server) insertRoom(ctx context.Context, r *room, player, request string, fingerprint []byte, result receipt) error {
+	return s.roomTransaction(ctx, "room.create", func(tx *sql.Tx) error {
+		if err := saveRoom(ctx, tx, r, true); err != nil {
+			if duplicate(err) {
+				return roomCodeCollision
+			}
+			return databaseStep("rooms.insert", err)
+		}
+		if err := saveMembers(ctx, tx, r, nil); err != nil {
+			return err
+		}
+		return databaseStep("action_receipts.insert", saveReceipt(ctx, tx, player, request, fingerprint, result, r.Created))
+	})
 }
 
-func (s *Server) change(ctx context.Context, id, player, request string, fingerprint []byte,
+type roomChange struct {
+	result     receipt
+	room       *room
+	oldMembers []member
+	events     []event
+}
+
+func (s *Server) change(ctx context.Context, id, operation, player, request string, fingerprint []byte,
 	apply func(*room, time.Time) ([]game.Event, error)) (receipt, error) {
 	unlock := s.roomLocks.lock(id)
 	defer unlock()
-	defer s.observeDatabase(time.Now())
-	tx, err := s.begin(ctx)
+	var change roomChange
+	err := s.roomTransaction(ctx, operation, func(tx *sql.Tx) error {
+		var err error
+		change, err = s.persistChange(ctx, tx, id, player, request, fingerprint, apply)
+		return err
+	})
 	if err != nil {
 		return receipt{}, err
 	}
-	defer tx.Rollback()
+	if len(change.events) > 0 {
+		s.publish(change.room, change.events, change.oldMembers)
+	}
+	return change.result, nil
+}
+
+func (s *Server) persistChange(ctx context.Context, tx *sql.Tx, id, player, request string, fingerprint []byte,
+	apply func(*room, time.Time) ([]game.Event, error)) (roomChange, error) {
 	r, err := loadRoom(ctx, tx, id, true)
 	if err != nil {
-		return receipt{}, err
+		return roomChange{}, databaseStep("rooms.load_for_update", err)
 	}
 	oldMembers := slices.Clone(r.Members)
 	var oldGame string
@@ -228,14 +246,11 @@ func (s *Server) change(ctx context.Context, id, player, request string, fingerp
 	now := time.Now().UTC()
 	events, err := apply(r, now)
 	if err != nil {
-		return receipt{}, err
+		return roomChange{}, err
 	}
 	result := receipt{Room: r.ID, RoomVersion: r.Version}
 	if r.Match != nil {
 		result.Game, result.Version = r.Match.ID, r.Match.Version
-	}
-	if len(events) == 0 && request == "" {
-		return result, nil
 	}
 	var outgoing []event
 	if len(events) > 0 {
@@ -247,30 +262,22 @@ func (s *Server) change(ctx context.Context, id, player, request string, fingerp
 			result.Version = r.Match.Version
 			outgoing = wrapEvents(r, events)
 			if err = saveMatch(ctx, tx, r, oldGame != r.Match.ID, outgoing); err != nil {
-				return receipt{}, err
+				return roomChange{}, databaseStep("match.save", err)
 			}
 		} else {
 			outgoing = wrapEvents(r, events)
 		}
 		if err = saveRoom(ctx, tx, r, false); err != nil {
-			return receipt{}, err
+			return roomChange{}, databaseStep("rooms.update", err)
 		}
-		if !slices.Equal(oldMembers, r.Members) {
-			if err = saveMembers(ctx, tx, r); err != nil {
-				return receipt{}, err
-			}
+		if err = saveMembers(ctx, tx, r, oldMembers); err != nil {
+			return roomChange{}, err
 		}
 	}
 	if err = saveReceipt(ctx, tx, player, request, fingerprint, result, now); err != nil {
-		return receipt{}, err
+		return roomChange{}, databaseStep("action_receipts.insert", err)
 	}
-	if err = tx.Commit(); err != nil {
-		return receipt{}, err
-	}
-	if len(outgoing) > 0 {
-		s.publish(r, outgoing, oldMembers)
-	}
-	return result, nil
+	return roomChange{result, r, oldMembers, outgoing}, nil
 }
 
 func wrapEvents(r *room, events []game.Event) []event {

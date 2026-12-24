@@ -1,0 +1,125 @@
+import { expect, test, type Page } from 'playwright/test'
+import type { Game, Room } from '../../src/protocol'
+
+const url = process.env.OMI_VISUAL_URL
+test.use({ baseURL: url })
+test.skip(!url, 'Set OMI_VISUAL_URL to a running development or integrated frontend.')
+
+const uid = (n: number) => `10000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+const settings = { target_tokens: 10 as const, tie_bonus: 'accumulate' as const }
+const roomId = uid(12)
+const gameId = uid(13)
+const players = ['Nimali', 'Kavi', 'Amal', 'Devi'].map((display_name, seat) => ({
+  player_id: uid(seat + 20), display_name, seat, team: (seat % 2) as 0 | 1, connected: true,
+  ready: seat !== 3, rematch_accepted: seat === 2,
+}))
+const hand = ['KS', 'QD', 'JC', '10H', '9S', '8D', '7H', 'AS']
+type Scene = 'guest' | 'home' | 'lobby' | 'first-deal' | 'trump' | 'hand' | 'played' | 'paused' | 'result'
+async function visualFixture(page: Page, scene: Scene, local: number) {
+  const me = players[local]
+  const now = Date.now()
+  const isMatch = !['guest', 'home', 'lobby'].includes(scene)
+  const phase: Game['public']['phase'] = scene === 'paused' ? 'PAUSED' : scene === 'result' ? 'MATCH_COMPLETED' :
+    scene === 'first-deal' || scene === 'trump' ? 'SELECTING_TRUMP' : 'PLAYING'
+  const count = phase === 'SELECTING_TRUMP' ? 4 : phase === 'MATCH_COMPLETED' ? 0 : 8
+  const state: Game = {
+    game_id: gameId, room_id: roomId, state_version: 1, rules_version: 'omi-1', started_at: new Date(now).toISOString(),
+    turn_deadline: phase !== 'PAUSED' && phase !== 'MATCH_COMPLETED' ? new Date(now + 40000).toISOString() : undefined,
+    recovery_deadline: phase === 'PAUSED' ? new Date(now + 60000).toISOString() : undefined,
+    completed_at: phase === 'MATCH_COMPLETED' ? new Date(now).toISOString() : undefined,
+    players: players.map(p => ({ ...p, connected: scene !== 'paused' || p.seat !== (local + 1) % 4 })),
+    public: {
+      phase, dealer_seat: (local + 2) % 4, turn_seat: scene === 'first-deal' || scene === 'paused' ? (local + 1) % 4 : local,
+      hand_number: 2, trick_number: count === 4 ? 1 : 3, trump_suit: count === 4 ? undefined : 'H',
+      card_counts: [count, count, count, count], settings, tricks_won: [2, 1],
+      current_trick: scene === 'played' ? [{ seat: (local + 2) % 4, card_id: 'AC' }, { seat: (local + 3) % 4, card_id: '10C' }] : [],
+      scores: scene === 'result' ? [10, 7] : [4, 3],
+      tie_bonus: 1, winning_team: scene === 'result' ? 0 : undefined,
+    },
+    private: { hand: hand.slice(0, count), legal_cards: count === 8 && phase === 'PLAYING' ? hand : [], can_select_trump: scene === 'trump' },
+  }
+  const room: Room = {
+    room_id: roomId, room_code: '042791', host_player_id: me.player_id, room_version: 1, settings,
+    status: isMatch ? scene === 'result' ? 'COMPLETED' : 'IN_PROGRESS' : 'WAITING',
+    phase: isMatch ? phase : 'WAITING_FOR_PLAYERS', members: state.players, game_id: isMatch ? gameId : undefined,
+  }
+  if (scene !== 'guest') await page.addInitScript(() => {
+    localStorage.setItem('omi.refresh.v1', JSON.stringify({ token: 'visual-fixture', expires: Date.now() + 3_600_000 }))
+  })
+  await page.route('**/api/v1/**', async route => {
+    const path = new URL(route.request().url()).pathname
+    switch (path) {
+      case '/api/v1/auth/refresh':
+        return route.fulfill({ json: { data: {
+          player: me, access_token: 'visual-access', refresh_token: 'visual-refresh',
+          access_expires_at: new Date(now + 900000).toISOString(), refresh_expires_at: new Date(now + 3600000).toISOString(),
+        } } })
+      case '/api/v1/ws/ticket':
+        return route.fulfill({ json: { data: { ticket: 'visual-ticket', expires_at: new Date(now + 30000).toISOString() } } })
+      case '/api/v1/rooms/current':
+        if (scene === 'guest' || scene === 'home') break
+        return route.fulfill({ json: { data: room } })
+      case `/api/v1/games/${gameId}/state`:
+        return route.fulfill({ json: { data: state } })
+    }
+    return route.fulfill({ status: 404, json: { error: { code: 'not_found' } } })
+  })
+  if (scene !== 'guest') await page.routeWebSocket('**/api/v1/ws?ticket=*', ws => {
+    ws.send(JSON.stringify({ protocol_version: 1, type: 'connection.established', event_id: uid(99),
+      server_time: new Date().toISOString(), payload: { player_id: me.player_id,
+        access_expires_at: new Date(Date.now() + 900000).toISOString(), heartbeat_interval_ms: 15000 } }))
+  })
+  await page.goto(scene === 'guest' || scene === 'home' ? '/' : '/table')
+  if (isMatch && scene !== 'result') await expect(page.locator('.game-page')).toHaveAttribute('data-phase', phase)
+  else if (scene === 'result') await expect(page.getByRole('heading', { name: local % 2 ? 'Defeat' : 'Victory' })).toBeVisible()
+  else if (scene === 'lobby') await expect(page.getByTestId('room-code')).toHaveText('042791')
+  else if (scene === 'guest') await expect(page.getByLabel('Display name')).toBeVisible()
+  else await expect(page.getByRole('button', { name: 'Create room' })).toBeEnabled()
+  return state
+}
+
+const sizes = [
+  [360, 800], [390, 844], [412, 915], [800, 360], [844, 390], [915, 412], [1280, 720], [1920, 1080],
+]
+test.describe('deterministic frontend visual fixtures', () => {
+  test.use({ reducedMotion: 'reduce', serviceWorkers: 'block' })
+  for (const [index, [width, height]] of sizes.entries()) {
+    test(`@visual table ${width} × ${height}, seat ${index % 4}`, async ({ page }, info) => {
+      await page.setViewportSize({ width, height })
+      const local = index % 4
+      await visualFixture(page, index === 3 || index === 4 ? 'played' : 'hand', local)
+      const bottom = page.locator('.seat-bottom')
+      await expect(bottom).toHaveAttribute('data-seat', String(local))
+      for (const [offset, place] of ['bottom', 'right', 'top', 'left'].entries()) {
+        await expect(page.locator(`.seat-${place}`)).toHaveAttribute('data-seat', String((local + offset) % 4))
+      }
+      await expect(page.locator('.hand-button:enabled')).toHaveCount(8)
+      await expect(page.locator('.backs .card-back')).toHaveCount(24)
+      await expect.poll(() => page.locator('.hand .court-art').evaluateAll(imgs => imgs.length === 3 && imgs.every(img => (img as HTMLImageElement).naturalWidth > 0))).toBe(true)
+      const bounds = await page.locator('.hand-button').evaluateAll(buttons => buttons.map(button => {
+        const { left, right, top, bottom } = button.getBoundingClientRect()
+        return { left, right, top, bottom }
+      }))
+      expect(bounds.every(b => b.left >= 0 && b.right <= width && b.top >= 0 && b.bottom <= height)).toBe(true)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+      if (width > height) expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1)).toBe(true)
+      await page.screenshot({ path: info.outputPath('table.png') })
+    })
+  }
+  for (const scene of ['guest', 'home', 'lobby', 'first-deal', 'trump', 'played', 'paused', 'result'] as const) {
+    test(`@visual ${scene}`, async ({ page }, info) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await visualFixture(page, scene, 0)
+      if (scene === 'trump') await expect(page.getByRole('button', { name: 'Spades' })).toBeEnabled()
+      if (scene === 'played') await expect(page.locator('.trick .card-face')).toHaveCount(2)
+      if (scene === 'paused') await expect(page.locator('.hand-button:enabled')).toHaveCount(0)
+      if (scene === 'home') {
+        await page.getByRole('button', { name: 'Mute sound' }).click()
+        await page.reload()
+        await expect(page.getByRole('button', { name: 'Enable sound' })).toBeVisible()
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+      await page.screenshot({ path: info.outputPath(`${scene}.png`) })
+    })
+  }
+})

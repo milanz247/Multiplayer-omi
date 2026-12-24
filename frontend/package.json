@@ -11,8 +11,9 @@
     "build": "npm run typecheck && vite build",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src tests",
-    "test": "vitest run tests/auth.test.ts tests/protocol.test.tsx tests/proxy.test.ts",
-    "test:e2e": "playwright test"
+    "test": "vitest run tests/auth.test.ts tests/protocol.test.tsx tests/proxy.test.ts tests/deck.test.tsx",
+    "test:e2e": "playwright test",
+    "test:visual": "playwright test visual.spec.ts"
   },
   "dependencies": {
     "motion": "15.0.3",

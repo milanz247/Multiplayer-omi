@@ -15,6 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/go-sql-driver/mysql"
 	"golang.org/x/time/rate"
 	"omi/internal/config"
 )
@@ -91,7 +92,7 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	return s.hub.shutdown(ctx)
 }
 
-func (s *Server) report(operation string, err error) {
+func (s *Server) report(operation string, err error, attrs ...any) {
 	if err == nil || errors.Is(err, context.Canceled) {
 		return
 	}
@@ -99,7 +100,21 @@ func (s *Server) report(operation string, err error) {
 		return
 	}
 	s.metrics.dbErrors.Add(1)
-	s.log.Error("backend operation failed", "operation", operation, "error_type", fmt.Sprintf("%T", err))
+	s.logDatabaseError(slog.LevelError, "backend operation failed", operation, err, attrs...)
+}
+
+func (s *Server) logDatabaseError(level slog.Level, message, operation string, err error, attrs ...any) {
+	attrs = append(attrs, "operation", operation, "error_type", fmt.Sprintf("%T", err))
+	var step *databaseStepError
+	if errors.As(err, &step) {
+		attrs = append(attrs, "database_step", step.step)
+	}
+	var mysqlErr *mysql.MySQLError
+	if errors.As(err, &mysqlErr) {
+		attrs = append(attrs, "mysql_error_number", mysqlErr.Number, "sqlstate", string(mysqlErr.SQLState[:]))
+	}
+	// MySQL error text may include query parameter values. Log only metadata.
+	s.log.Log(context.Background(), level, message, attrs...)
 }
 
 func (s *Server) ip(r *http.Request) string {

@@ -65,7 +65,7 @@ func (s *simulation) boot(t *testing.T) {
 	cfg.Origins = s.origins
 	cfg.TrustProxy = true
 	cfg.Heartbeat = 5 * time.Second
-	s.app = New(cfg, s.db, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	s.app = New(cfg, s.db, slog.New(slog.NewJSONHandler(t.Output(), nil)))
 	if err := s.app.Recover(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,8 @@ func (p *simulatedPlayer) http(method, path string, body any, status int, out an
 	p.t.Helper()
 	actual, raw, err := p.request(method, path, body)
 	if err != nil || actual != status {
-		p.t.Fatalf("%s %s got %d want %d (%s) %v", method, path, actual, status, raw, err)
+		code, request := testHTTPError(raw)
+		p.t.Fatalf("%s %s got %d want %d (code=%s request_id=%s transport_error=%T)", method, path, actual, status, code, request, err)
 	}
 	if out != nil {
 		envelope := struct {
@@ -146,6 +147,15 @@ func (p *simulatedPlayer) http(method, path string, body any, status int, out an
 			p.t.Fatal(err)
 		}
 	}
+}
+
+func testHTTPError(raw []byte) (string, string) {
+	var response struct {
+		Error fault  `json:"error"`
+		ID    string `json:"request_id"`
+	}
+	_ = json.Unmarshal(raw, &response)
+	return response.Error.Code, response.ID
 }
 
 func (p *simulatedPlayer) connect() string {
@@ -300,7 +310,8 @@ func (s *simulation) lobby(t *testing.T, raceJoin bool) ([4]*simulatedPlayer, Ro
 				break
 			}
 			if status != 409 || time.Now().After(until) {
-				t.Fatalf("ready status %d: %s", status, raw)
+				code, request := testHTTPError(raw)
+				t.Fatalf("ready status %d: code=%s request_id=%s", status, code, request)
 			}
 			time.Sleep(10 * time.Millisecond)
 		}
@@ -632,5 +643,156 @@ func TestMySQLBrowserGuestAndUpgrade(t *testing.T) {
 			}
 			upgrade(origin, http.StatusUnauthorized)
 		})
+	}
+}
+
+// A join must not delete an existing member even for a moment. The trigger
+// makes the former bulk DELETE fail deterministically without changing the
+// production schema or relying on a particular InnoDB lock schedule.
+func TestMySQLJoinPreservesExistingMembers(t *testing.T) {
+	s := mysqlTest(t)
+	host, joiner := s.player(t), s.player(t)
+	var made struct {
+		Room RoomView `json:"room"`
+	}
+	host.http("POST", "/rooms", nil, http.StatusCreated, &made)
+	room := made.Room
+	trigger := "test_guard_" + strings.ReplaceAll(uuid(), "-", "")
+	if _, err := s.db.Exec(fmt.Sprintf(`CREATE TRIGGER %s BEFORE DELETE ON room_members FOR EACH ROW
+  BEGIN IF OLD.room_id='%s' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='unexpected member deletion'; END IF; END`, trigger, room.ID)); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = s.db.Exec("DROP TRIGGER IF EXISTS " + trigger) })
+
+	joiner.http("POST", "/rooms/join", joinBody{Code: room.Code}, http.StatusOK, &made)
+	hostSeat := room.Members[0].Seat
+	getSeat := func(player string) int {
+		t.Helper()
+		var seat int
+		if err := s.db.QueryRow("SELECT seat_number FROM room_members WHERE room_id=? AND player_id=?", room.ID, player).Scan(&seat); err != nil {
+			t.Fatal(err)
+		}
+		return seat
+	}
+	if getSeat(host.auth.Player.ID) != hostSeat || len(made.Room.Members) != 2 {
+		t.Fatal("join did not preserve the host and add exactly one member")
+	}
+	if _, err := s.db.Exec("DROP TRIGGER " + trigger); err != nil {
+		t.Fatal(err)
+	}
+
+	for range 2 {
+		s.player(t).http("POST", "/rooms/join", joinBody{Code: room.Code}, http.StatusOK, &made)
+	}
+	var reordered [4]string
+	for _, member := range made.Room.Members {
+		reordered[(member.Seat+1)%4] = member.ID
+	}
+	host.http("POST", "/rooms/"+room.ID+"/teams/assign", seatsBody{Seats: reordered[:]}, http.StatusOK, nil)
+	host.http("GET", "/rooms/"+room.ID, nil, http.StatusOK, &made.Room)
+	if len(made.Room.Members) != len(reordered) {
+		t.Fatal("seat rotation lost a membership")
+	}
+	for _, member := range made.Room.Members {
+		if reordered[member.Seat] != member.ID || member.Team != member.Seat%2 {
+			t.Fatal("seat rotation did not preserve the requested teams")
+		}
+	}
+
+	otherHost := s.player(t)
+	otherHost.http("POST", "/rooms", nil, http.StatusCreated, &made)
+	status, response, err := joiner.request("POST", "/rooms/join", joinBody{Code: made.Room.Code})
+	code, _ := testHTTPError(response)
+	if err != nil || status != http.StatusConflict || code != "already_in_room" {
+		t.Fatalf("joining a second room returned status=%d code=%s error type=%T", status, code, err)
+	}
+}
+
+type lockTimeoutLog chan struct{}
+
+func (signal lockTimeoutLog) Write(data []byte) (int, error) {
+	if bytes.Contains(data, []byte(`"mysql_error_number":1205`)) &&
+		bytes.Contains(data, []byte(`"msg":"retrying room transaction"`)) {
+		select {
+		case signal <- struct{}{}:
+		default:
+		}
+	}
+	return len(data), nil
+}
+
+func TestMySQLRoomLockTimeoutRetriesJoin(t *testing.T) {
+	s := mysqlTest(t)
+	host, joiner := s.player(t), s.player(t)
+	var made struct {
+		Room RoomView `json:"room"`
+	}
+	host.http("POST", "/rooms", nil, http.StatusCreated, &made)
+	room := made.Room
+
+	// Use a separate database pool so only the retrying transactions see the
+	// one-second test timeout. The lock holder uses the original pool.
+	config, err := mysql.ParseDSN(os.Getenv("OMI_TEST_MYSQL_DSN"))
+	if err != nil {
+		t.Fatal("could not parse disposable MySQL DSN")
+	}
+	if config.Params == nil {
+		config.Params = map[string]string{}
+	}
+	config.Params["innodb_lock_wait_timeout"] = "1"
+	connector, err := mysql.NewConnector(config)
+	if err != nil {
+		t.Fatal("could not configure disposable MySQL connector")
+	}
+	db := sql.OpenDB(connector)
+	t.Cleanup(func() { db.Close() })
+	retrying := make(lockTimeoutLog, 1)
+	app := New(s.app.cfg, db, slog.New(slog.NewJSONHandler(io.MultiWriter(t.Output(), retrying), nil)))
+
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	holder, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer holder.Rollback()
+	var locked string
+	if err := holder.QueryRowContext(ctx, "SELECT id FROM rooms WHERE id=? FOR UPDATE", room.ID).Scan(&locked); err != nil {
+		t.Fatal(err)
+	}
+
+	request := uuid()
+	who := identity{Player: joiner.auth.Player.ID}
+	cmd := command{Kind: "room.join", Code: room.Code}
+	type joined struct {
+		result receipt
+		err    error
+	}
+	done := make(chan joined, 1)
+	go func() {
+		result, err := app.execute(ctx, who, cmd, request, "")
+		done <- joined{result, err}
+	}()
+	select {
+	case <-retrying:
+	case got := <-done:
+		t.Fatalf("join finished before MySQL reported a retryable timeout (error type %T)", got.err)
+	case <-ctx.Done():
+		t.Fatal("no MySQL lock timeout was reported")
+	}
+	if err := holder.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+	got := <-done
+	if got.err != nil || got.result.RoomVersion != room.Version+1 || got.result.Duplicate {
+		t.Fatalf("retry did not commit exactly one join (error type %T, version %d)", got.err, got.result.RoomVersion)
+	}
+	if duplicate, err := app.execute(ctx, who, cmd, request, ""); err != nil ||
+		!duplicate.Duplicate || duplicate.RoomVersion != got.result.RoomVersion {
+		t.Fatal("the successful retry did not preserve its action receipt")
+	}
+	var total int
+	if err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM room_members WHERE room_id=?", room.ID).Scan(&total); err != nil || total != 2 {
+		t.Fatal("the retry did not leave exactly two members")
 	}
 }

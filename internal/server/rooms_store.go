@@ -227,25 +227,59 @@ func saveRoom(ctx context.Context, tx *sql.Tx, r *room, create bool) error {
 	return err
 }
 
-func saveMembers(ctx context.Context, tx *sql.Tx, r *room) error {
-	if _, err := tx.ExecContext(ctx, "DELETE FROM room_members WHERE room_id=?", r.ID); err != nil {
-		return err
+// The caller holds the room row lock. Release the exact seats being vacated
+// before installing their replacements, since MySQL checks the seat index on
+// each statement and can't defer uniqueness until the end of a swap.
+func saveMembers(ctx context.Context, tx *sql.Tx, r *room, before []member) error {
+	previous := make(map[string]member, len(before))
+	next := make(map[string]member, len(r.Members))
+	for _, m := range r.Members {
+		next[m.ID] = m
+	}
+	for _, old := range before {
+		previous[old.ID] = old
+		if m, exists := next[old.ID]; exists && m.Seat == old.Seat {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, "DELETE FROM room_members WHERE room_id=? AND player_id=?", r.ID, old.ID); err != nil {
+			return databaseStep("room_members.delete", err)
+		}
 	}
 	for _, m := range r.Members {
 		var conn any
 		if m.Connected {
 			conn = m.Connection
 		}
+		old, exists := previous[m.ID]
+		if exists && old.Seat == m.Seat {
+			if old.Ready == m.Ready && old.Connection == m.Connection && old.Connected == m.Connected &&
+				old.Rematch == m.Rematch && sameDeadline(old.ReconnectBy, m.ReconnectBy) {
+				continue
+			}
+			if _, err := tx.ExecContext(ctx, `UPDATE room_members SET is_ready=?,connection_id=?,reconnect_by=?,rematch=?
+  WHERE room_id=? AND player_id=?`, m.Ready, conn, m.ReconnectBy, m.Rematch, r.ID, m.ID); err != nil {
+				return databaseStep("room_members.update", err)
+			}
+			continue
+		}
+
 		if _, err := tx.ExecContext(ctx, `INSERT INTO room_members
    (room_id,player_id,seat_number,is_ready,connection_id,reconnect_by,rematch,joined_at) VALUES (?,?,?,?,?,?,?,?)`,
 			r.ID, m.ID, m.Seat, m.Ready, conn, m.ReconnectBy, m.Rematch, m.Joined); err != nil {
-			if duplicate(err) {
+			if !exists && duplicate(err) {
 				return conflict("already_in_room")
 			}
-			return err
+			return databaseStep("room_members.insert", err)
 		}
 	}
 	return nil
+}
+
+func sameDeadline(a, b *time.Time) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.Equal(*b)
 }
 
 func duplicate(err error) bool {

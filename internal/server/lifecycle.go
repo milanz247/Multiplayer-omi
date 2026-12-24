@@ -24,7 +24,7 @@ func (s *Server) connectivity(ctx context.Context, player, connection string, co
 	if err != nil {
 		return err
 	}
-	_, err = s.change(ctx, id, "", "", nil, func(r *room, now time.Time) ([]game.Event, error) {
+	_, err = s.change(ctx, id, "room.connectivity", "", "", nil, func(r *room, now time.Time) ([]game.Event, error) {
 		return s.connectionChange(r, player, connection, connected, now), nil
 	})
 	return err
@@ -134,7 +134,7 @@ func (s *Server) Recover(ctx context.Context) error {
 			return nil
 		}
 		for _, id := range ids {
-			_, err = s.change(ctx, id, "", "", nil, func(r *room, now time.Time) ([]game.Event, error) {
+			_, err = s.change(ctx, id, "room.recover", "", "", nil, func(r *room, now time.Time) ([]game.Event, error) {
 				var events []game.Event
 				for _, m := range r.Members {
 					if m.Connected {
@@ -204,7 +204,7 @@ func (s *Server) sweep(ctx context.Context) {
 	for range min(4, len(ids)) {
 		group.Go(func() {
 			for id := range jobs {
-				_, err := s.change(deadline, id, "", "", nil, func(r *room, now time.Time) ([]game.Event, error) { return s.expireDue(r, now), nil })
+				_, err := s.change(deadline, id, "room.sweep", "", "", nil, func(r *room, now time.Time) ([]game.Event, error) { return s.expireDue(r, now), nil })
 				if err != nil {
 					s.report("scheduled_room_action", err)
 				}
@@ -276,12 +276,12 @@ func (s *Server) roomView(ctx context.Context, player, id string) (RoomView, err
 	}
 	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true, Isolation: sql.LevelRepeatableRead})
 	if err != nil {
-		return RoomView{}, err
+		return RoomView{}, databaseStep("room_view.begin", err)
 	}
 	defer tx.Rollback()
 	r, err := loadRoom(ctx, tx, id, false)
 	if err != nil {
-		return RoomView{}, err
+		return RoomView{}, databaseStep("room_view.load", err)
 	}
 	if r.index(player) < 0 {
 		return RoomView{}, missing

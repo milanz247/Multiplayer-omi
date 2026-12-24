@@ -205,7 +205,7 @@ func replyError(w http.ResponseWriter, err error) {
 }
 
 func (s *Server) failHTTP(w http.ResponseWriter, r *http.Request, err error) {
-	s.report("http", err)
+	s.report("http", err, "route", chi.RouteContext(r.Context()).RoutePattern(), "request_id", r.Context().Value(requestKey{}))
 	switch f := asFault(err); f.Status {
 	case 401, 403, 429:
 		s.log.Debug("request rejected", "request_id", r.Context().Value(requestKey{}), "code", f.Code)
