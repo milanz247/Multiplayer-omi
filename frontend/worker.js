@@ -1,7 +1,7 @@
 const CACHE = /* VERSION */ null
 const SHELL = /* ASSETS */ []
 const allow = new Set(SHELL)
-const isNavigation = pathname => pathname === '/' || pathname === '/table' ||
+const isNavigation = pathname => pathname === '/' || pathname === '/table' || pathname === '/practice' ||
   /^\/history(?:\/[0-9a-f-]{36})?$/.test(pathname)
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)))

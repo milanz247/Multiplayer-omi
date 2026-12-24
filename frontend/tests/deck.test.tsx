@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { Card, cardName, decodeDeckPreferences } from '../src/deck'
+import { Card, cardName, decodeDeckPreferences, faceAsset } from '../src/deck'
 import { decodeSoundPreferences } from '../src/sound'
 
 describe('OMI card faces', () => {
@@ -10,10 +10,9 @@ describe('OMI card faces', () => {
     for (const id of deck) {
       const html = renderToStaticMarkup(<Card card={id} />)
       expect(html).toContain(`aria-label="${cardName(id)}"`)
-      if (id.length === 3 || '789'.includes(id[0])) {
-        expect((html.match(/class="pip[ "]/g) ?? []).length).toBe(Number(id.slice(0, -1)))
-      }
-      if ('KQJ'.includes(id[0])) expect(html).toContain('class="court-art"')
+      expect(html).toContain('class="classic-card-art"')
+      expect(faceAsset(id)).toBeTruthy()
+      expect(html).toContain(faceAsset(id))
     }
   })
   it('renders a face-down card with no private identifier', () => {
@@ -28,11 +27,11 @@ describe('deck appearance', () => {
     expect(decodeDeckPreferences('{"face":"no","color":"url(x)","pattern":"no"}')).toEqual(decodeDeckPreferences(null))
     expect(decodeDeckPreferences('{broken')).toEqual(decodeDeckPreferences(null))
   })
-  it('renders each rank and suit court independently, with mirrored faces', () => {
-    const pictures = [...'SHDC'].flatMap(suit => [...'KQJ'].map(rank => renderToStaticMarkup(<Card card={rank + suit} />).match(/<svg[^>]*class="court-art"[\s\S]*?<\/svg>/)?.[0]))
-    expect(pictures.every(Boolean)).toBe(true)
-    expect(new Set(pictures).size).toBe(12)
-    expect(pictures.every(picture => picture?.includes('rotate(180 40 72)'))).toBe(true)
+  it('bundles distinct SVG files for all 32 cards and traditional backs', () => {
+    const ids = [...'SHDC'].flatMap(suit => ['A','K','Q','J','10','9','8','7'].map(rank => rank+suit))
+    expect(new Set(ids.map(faceAsset)).size).toBe(32)
+    expect(faceAsset('back-red')).toBeTruthy()
+    expect(faceAsset('back-blue')).toBeTruthy()
   })
   it('includes all original reversible back patterns without a private identifier', () => {
     const html = renderToStaticMarkup(<Card />)

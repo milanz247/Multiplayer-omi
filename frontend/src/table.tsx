@@ -64,8 +64,8 @@ export const Hand = memo(function Hand({ hand, legal, selected, disabled, choose
   </div>
 })
 
-const PlayerSeat = memo(function PlayerSeat({ player, place, count, turn, dealer, me, deal, dealDelay, dealFrom = [0, 14], clock }: {
-  player: p.Game['players'][number]; place: string; count: number; turn: boolean; dealer: boolean; me?: boolean; deal?: string; dealDelay?: number; dealFrom?: readonly [number, number]; clock?: ReactNode
+export const PlayerSeat = memo(function PlayerSeat({ player, place, count, turn, dealer, me, bot, deal, dealDelay, dealFrom = [0, 14], clock }: {
+  player: p.Game['players'][number]; place: string; count: number; turn: boolean; dealer: boolean; me?: boolean; bot?: boolean; deal?: string; dealDelay?: number; dealFrom?: readonly [number, number]; clock?: ReactNode
 }) {
   return <div className={`table-seat seat-${place} ${turn ? 'is-turn' : ''} ${player.connected ? '' : 'is-away'}`} data-seat={player.seat}>
     {!me && <div className="opponent-hand">
@@ -82,8 +82,8 @@ const PlayerSeat = memo(function PlayerSeat({ player, place, count, turn, dealer
     <div className="table-person">
       <Avatar name={player.display_name} />
       <span className="person-copy">
-        <strong title={player.display_name}>{me ? `${player.display_name} · ${tr('You')}` : player.display_name}</strong>
-        <small>{tr('Team')} {player.team ? 'B' : 'A'}{!player.connected ? tr(' · Offline') : turn ? tr(' · Turn') : ''}</small>
+        <strong title={player.display_name}>{me && player.display_name !== tr('You') ? `${player.display_name} · ${tr('You')}` : player.display_name}</strong>
+        <small>{tr('Team')} {player.team ? 'B' : 'A'}{bot ? (sinhala ? ' · බොට්' : ' · Bot') : ''}{!player.connected ? tr(' · Offline') : turn ? tr(' · Turn') : ''}</small>
       </span>
       {dealer && <span className="dealer" aria-label="Dealer" title="Dealer">D</span>}
       {clock}
@@ -91,7 +91,7 @@ const PlayerSeat = memo(function PlayerSeat({ player, place, count, turn, dealer
   </div>
 })
 
-const Score = memo(function Score({ tokens, tricks, target, carry, mine, final = false }: {
+export const Score = memo(function Score({ tokens, tricks, target, carry, mine, final = false }: {
   tokens: p.Game['public']['scores']; tricks: p.Game['public']['tricks_won']; target: number; carry: number; mine?: number; final?: boolean
 }) {
   return <div className="scoreboard" aria-label={final ? 'Final score in tokens' : 'Match score'}>

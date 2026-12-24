@@ -14,6 +14,7 @@ import './style.css'
 
 const motionFeatures = () => import('motion/react').then(mod => mod.domMax)
 
+const PracticePage = lazy(() => import('./practice').then(mod => ({ default: mod.PracticePage })))
 const Table = lazy(() => import('./table').then(mod => ({ default: mod.Table })))
 
 function usePage() {
@@ -104,8 +105,9 @@ function App() {
   if (!ready) return <LazyMotion features={motionFeatures}><MotionConfig reducedMotion="user"><Splash /></MotionConfig></LazyMotion>
   const table = path === '/table' && !!player
   const historyPath = /^\/history(?:\/([0-9a-f-]{36}))?$/.exec(path)
-  const playing = room?.status === 'IN_PROGRESS'
-  const tableScene = table && !!game
+  const practice = path === '/practice' && !room
+  const playing = room?.status === 'IN_PROGRESS' || practice
+  const tableScene = (table && !!game) || practice
   const home = () => go('/')
   const openTable = () => go('/table')
   const openHistory = (id?: string) => go(id ? '/history/' + id : '/history')
@@ -130,12 +132,12 @@ function App() {
       {pwa.update && <div className="update-banner">
         <button className="text-button" onClick={() => playing ? showUpdate(true) : pwa.activate()}>{tr('Update available')}</button>
       </div>}
-      {table && room ? room.game_id ?
+      {practice ? <Suspense fallback={<main className="shell loading" role="status">{tr('Loading table…')}</main>}><PracticePage home={home} name={player?.display_name} /></Suspense> : table && room ? room.game_id ?
         game ? <Suspense fallback={<main className="shell loading" role="status">{tr('Loading table…')}</main>}><Table key={game.game_id} room={room} game={game} home={home} history={() => openHistory(game.game_id)} /></Suspense> :
           <main className="shell loading"><p role="status">{tr('Restoring the table…')}</p><button className="button secondary" onClick={() => void action.run(synchronize)}>{tr('Retry')}</button><ErrorLine error={action.error} /></main>
         : <Lobby key={room.room_id} room={room} home={home} />
         : historyPath && player ? <MatchHistory key={path} id={historyPath[1]} back={room ? openTable : home} open={openHistory} />
-          : <Home key={player?.player_id ?? 'guest'} invite={invite} openTable={openTable} />}
+          : <Home key={player?.player_id ?? 'guest'} invite={invite} openTable={openTable} openPractice={()=>go('/practice')} />}
       {settings && player && <Dialog title={tr('Player settings')} close={() => showSettings(false)}>
         <NameForm initial={player.display_name} action={async name => { await rename(name); showSettings(false) }} label={tr('Save display name')} />
         <SoundSettings />

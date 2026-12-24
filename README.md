@@ -2,6 +2,10 @@
 
 An installable React PWA and Go/MySQL backend for four-player private Sri Lankan Omi. Seat numbers increase counterclockwise, teammates sit opposite, and the server validates every action and deals each hand privately.
 
+## Local Test Play
+
+From the home screen choose **Test Play · Play with 3 bots** (no guest login or online room required). Select a 5 or 10 token match. You play seat 0, with seat 2 as your bot partner and seats 1 and 3 as bot opponents. Practice uses the same two-stage deal, follow-suit, scoring and table components as the online rules; the local engine does not send game actions to the server or add records to match history. Opening settings pauses bot turns; leaving or refreshing ends the local practice session. Finish or leave any online room before starting practice. The traditional SVG deck is bundled locally under CC0 — see [asset source and license](frontend/src/assets/classic/SOURCE.md).
+
 ## Start locally
 
 1. Copy `.env.example` to `.env`.

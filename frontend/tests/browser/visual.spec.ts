@@ -95,7 +95,7 @@ test.describe('deterministic frontend visual fixtures', () => {
       }
       await expect(page.locator('.hand-button:enabled')).toHaveCount(8)
       await expect(page.locator('.backs .card-back')).toHaveCount(24)
-      await expect.poll(() => page.locator('.hand .court-art').evaluateAll(imgs => imgs.length === 3 && imgs.every(img => (img as HTMLImageElement).naturalWidth > 0))).toBe(true)
+      await expect.poll(() => page.locator('.hand .classic-card-art').evaluateAll(imgs => imgs.length === 8 && imgs.every(img => (img as HTMLImageElement).naturalWidth > 0))).toBe(true)
       const bounds = await page.locator('.hand-button').evaluateAll(buttons => buttons.map(button => {
         const { left, right, top, bottom } = button.getBoundingClientRect()
         return { left, right, top, bottom }

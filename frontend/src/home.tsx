@@ -17,7 +17,7 @@ export function Splash() {
     </m.div>
   </div>
 }
-export function Home({ invite, openTable }: { invite: string; openTable: () => void }) {
+export function Home({ invite, openTable, openPractice }: { invite: string; openTable: () => void; openPractice?: () => void }) {
   const [info, panel] = useState('')
   const [message, report] = useState('')
   const [rating, rate] = useState(() => { try { return Number(localStorage.getItem('omi.rating')) || 0 } catch { return 0 } })
@@ -49,7 +49,7 @@ export function Home({ invite, openTable }: { invite: string; openTable: () => v
           {invite && <p className="invite-note">You’re invited to room <strong>{invite}</strong>.</p>}
           {disabled ? <p>{tr('Reconnect to the internet to take a seat.')}</p> : <NameForm action={guest} label={tr('Enter the card room')} />}
         </div>}
-        <nav className="garden-links">{[say('Settings','සැකසුම්'),say('Help','උදව්'),say('Credits','නිර්මාණය')].map((label,i)=><button className="button secondary" key={label} onClick={()=>panel(String(i))}>{label}</button>)}</nav>
+        {openPractice && !current && <button className="button practice-entry full" onClick={openPractice}>{say("Test Play · Play with 3 bots","පුහුණු තරගය · බොට්ලා 3ක් සමඟ")}</button>}<nav className="garden-links">{[say('Settings','සැකසුම්'),say('Help','උදව්'),say('Credits','නිර්මාණය')].map((label,i)=><button className="button secondary" key={label} onClick={()=>panel(String(i))}>{label}</button>)}</nav>
         {info && <Dialog title={[say('Settings','සැකසුම්'),say('How to play','සෙල්ලම් කරන හැටි'),say('Credits','නිර්මාණය')][Number(info)]} close={()=>panel('')}>
           {info==='0'? <SoundSettings /> : info==='1'? <>
             <p>{say('Share the six-digit code with three friends. Sit opposite your partner. Everyone taps Ready, then the host starts.','යහළුවන් තිදෙනාට අංක හයේ කේතය යවන්න. හවුල්කරු ඉදිරිපස අසුනේ ඉඳිය යුතුයි. සැම දෙනා සූදානම් වූ පසු හිමිකරු තරගය අරඹයි.')}</p>
