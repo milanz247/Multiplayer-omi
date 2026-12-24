@@ -9,6 +9,8 @@ export function usePwa() {
   useEffect(() => {
     const life = new AbortController()
     const { signal } = life
+    const display = matchMedia('(display-mode: standalone)')
+    display.addEventListener('change', event => setInstalled(event.matches || Boolean((navigator as Navigator & { standalone?: boolean }).standalone)), { signal })
     addEventListener('beforeinstallprompt', event => { event.preventDefault(); setPrompt(event as InstallPrompt) }, { signal })
     addEventListener('appinstalled', () => { setInstalled(true); setPrompt(undefined) }, { signal })
     if (import.meta.env.PROD && 'serviceWorker' in navigator) {
@@ -27,7 +29,7 @@ export function usePwa() {
   }, [])
   return {
     installed, canPrompt: !!prompt, update: !!update,
-    install: async () => { if (prompt) { await prompt.prompt(); await prompt.userChoice; setPrompt(undefined) } },
+    install: async () => { if (prompt) { try { await prompt.prompt(); if ((await prompt.userChoice).outcome === 'accepted') setInstalled(true) } finally { setPrompt(undefined) } } },
     activate: () => {
       if (!update) return
       navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true })

@@ -8,7 +8,7 @@ import { Lobby } from './lobby'
 import * as p from './protocol'
 import { usePwa } from './pwa'
 import { begin, notify, recent, restart, synchronize, useStateSlice } from './state'
-import { Avatar, Dialog, ErrorLine, Icon, Mark, NameForm, SoundButton, SoundSettings, useAction } from './ui'
+import { Avatar, Dialog, ErrorLine, Icon, NameForm, SoundButton, SoundSettings, useAction } from './ui'
 import { listenForSoundGesture } from './sound'
 import './style.css'
 
@@ -84,6 +84,12 @@ function MatchHistory({ id, back, open }: { id?: string; back: () => void; open:
   </main>
 }
 function App() {
+  const [intro, setIntro] = useState(() => location.pathname === '/' && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+  useEffect(() => {
+    if (!intro) return
+    const timer = setTimeout(() => setIntro(false), 1150)
+    return () => clearTimeout(timer)
+  }, [intro])
   const ready = useStateSlice(s => s.ready)
   const player = useStateSlice(s => s.player)
   const network = useStateSlice(s => s.network)
@@ -102,7 +108,7 @@ function App() {
   const action = useAction()
   useEffect(begin, [])
   useEffect(listenForSoundGesture, [])
-  if (!ready) return <LazyMotion features={motionFeatures}><MotionConfig reducedMotion="user"><Splash /></MotionConfig></LazyMotion>
+  if (!ready || intro) return <LazyMotion features={motionFeatures}><MotionConfig reducedMotion="user"><Splash /></MotionConfig></LazyMotion>
   const table = path === '/table' && !!player
   const historyPath = /^\/history(?:\/([0-9a-f-]{36}))?$/.exec(path)
   const practice = path === '/practice' && !room
@@ -114,7 +120,7 @@ function App() {
   return <LazyMotion features={motionFeatures}><MotionConfig reducedMotion="user">
     <div className={`app ${tableScene && playing ? 'has-game' : ''}`}>
       {!tableScene && <header className="site-header"><div className="shell header-inner">
-        <button className="logo-button" onClick={home} aria-label="Omi home"><Mark /></button>
+        <button className="logo-button" onClick={home} aria-label="Omi home"><img className="home-icon" src="/icons/omi-192.png" alt="" />{sinhala ? "මුල් පිටුව" : "Home"}</button>
         <div className="header-actions">
           {!table && <button className="language-switch" onClick={switchLanguage} lang={sinhala ? 'en' : 'si'}>{sinhala ? 'English' : 'සිංහල'}</button>}
           {player && <>
@@ -123,7 +129,7 @@ function App() {
             <button className="settings-button" onClick={() => showSettings(true)} aria-label={tr('Settings')}><Avatar name={player.display_name} /><Icon name="settings" /></button>
           </>}
           <SoundButton />
-          {!pwa.installed && !playing && <button className="text-button install-nav" onClick={() => showInstall(true)}>{tr('Install app')}</button>}
+          {!pwa.installed && !playing && (table || historyPath) && <button className="text-button install-nav" onClick={() => showInstall(true)}>{tr('Install app')}</button>}
         </div>
       </div></header>}
       {!tableScene && network === 'offline' && <div className="connection-banner" role="status">{tr('You’re offline. Live multiplayer needs an internet connection.')}</div>}
@@ -137,7 +143,7 @@ function App() {
           <main className="shell loading"><p role="status">{tr('Restoring the table…')}</p><button className="button secondary" onClick={() => void action.run(synchronize)}>{tr('Retry')}</button><ErrorLine error={action.error} /></main>
         : <Lobby key={room.room_id} room={room} home={home} />
         : historyPath && player ? <MatchHistory key={path} id={historyPath[1]} back={room ? openTable : home} open={openHistory} />
-          : <Home key={player?.player_id ?? 'guest'} invite={invite} openTable={openTable} openPractice={()=>go('/practice')} />}
+          : <Home key={player?.player_id ?? 'guest'} invite={invite} openTable={openTable} openPractice={()=>go('/practice')} installApp={pwa.installed ? undefined : () => showInstall(true)} />}
       {settings && player && <Dialog title={tr('Player settings')} close={() => showSettings(false)}>
         <NameForm initial={player.display_name} action={async name => { await rename(name); showSettings(false) }} label={tr('Save display name')} />
         <SoundSettings />
@@ -149,7 +155,7 @@ function App() {
           })}>{tr('Sign out')}</button></div>
       </Dialog>}
       {install && <Dialog title={tr('Install OMI')} close={() => showInstall(false)}>
-        {pwa.canPrompt ? <button className="button primary" onClick={() => void pwa.install()}>{tr('Install on this device')}</button> :
+        {pwa.canPrompt ? <button className="button primary" onClick={() => void pwa.install().then(() => showInstall(false)).catch(() => notify(sinhala ? "ස්ථාපනය සඳහා බ්‍රවුසර මෙනුව භාවිත කරන්න." : "Use your browser menu to install OMI."))}>{tr('Install on this device')}</button> :
           <><p>{sinhala ? 'Android බ්‍රවුසරයේ මෙනුවෙන් Install app හෝ Add to Home screen තෝරන්න.' : 'On Android, open your browser menu and choose Install app or Add to Home screen when available.'}</p>
             <p>{sinhala ? 'iPhone එකේ Safari හරහා ඕමි විවෘත කර Share ඔබා Add to Home Screen තෝරන්න.' : 'On iPhone, open OMI in Safari, tap Share, then choose Add to Home Screen.'}</p></>}
       </Dialog>}

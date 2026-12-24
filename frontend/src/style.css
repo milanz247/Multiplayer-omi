@@ -628,3 +628,37 @@ dialog::backdrop { background: #09130ec9; }
  .game-page .seat-bottom .table-person { max-width:min(55vw,240px); }
  .game-page .seat-bottom .person-copy strong { max-width:13ch; }
 }
+
+/* Launch and Home */
+.splash { min-height:100dvh;background:radial-gradient(ellipse at 50% 40%,#16654e,#072e25 66%);color:#fff5da }
+.splash-content { gap:8px }
+.intro-art { width:min(54vw,32dvh,224px);filter:drop-shadow(0 12px 14px #001e1b66) }
+.intro-leaf { transform-origin:120px 172px;animation:arrive .6s cubic-bezier(.18,.8,.3,1) both }
+.splash-content strong { font:700 42px Georgia,serif;letter-spacing:.18em;padding-left:.18em }
+.intro-line { width:92px;height:3px;background:#ffe4a029;border-radius:4px;overflow:hidden }
+.intro-line::before { content:"";display:block;height:100%;background:#f4c372;animation:load-deck 1.1s infinite ease-in-out }
+@keyframes arrive { from{opacity:0;transform:translateY(38px) rotate(-16deg) scale(.74)} to{opacity:1;transform:none} }
+@keyframes load-deck { from{transform:translateX(-100%)} to{transform:translateX(100%)} }
+@media(prefers-reduced-motion:reduce){.intro-leaf,.intro-line::before {animation:none}}
+.app .logo-button {display:inline-flex;align-items:center;gap:8px;font-weight:700;white-space:nowrap}
+.home-icon,.phone-install img {border-radius:23%;box-shadow:0 2px 6px #0003}
+.home-icon {width:34px;height:34px}
+.app .header-inner {padding-block:8px;min-height:60px}
+.app .home {width:min(420px,calc(100% - 36px));padding-block:clamp(10px,3dvh,32px) 24px}
+.home-panel {gap:12px}
+.home-heading {gap:6px;margin-bottom:8px}
+.home-heading h1 {font-size:clamp(32px,5.6dvh,50px);letter-spacing:-.035em;text-shadow:0 2px 7px #00180844}
+.home .menu-deck {--card-w:clamp(64px,12dvh,105px)}
+.app .home .button {border-radius:16px;min-height:50px}
+.app .garden-links .button {background:transparent;box-shadow:none;border:0;min-height:44px;color:var(--muted)}
+.garden-links {border-top:1px solid #ffffff20;padding-top:6px}
+.phone-install {display:flex;align-items:center;text-align:left;gap:12px;padding:11px 14px;border-radius:16px;background:#00191038;border:1px solid #fff3;font-weight:700;line-height:1.45}
+.phone-install span {flex:1}
+.phone-install small {display:block;color:var(--muted);font-weight:400}
+.phone-install svg {color:var(--lime)}
+.phone-install:hover,.app .garden-links .button:hover {background:#ffffff14}
+.app .dialog-inner,.app .practice-setup {gap:14px}
+.app .dialog-inner fieldset + fieldset {border-top:1px solid #ffffff26;padding-top:12px}
+.app .lobby-actions {gap:10px;margin-top:16px}
+@media(max-width:380px){.app .header-inner{width:calc(100% - 16px);gap:4px}.app .logo-button{font-size:.8rem;gap:4px}.home-icon{width:28px;height:28px}.header-actions{justify-content:flex-end}}
+@media(max-height:540px) and (orientation:landscape){.home .menu-deck{--card-w:52px}.home-heading h1{font-size:26px}.app .home{padding-block:6px 18px}}

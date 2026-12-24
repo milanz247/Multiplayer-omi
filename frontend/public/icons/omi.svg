@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+<radialGradient id="felt" cx=".45" cy=".28" r=".8"><stop stop-color="#17745c"/><stop offset="1" stop-color="#032921"/></radialGradient>
+<linearGradient id="gold" x2=".6" y2="1"><stop stop-color="#fff0b5"/><stop offset=".6" stop-color="#f5bb55"/><stop offset="1" stop-color="#c37821"/></linearGradient>
+</defs>
+<path fill="url(#felt)" d="M0 0h512v512H0z"/>
+<g transform="rotate(-16 256 335)"><rect x="128" y="122" width="204" height="265" rx="24" fill="#941f30" stroke="#ffe7b0" stroke-width="10"/><path fill="#ffe7b0" d="m165 147 19 26-19 26-19-26z"/></g>
+<g transform="rotate(10 256 300)">
+<rect x="183" y="110" width="196" height="276" rx="23" fill="#05261f" opacity=".55"/>
+<rect x="179" y="100" width="196" height="276" rx="23" fill="#fff9e9"/>
+<path fill="#08392d" d="M277 157C254 193 201 212 201 254c0 41 48 54 69 22-1 21-12 37-24 45h62c-12-8-23-24-24-45 21 32 69 19 69-22 0-42-53-61-76-97Z"/>
+<path fill="url(#gold)" d="M277 208q-23 28 0 59 23-31 0-59m-42 21q1 35 35 40-4-31-35-40m84 0q-1 35-35 40 4-31 35-40"/>
+<path fill="#08392d" d="m205 119 12 17-12 17-12-17zm144 203 12 17-12 17-12-17z"/>
+</g></svg>
