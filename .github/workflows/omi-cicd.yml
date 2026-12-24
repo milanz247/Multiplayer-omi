@@ -135,4 +135,8 @@ jobs:
           chmod 600 "$sshdir/key" "$sshdir/known_hosts"
           ssh_args=(-T -p "$SSH_PORT" -i "$sshdir/key" -l "$SSH_USER" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$sshdir/known_hosts" -o ConnectTimeout=20 -o ServerAliveInterval=20 -o ServerAliveCountMax=3 "$SSH_HOST")
           ssh "${ssh_args[@]}" "bash -o pipefail -c 'gzip -dc | docker load'" < omi-image.tar.gz
-          ssh "${ssh_args[@]}" "bash -s -- '$GITHUB_SHA'" < scripts/deploy-cloudpanel.sh
+          # Buffer the script before executing it. Docker/Compose commands may read
+          # stdin, so sharing the shell's script stream can silently skip its tail.
+          ssh "${ssh_args[@]}" "bash -c 'set -e; script=\$(cat); exec bash -c \"\$script\" -- \"\$1\" </dev/null' -- '$GITHUB_SHA'" < scripts/deploy-cloudpanel.sh | tee "$sshdir/deploy.log"
+          # Fail closed if the remote script did not reach its final health-gated step.
+          grep -Fq "Deployed $GITHUB_SHA; database backup retained at " "$sshdir/deploy.log" || { echo "Deployment completion marker missing"; exit 1; }
