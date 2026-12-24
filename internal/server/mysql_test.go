@@ -458,10 +458,18 @@ func TestMySQLMultiplayerRecovery(t *testing.T) {
 		p.disconnect()
 	}
 	s.boot(t)
+	// Reconnect the current turn first: the match can resume while the other
+	// three seats are still offline. A PLAYING phase alone is not a barrier.
+	turn.connect()
+	waitHTTPPhase(t, players[0], started.Game, game.Playing, 1)
 	for _, p := range players {
-		p.connect()
+		if p != turn {
+			p.connect()
+		}
 	}
-	state := waitHTTPPhase(t, players[0], started.Game, game.Playing)
+	// connection.established is sent before the durable presence update.
+	// Wait for all four registrations and use that committed game version.
+	state := waitHTTPPhase(t, players[0], started.Game, game.Playing, 4)
 	var recovered GameView
 	turn.http("GET", "/games/"+started.Game+"/state", nil, 200, &recovered)
 	if !equalCards(pre.Private.Hand, recovered.Private.Hand) || pre.Public.Turn != recovered.Public.Turn || pre.Public.Trump != recovered.Public.Trump {
@@ -503,17 +511,25 @@ func equalCards(a, b []game.Card) bool {
 	return true
 }
 
-func waitHTTPPhase(t *testing.T, p *simulatedPlayer, id string, phase game.Phase) GameView {
+// Pass an optional connected-seat count when a phase alone does not establish
+// that asynchronous WebSocket presence transactions have finished.
+func waitHTTPPhase(t *testing.T, p *simulatedPlayer, id string, phase game.Phase, connected ...int) GameView {
 	t.Helper()
 	deadline := time.Now().Add(6 * time.Second)
 	for {
 		var state GameView
 		p.http("GET", "/games/"+id+"/state", nil, 200, &state)
-		if state.Public.Phase == phase {
+		count := 0
+		for _, member := range state.Players {
+			if member.Connected {
+				count++
+			}
+		}
+		if state.Public.Phase == phase && (len(connected) == 0 || count == connected[0]) {
 			return state
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("waited for %s, saw %s", phase, state.Public.Phase)
+			t.Fatalf("waited for phase=%s connected=%v, saw phase=%s connected=%d version=%d", phase, connected, state.Public.Phase, count, state.Version)
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
