@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import { m } from 'motion/react'
 import { explain } from './api'
 import type { Settings } from './protocol'
-import { availableCues, setSound, unlockSound, useSoundPreferences } from './sound'
+import { availableCues, playSound, setSound, unlockSound, useSoundPreferences } from './sound'
 
 export { Card, cardName, suits } from './deck'
 
@@ -51,7 +51,10 @@ export function useAction() {
   }
   return { busy, error, run }
 }
-export const ErrorLine = ({ error }: { error: string }) => error ? <p className="error-line" role="alert">{error}</p> : null
+export function ErrorLine({ error, silent = false }: { error: string; silent?: boolean }) {
+  useEffect(() => { if (error && !silent) playSound('error') }, [error, silent])
+  return error ? <p className="error-line" role="alert">{error}</p> : null
+}
 export function NameForm({ action, initial = '', label }: { initial?: string; label: string; action: (name: string) => Promise<unknown> }) {
   const [value, setValue] = useState(initial)
   const { busy, error, run } = useAction()
