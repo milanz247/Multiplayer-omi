@@ -1,0 +1,131 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { game, packet, relativeSeat, roomCode, secondsLeft, type Game, type Room } from '../src/protocol'
+import { canStart, Lobby } from '../src/lobby'
+import { Home, RoomDialog } from '../src/home'
+import { Hand, Pause, Results, TrumpPicker } from '../src/table'
+import { applyGame, applyRoom, ingest, setTestIdentity, state } from '../src/state'
+
+const roomId = '10000000-0000-4000-8000-000000000000'
+const gameId = '20000000-0000-4000-8000-000000000000'
+const rematch = '30000000-0000-4000-8000-000000000000'
+const members = Array.from({ length: 4 }, (_, seat) => ({
+  player_id: `40000000-0000-4000-8000-00000000000${seat}`, display_name: `Player ${seat}`,
+  seat, team: (seat % 2) as 0 | 1, ready: true, connected: true, rematch_accepted: false,
+}))
+const settings = { target_tokens: 5 as const, tie_bonus: 'accumulate' as const }
+const testRoom: Room = {
+  room_id: roomId, game_id: gameId, room_version: 2, status: 'READY', phase: 'READY_TO_START',
+  room_code: '034921', host_player_id: members[0].player_id, settings, members,
+}
+const initial: Game = {
+  game_id: gameId, room_id: roomId, state_version: 2, rules_version: 'omi-1',
+  started_at: '2026-12-24T12:00:00Z', players: members,
+  public: {
+    phase: 'SELECTING_TRUMP', dealer_seat: 3, turn_seat: 0, hand_number: 1, trick_number: 1,
+    settings, card_counts: [4, 4, 4, 4], current_trick: [], tricks_won: [0, 0], scores: [0, 0], tie_bonus: 0,
+  },
+  private: { hand: ['AS', '7C', '10D', 'QH'], legal_cards: [], can_select_trump: true },
+}
+beforeEach(() => {
+  setTestIdentity(members[0])
+  applyRoom(testRoom)
+  vi.stubGlobal('location', new URL('http://localhost:8080/'))
+})
+afterEach(() => vi.unstubAllGlobals())
+
+describe('protocol and live state', () => {
+  it('preserves room codes as text and validates length', () => {
+    expect(roomCode.parse('034921')).toBe('034921')
+    expect(roomCode.safeParse(34921).success).toBe(false)
+    expect(roomCode.safeParse('34921').success).toBe(false)
+  })
+  it('uses server seat order and deadline with offset', () => {
+    expect([2, 3, 0, 1].map(seat => relativeSeat(2, seat))).toEqual(['bottom', 'right', 'top', 'left'])
+    const due = '2026-01-01T12:00:30Z'
+    expect(secondsLeft(due, 2000, Date.parse('2026-01-01T12:00:10Z'))).toBe(18)
+    expect(secondsLeft(due, 0, Date.parse('2026-01-01T12:00:34Z'))).toBe(0)
+  })
+  it('projects only the local hand and rejects a legal card absent from it', () => {
+    const withUnexpectedCards = { ...initial, otherHands: [['AH']], private: { ...initial.private, deck: ['KH'] } }
+    expect(game.parse(withUnexpectedCards)).toEqual(initial)
+    expect(game.safeParse({ ...initial, private: { ...initial.private, legal_cards: ['KH'] } }).success).toBe(false)
+  })
+  it('rejects stale snapshots and resets versions on rematch', () => {
+    applyGame(initial)
+    applyGame({ ...initial, state_version: 1, private: { ...initial.private, hand: [] } })
+    expect(state().game?.private.hand).toEqual(initial.private.hand)
+    applyRoom({ ...testRoom, game_id: rematch, room_version: 3 })
+    expect(state().game).toBeNull()
+    applyGame(initial)
+    expect(state().game).toBeNull()
+    applyGame({ ...initial, game_id: rematch, state_version: 1 })
+    expect(state().game?.state_version).toBe(1)
+  })
+  it('keeps distinct same-version events and deduplicates event IDs', () => {
+    applyGame(initial)
+    const first = packet.parse({ protocol_version: 1, event_id: roomId, type: 'game.hand.dealt',
+      server_time: initial.started_at, room_id: roomId, game_id: gameId, room_version: 2, state_version: 2, payload: {} })
+    ingest(first)
+    ingest(first)
+    ingest({ ...first, event_id: gameId, type: 'game.trump.required' })
+    expect(state().effects.map(item => item.type)).toEqual(['game.hand.dealt', 'game.trump.required'])
+  })
+  it('does not start without four connected and ready players', () => {
+    expect(canStart(testRoom)).toBe(true)
+    expect(canStart({ ...testRoom, members: members.slice(1) })).toBe(false)
+    expect(canStart({ ...testRoom, members: [{ ...members[0], connected: false }, ...members.slice(1)] })).toBe(false)
+    expect(canStart({ ...testRoom, status: 'WAITING' })).toBe(false)
+  })
+})
+
+describe('table controls rendered by React', () => {
+  it('renders only four trump buttons with accessible names', () => {
+    const html = renderToStaticMarkup(<TrumpPicker select={vi.fn()} disabled={false} />)
+    expect(html.match(/<button/g)).toHaveLength(4)
+    expect(html).toContain('aria-label="Spades"')
+    expect(html).toContain('aria-label="Diamonds"')
+  })
+  it('enables only the legal cards and labels all ranks and suits', () => {
+    const html = renderToStaticMarkup(<Hand hand={['AS', '10D']} legal={['AS']} disabled={false} choose={vi.fn()} />)
+    expect(html.match(/disabled=""/g)).toHaveLength(1)
+    expect(html).toContain('Ace of Spades')
+    expect(html).toContain('10 of Diamonds')
+  })
+  it('offers paused-turn recovery only when available', () => {
+    expect(renderToStaticMarkup(<Pause allowed={false} disabled={false} resume={vi.fn()} />)).not.toContain('<button')
+    expect(renderToStaticMarkup(<Pause allowed={true} disabled={false} resume={vi.fn()} />)).toContain('Resume my turn')
+  })
+})
+
+describe('lobby and results rendered by React', () => {
+  it('exposes the active room on the home screen', () => {
+    expect(renderToStaticMarkup(<Home invite="" openTable={vi.fn()} />)).toContain('Resume game')
+  })
+  it('renders an invite as a string in the join field and displays both token targets', () => {
+    const join = renderToStaticMarkup(<RoomDialog mode="join" invite="034921" close={vi.fn()} joined={vi.fn()} />)
+    expect(join).toContain('value="034921"')
+    const create = renderToStaticMarkup(<RoomDialog mode="create" invite="" close={vi.fn()} joined={vi.fn()} />)
+    expect(create).toContain('5 tokens')
+    expect(create).toContain('10 tokens')
+  })
+  it('exposes seat assignment and start only to the host', () => {
+    const host = renderToStaticMarkup(<Lobby room={testRoom} home={vi.fn()} />)
+    expect(host).toContain('Assign seats')
+    expect(host).toContain('Start match')
+    expect(host).toContain('Mark unready')
+    setTestIdentity(members[1])
+    const guest = renderToStaticMarkup(<Lobby room={testRoom} home={vi.fn()} />)
+    expect(guest).not.toContain('Assign seats')
+    expect(guest).not.toContain('Start match')
+    expect(guest).toContain('Mark unready')
+  })
+  it('renders the confirmed result and recorded rematch vote', () => {
+    const complete: Game = { ...initial, public: { ...initial.public, phase: 'MATCH_COMPLETED', winning_team: 0, scores: [5, 3] } }
+    const votedRoom: Room = { ...testRoom, status: 'COMPLETED', members: [{ ...members[0], rematch_accepted: true }, ...members.slice(1)] }
+    const html = renderToStaticMarkup(<Results game={complete} room={votedRoom} player={members[0].player_id} connected history={vi.fn()} home={vi.fn()} />)
+    expect(html).toContain('Victory')
+    expect(html).toContain('Vote recorded')
+    expect(html).toContain('Match history')
+  })
+})

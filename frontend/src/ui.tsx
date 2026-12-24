@@ -1,0 +1,99 @@
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { m } from 'motion/react'
+import { explain } from './api'
+import type { Settings } from './protocol'
+import { availableCues, setSound, unlockSound, useSoundPreferences } from './sound'
+
+export { Card, cardName, suits } from './deck'
+
+export function Mark({ alone = false }: { alone?: boolean }) {
+  return <span className="wordmark"><span className="brand-icon" aria-hidden="true">♠</span>{!alone && 'OMI'}</span>
+}
+export function Avatar({ name }: { name: string }) {
+  return <span className="avatar" aria-hidden="true">{name.trim().split(/\s+/).slice(0, 2).map(part => [...part][0]).join('')}</span>
+}
+export function Dialog({ title, children, close }: { title: string; children: ReactNode; close: () => void }) {
+  const node = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
+  useEffect(() => { const dialog = node.current; dialog?.showModal(); return () => dialog?.close() }, [])
+  return <dialog ref={node} aria-labelledby={titleId} onCancel={event => { event.preventDefault(); close() }}
+    onClick={event => { if (event.target === event.currentTarget) close() }}>
+    <div className="dialog-inner">
+      <div className="dialog-heading"><h2 id={titleId}>{title}</h2><button type="button" className="icon-button" aria-label="Close dialog" onClick={close}>×</button></div>
+      {children}
+    </div>
+  </dialog>
+}
+export function FieldSettings({ value, change }: { value: Settings; change: (value: Settings) => void }) {
+  return <>
+    <fieldset><legend>Match target</legend><div className="segments">
+      {([5, 10] as const).map(target => <button type="button" key={target} aria-pressed={target === value.target_tokens}
+        onClick={() => change({ ...value, target_tokens: target })}>{target} tokens</button>)}
+    </div></fieldset>
+    <label className="field">Tied hands
+      <select value={value.tie_bonus} onChange={e => change({ ...value, tie_bonus: e.target.value as Settings['tie_bonus'] })}>
+        <option value="accumulate">Accumulate one token per tie</option><option value="single">Carry a maximum of one token</option>
+      </select>
+    </label>
+  </>
+}
+export function useAction() {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const running = useRef(false)
+  async function run(action: () => Promise<unknown>) {
+    if (running.current) return
+    running.current = true
+    setBusy(true)
+    setError('')
+    try { await action() } catch (err) { setError(explain(err)) }
+    finally { running.current = false; setBusy(false) }
+  }
+  return { busy, error, run }
+}
+export const ErrorLine = ({ error }: { error: string }) => error ? <p className="error-line" role="alert">{error}</p> : null
+export function NameForm({ action, initial = '', label }: { initial?: string; label: string; action: (name: string) => Promise<unknown> }) {
+  const [value, setValue] = useState(initial)
+  const { busy, error, run } = useAction()
+  function submit(event: FormEvent) { event.preventDefault(); if (value.trim()) void run(() => action(value.trim())) }
+  return <form className="form" onSubmit={submit}>
+    <label className="field">Display name<input autoComplete="nickname" required maxLength={40} value={value} onChange={e => setValue(e.target.value)} placeholder="Enter your name" /></label>
+    <ErrorLine error={error} />
+    <button className="button primary full" disabled={busy || !value.trim()}>{busy ? 'Please wait…' : label}</button>
+  </form>
+}
+export function SeatFrame({ children, seat, className = '' }: { children: ReactNode; seat: number; className?: string }) {
+  return <m.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
+    transition={{ duration: 0.23 }} className={className} data-seat={seat}>{children}</m.div>
+}
+
+export function Icon({ name }: { name: 'sound' | 'mute' | 'settings' | 'menu' | 'back' }) {
+  const shapes = {
+    sound: 'M3 9v6h4l5 4V5L7 9H3zm13-1a5 5 0 0 1 0 8m2-10a8 8 0 0 1 0 12',
+    mute: 'M3 9v6h4l5 4V5L7 9H3zm13 1 5 5m0-5-5 5',
+    settings: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M12 2v3m0 14v3m10-10h-3M5 12H2m3-7 2 2m10 10 2 2M19 5l-2 2M7 17l-2 2',
+    menu: 'M4 6h16M4 12h16M4 18h16',
+    back: 'M19 12H5m6-6-6 6 6 6',
+  }
+  return <svg aria-hidden="true" viewBox="0 0 24 24" className="ui-icon" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"><path d={shapes[name]} /></svg>
+}
+export function SoundButton() {
+  const sound = useSoundPreferences()
+  return <m.button whileTap={{ scale: .94 }} className="icon-button" type="button" aria-label={sound.enabled ? 'Mute sound' : 'Enable sound'}
+    aria-pressed={sound.enabled} onClick={() => { setSound({ ...sound, enabled: !sound.enabled }); unlockSound() }}>
+    <Icon name={sound.enabled ? 'sound' : 'mute'} />
+  </m.button>
+}
+export function SoundSettings() {
+  const sound = useSoundPreferences()
+  return <fieldset className="sound-settings">
+    <legend>Sound</legend>
+    <div className="inline-actions"><SoundButton />
+      <label className="field volume-field">Volume
+        <input type="range" min="0" max="100" value={Math.round(sound.volume * 100)}
+          onChange={event => { setSound({ ...sound, volume: Number(event.target.value) / 100 }); unlockSound() }} />
+      </label>
+    </div>
+    {!availableCues && <p className="muted">No sound effects are installed in this build.</p>}
+  </fieldset>
+}

@@ -1,0 +1,158 @@
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import { LazyMotion, MotionConfig } from 'motion/react'
+import { ApiError, explain, logout, rename, service } from './api'
+import { Home, Splash } from './home'
+import { Lobby } from './lobby'
+import * as p from './protocol'
+import { usePwa } from './pwa'
+import { begin, notify, recent, restart, synchronize, useStateSlice } from './state'
+import { Avatar, Dialog, ErrorLine, Icon, Mark, NameForm, SoundButton, SoundSettings, useAction } from './ui'
+import { listenForSoundGesture } from './sound'
+import './style.css'
+
+const motionFeatures = () => import('motion/react').then(mod => mod.domMax)
+
+const Table = lazy(() => import('./table').then(mod => ({ default: mod.Table })))
+
+function usePage() {
+  const [path, setPath] = useState(location.pathname)
+  useEffect(() => {
+    const pop = () => setPath(location.pathname)
+    addEventListener('popstate', pop)
+    return () => removeEventListener('popstate', pop)
+  }, [])
+  const go = (to: string) => {
+    if (location.pathname !== to || location.search) history.pushState(null, '', to)
+    setPath(to)
+    window.scrollTo(0, 0)
+  }
+  return { path, go }
+}
+function MatchHistory({ id, back, open }: { id?: string; back: () => void; open: (id: string) => void }) {
+  const [item, setItem] = useState<p.Game>()
+  const [events, setEvents] = useState<p.Packet[]>([])
+  const [cursor, setCursor] = useState(0)
+  const [more, setMore] = useState(false)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(!!id)
+  useEffect(() => {
+    if (!id) return
+    const operation = new AbortController()
+    Promise.all([service.snapshot(id, operation.signal), service.history(id, 0, operation.signal)])
+      .then(([game, page]) => { if (!operation.signal.aborted) {
+        setItem(game); setEvents(page.events); setCursor(page.next_since_version); setMore(page.has_more)
+      } })
+      .catch(err => { if (!operation.signal.aborted) setError(explain(err)) })
+      .finally(() => { if (!operation.signal.aborted) setBusy(false) })
+    return () => operation.abort()
+  }, [id])
+  const { run, busy: loading, error: pageError } = useAction()
+  return <main className="shell history-page"><button className="text-button" onClick={back}>← Back</button>
+    <p className="eyebrow"><span /> Past tables</p><h1>Match history</h1>
+    {busy && <p role="status">Loading match…</p>}
+    <ErrorLine error={error || pageError} />
+    {id ? item && <>
+      <p className="lede">Team A {item.public.scores[0]} · Team B {item.public.scores[1]} tokens</p>
+      <ol className="history-list">
+        {events.flatMap(event => {
+          if (event.type === 'game.hand.completed') {
+            const hand = p.handDone.safeParse(event.payload)
+            if (hand.success) return [<li key={event.event_id}><strong>Hand {hand.data.hand_number}</strong><span>{hand.data.tricks_won.join('–')} tricks · {hand.data.tokens_earned} tokens awarded</span></li>]
+          }
+          if (event.type === 'game.trick.completed') {
+            const trick = p.trickDone.safeParse(event.payload)
+            if (trick.success) return [<li key={event.event_id}><strong>Hand {trick.data.hand_number} · Trick {trick.data.trick_number}</strong><span>{trick.data.plays.map(play => play.card_id).join(' · ')} · Seat {trick.data.winning_seat + 1} won</span></li>]
+          }
+          return []
+        })}
+      </ol>
+      {more && <button className="button secondary" disabled={loading} onClick={() => void run(async () => {
+        const page = await service.history(id, cursor)
+        setEvents(previous => [...previous.slice(-900), ...page.events])
+        setCursor(page.next_since_version)
+        setMore(page.has_more)
+      })}>Load more</button>}
+    </> : <div className="history-list">
+      {recent().map(match => <button className="history-row" key={match.id} onClick={() => open(match.id)}>
+        <strong>{match.result}</strong><span>{new Date(match.at).toLocaleDateString()} &nbsp; ↗</span>
+      </button>)}
+      {recent().length === 0 && <p>Your completed matches will appear here on this device.</p>}
+    </div>}
+  </main>
+}
+function App() {
+  const ready = useStateSlice(s => s.ready)
+  const player = useStateSlice(s => s.player)
+  const network = useStateSlice(s => s.network)
+  const room = useStateSlice(s => s.room)
+  const game = useStateSlice(s => s.game)
+  const notice = useStateSlice(s => s.notice)
+  const [settings, showSettings] = useState(false)
+  const [install, showInstall] = useState(false)
+  const [update, showUpdate] = useState(false)
+  const [invite] = useState(() => {
+    const result = p.roomCode.safeParse(new URLSearchParams(location.search).get('join'))
+    return result.success ? result.data : ''
+  })
+  const { path, go } = usePage()
+  const pwa = usePwa()
+  const action = useAction()
+  useEffect(begin, [])
+  useEffect(listenForSoundGesture, [])
+  if (!ready) return <LazyMotion features={motionFeatures}><MotionConfig reducedMotion="user"><Splash /></MotionConfig></LazyMotion>
+  const table = path === '/table' && !!player
+  const historyPath = /^\/history(?:\/([0-9a-f-]{36}))?$/.exec(path)
+  const playing = room?.status === 'IN_PROGRESS'
+  const tableScene = table && !!game
+  const home = () => go('/')
+  const openTable = () => go('/table')
+  const openHistory = (id?: string) => go(id ? '/history/' + id : '/history')
+  return <LazyMotion features={motionFeatures}><MotionConfig reducedMotion="user">
+    <div className={`app ${tableScene && playing ? 'has-game' : ''}`}>
+      {!tableScene && <header className="site-header"><div className="shell header-inner">
+        <button className="logo-button" onClick={home} aria-label="Omi home"><Mark /></button>
+        <div className="header-actions">
+          {player && <>
+            <span className={`connection connection-${network}`} role="status"><i />{network === 'online' ? 'Connected' : network === 'offline' ? 'Offline' : network === 'replaced' ? 'Session moved' : 'Connecting'}</span>
+            {(!table || !playing) && <button className="text-button history-nav" onClick={() => openHistory()}>History</button>}
+            <button className="settings-button" onClick={() => showSettings(true)} aria-label="Settings"><Avatar name={player.display_name} /><Icon name="settings" /></button>
+          </>}
+          <SoundButton />
+          {!pwa.installed && !playing && <button className="text-button install-nav" onClick={() => showInstall(true)}>Install app</button>}
+        </div>
+      </div></header>}
+      {!tableScene && network === 'offline' && <div className="connection-banner" role="status">You’re offline. Live multiplayer needs an internet connection.</div>}
+      {!tableScene && network === 'replaced' && <div className="connection-banner" role="status">This seat is active in another tab. <button className="text-button" onClick={restart}>Reconnect here</button></div>}
+      {notice && <div className="connection-banner" role="status">{notice} <button className="text-button" onClick={() => notify('')}>Dismiss</button></div>}
+      {pwa.update && <div className="update-banner">
+        <button className="text-button" onClick={() => playing ? showUpdate(true) : pwa.activate()}>Update available</button>
+      </div>}
+      {table && room ? room.game_id ?
+        game ? <Suspense fallback={<main className="shell loading" role="status">Loading table…</main>}><Table key={game.game_id} room={room} game={game} home={home} history={() => openHistory(game.game_id)} /></Suspense> :
+          <main className="shell loading"><p role="status">Restoring the table…</p><button className="button secondary" onClick={() => void action.run(synchronize)}>Retry</button><ErrorLine error={action.error} /></main>
+        : <Lobby key={room.room_id} room={room} home={home} />
+        : historyPath && player ? <MatchHistory key={path} id={historyPath[1]} back={room ? openTable : home} open={openHistory} />
+          : <Home key={player?.player_id ?? 'guest'} invite={invite} openTable={openTable} />}
+      {settings && player && <Dialog title="Player settings" close={() => showSettings(false)}>
+        <NameForm initial={player.display_name} action={async name => { await rename(name); showSettings(false) }} label="Save display name" />
+        <SoundSettings />
+        <div className="settings-links"><button className="text-button" onClick={() => { showSettings(false); openHistory() }}>Match history</button>
+          {!pwa.installed && <button className="text-button" onClick={() => { showSettings(false); showInstall(true) }}>Install app</button>}
+          <button className="text-button" disabled={action.busy} onClick={() => void action.run(async () => {
+            try { await logout() } catch (err) { if (!(err instanceof ApiError && err.status === 401)) notify('Signed out on this device. Server revocation could not be confirmed.') }
+            showSettings(false); home()
+          })}>Sign out</button></div>
+      </Dialog>}
+      {install && <Dialog title="Install OMI" close={() => showInstall(false)}>
+        {pwa.canPrompt ? <button className="button primary" onClick={() => void pwa.install()}>Install on this device</button> :
+          <><p>On Android, open your browser menu and choose Install app or Add to Home screen when available.</p>
+            <p>On iPhone, open OMI in Safari, tap Share, then choose Add to Home Screen.</p></>}
+      </Dialog>}
+      {update && <Dialog title="Update OMI?" close={() => showUpdate(false)}><p>Updating briefly disconnects you from the table.</p>
+        <button className="button primary" onClick={pwa.activate}>Update now</button>
+      </Dialog>}
+    </div>
+  </MotionConfig></LazyMotion>
+}
+createRoot(document.getElementById('root')!).render(<App />)

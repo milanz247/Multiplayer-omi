@@ -1,0 +1,1193 @@
+openapi: 3.1.0
+info:
+  title: Omi Multiplayer API
+  version: 1.0.0
+servers:
+- url: http://127.0.0.1:8080
+security:
+- guestBearer: []
+paths:
+  /api/v1/auth/guest:
+    post:
+      operationId: guest
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Credentials'
+                required:
+                - data
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Name'
+  /api/v1/auth/refresh:
+    post:
+      operationId: refresh
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Credentials'
+                required:
+                - data
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Refresh'
+  /api/v1/auth/logout:
+    post:
+      operationId: logout
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Empty'
+                required:
+                - data
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/players/me:
+    get:
+      operationId: getMe
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Profile'
+                required:
+                - data
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    patch:
+      operationId: updateMe
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Profile'
+                required:
+                - data
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Name'
+  /api/v1/rooms:
+    post:
+      operationId: createRoom
+      responses:
+        '201':
+          description: Created
+          content: &id001
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/RoomAction'
+                required:
+                - data
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '200':
+          description: Idempotent replay
+          content: *id001
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9._-]{1,64}$
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Create'
+  /api/v1/rooms/join:
+    post:
+      operationId: joinRoom
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/RoomAction'
+                required:
+                - data
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9._-]{1,64}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Join'
+  /api/v1/rooms/current:
+    get:
+      operationId: currentRoom
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Room'
+                required:
+                - data
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/rooms/{roomId}:
+    get:
+      operationId: getRoom
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Room'
+                required:
+                - data
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - in: path
+        name: roomId
+        required: true
+        schema: &id002
+          type: string
+          format: uuid
+    patch:
+      operationId: updateRoom
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Receipt'
+                required:
+                - data
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - in: path
+        name: roomId
+        required: true
+        schema: *id002
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9._-]{1,64}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Configure'
+    delete:
+      operationId: closeRoom
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Receipt'
+                required:
+                - data
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - in: path
+        name: roomId
+        required: true
+        schema: *id002
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9._-]{1,64}$
+  /api/v1/rooms/{roomId}/leave:
+    post:
+      operationId: leaveRoom
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Receipt'
+                required:
+                - data
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - in: path
+        name: roomId
+        required: true
+        schema: *id002
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9._-]{1,64}$
+  /api/v1/rooms/{roomId}/ready:
+    post:
+      operationId: setReady
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Receipt'
+                required:
+                - data
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - in: path
+        name: roomId
+        required: true
+        schema: *id002
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9._-]{1,64}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Ready'
+  /api/v1/rooms/{roomId}/start:
+    post:
+      operationId: startGame
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Receipt'
+                required:
+                - data
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - in: path
+        name: roomId
+        required: true
+        schema: *id002
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9._-]{1,64}$
+  /api/v1/rooms/{roomId}/teams/assign:
+    post:
+      operationId: assignSeats
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Receipt'
+                required:
+                - data
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - in: path
+        name: roomId
+        required: true
+        schema: *id002
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9._-]{1,64}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Seats'
+  /api/v1/rooms/{roomId}/teams/shuffle:
+    post:
+      operationId: shuffleSeats
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Receipt'
+                required:
+                - data
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - in: path
+        name: roomId
+        required: true
+        schema: *id002
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9._-]{1,64}$
+  /api/v1/rooms/{roomId}/kick:
+    post:
+      operationId: kickPlayer
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Receipt'
+                required:
+                - data
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - in: path
+        name: roomId
+        required: true
+        schema: *id002
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9._-]{1,64}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Kick'
+  /api/v1/games/{gameId}:
+    get:
+      operationId: getGame
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Game'
+                required:
+                - data
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - in: path
+        name: gameId
+        required: true
+        schema: *id002
+  /api/v1/games/{gameId}/state:
+    get:
+      operationId: getGameState
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Game'
+                required:
+                - data
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - in: path
+        name: gameId
+        required: true
+        schema: *id002
+  /api/v1/games/{gameId}/history:
+    get:
+      operationId: getHistory
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/History'
+                required:
+                - data
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - in: path
+        name: gameId
+        required: true
+        schema: *id002
+      - in: query
+        name: since_version
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+  /api/v1/games/{gameId}/rematch:
+    post:
+      operationId: rematch
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Receipt'
+                required:
+                - data
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - in: path
+        name: gameId
+        required: true
+        schema: *id002
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9._-]{1,64}$
+  /api/v1/games/{gameId}/leave:
+    post:
+      operationId: leaveGame
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Receipt'
+                required:
+                - data
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - in: path
+        name: gameId
+        required: true
+        schema: *id002
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9._-]{1,64}$
+  /api/v1/ws/ticket:
+    post:
+      operationId: issueTicket
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Ticket'
+                required:
+                - data
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/ws:
+    get:
+      operationId: upgradeSocket
+      responses:
+        '101':
+          description: WebSocket upgrade
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - guestBearer: []
+      - webSocketTicket: []
+  /health/live:
+    get:
+      operationId: live
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Health'
+                required:
+                - data
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security: []
+  /health/ready:
+    get:
+      operationId: ready
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Health'
+                required:
+                - data
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security: []
+  /metrics:
+    get:
+      operationId: metrics
+      responses:
+        '200':
+          description: Success
+          content:
+            text/plain:
+              schema:
+                type: string
+        default:
+          description: Request failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - metricsBearer: []
+components:
+  securitySchemes:
+    guestBearer:
+      type: http
+      scheme: bearer
+    metricsBearer:
+      type: http
+      scheme: bearer
+    webSocketTicket:
+      type: apiKey
+      in: query
+      name: ticket
+  schemas:
+    Profile:
+      type: object
+      properties:
+        player_id: *id002
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 40
+      required:
+      - player_id
+      - display_name
+    Credentials:
+      type: object
+      properties:
+        player:
+          $ref: '#/components/schemas/Profile'
+        access_token:
+          type: string
+        refresh_token:
+          type: string
+        access_expires_at: &id003
+          type: string
+          format: date-time
+        refresh_expires_at: *id003
+      required:
+      - player
+      - access_token
+      - refresh_token
+      - access_expires_at
+      - refresh_expires_at
+    Name:
+      type: object
+      properties:
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 40
+      required:
+      - display_name
+    Refresh:
+      type: object
+      properties:
+        refresh_token:
+          type: string
+      required:
+      - refresh_token
+    Settings:
+      type: object
+      properties:
+        target_tokens:
+          type: integer
+          enum:
+          - 5
+          - 10
+        tie_bonus:
+          type: string
+          enum:
+          - accumulate
+          - single
+    Create:
+      type: object
+      properties:
+        settings:
+          $ref: '#/components/schemas/Settings'
+    Configure:
+      type: object
+      properties:
+        settings:
+          $ref: '#/components/schemas/Settings'
+      required:
+      - settings
+    Join:
+      type: object
+      properties:
+        room_code:
+          type: string
+          pattern: ^[0-9]{6}$
+      required:
+      - room_code
+    Ready:
+      type: object
+      properties:
+        ready: &id004
+          type: boolean
+      required:
+      - ready
+    Seats:
+      type: object
+      properties:
+        seats:
+          type: array
+          items: *id002
+          minItems: 4
+          maxItems: 4
+          uniqueItems: true
+      required:
+      - seats
+    Kick:
+      type: object
+      properties:
+        player_id: *id002
+      required:
+      - player_id
+    Member:
+      type: object
+      properties:
+        player_id: *id002
+        display_name:
+          type: string
+        seat: &id006
+          type: integer
+          minimum: 0
+          maximum: 3
+        team: &id008
+          type: integer
+          minimum: 0
+          maximum: 1
+        ready: *id004
+        connected: *id004
+        rematch_accepted: *id004
+      required:
+      - player_id
+      - display_name
+      - seat
+      - team
+      - ready
+      - connected
+      - rematch_accepted
+    Receipt:
+      type: object
+      properties:
+        room_id: *id002
+        room_version: &id005
+          type: integer
+          minimum: 1
+        duplicate: *id004
+        game_id: *id002
+        state_version: *id005
+      required:
+      - room_id
+      - room_version
+      - duplicate
+    Room:
+      type: object
+      properties:
+        room_id: *id002
+        room_code:
+          type: string
+          pattern: ^[0-9]{6}$
+        host_player_id: *id002
+        status:
+          type: string
+          enum:
+          - WAITING
+          - READY
+          - IN_PROGRESS
+          - COMPLETED
+          - CLOSED
+          - EXPIRED
+        phase:
+          type: string
+          enum:
+          - WAITING_FOR_PLAYERS
+          - SELECTING_TEAMS
+          - READY_TO_START
+          - INITIAL_DEAL
+          - SELECTING_TRUMP
+          - FINAL_DEAL
+          - PLAYING
+          - TRICK_COMPLETED
+          - HAND_COMPLETED
+          - MATCH_COMPLETED
+          - PAUSED
+          - ABANDONED
+        room_version: *id005
+        created_at: *id003
+        updated_at: *id003
+        expires_at: *id003
+        settings:
+          $ref: '#/components/schemas/Settings'
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/Member'
+          maxItems: 4
+        game_id: *id002
+      required:
+      - room_id
+      - room_code
+      - host_player_id
+      - status
+      - phase
+      - room_version
+      - created_at
+      - updated_at
+      - expires_at
+      - settings
+      - members
+    RoomAction:
+      type: object
+      properties:
+        action:
+          $ref: '#/components/schemas/Receipt'
+        room:
+          $ref: '#/components/schemas/Room'
+      required:
+      - action
+    Card:
+      type: string
+      pattern: ^(A|K|Q|J|10|9|8|7)[SHDC]$
+    Play:
+      type: object
+      properties:
+        seat: *id006
+        card_id:
+          $ref: '#/components/schemas/Card'
+      required:
+      - seat
+      - card_id
+    PublicGame:
+      type: object
+      properties:
+        phase:
+          type: string
+          enum:
+          - WAITING_FOR_PLAYERS
+          - SELECTING_TEAMS
+          - READY_TO_START
+          - INITIAL_DEAL
+          - SELECTING_TRUMP
+          - FINAL_DEAL
+          - PLAYING
+          - TRICK_COMPLETED
+          - HAND_COMPLETED
+          - MATCH_COMPLETED
+          - PAUSED
+          - ABANDONED
+        dealer_seat: *id006
+        turn_seat: *id006
+        hand_number: *id005
+        card_counts:
+          type: array
+          items:
+            type: integer
+            minimum: 0
+            maximum: 8
+          minItems: 4
+          maxItems: 4
+        current_trick:
+          type: array
+          items:
+            $ref: '#/components/schemas/Play'
+          maxItems: 4
+        trick_number:
+          type: integer
+          minimum: 1
+          maximum: 8
+        tricks_won: &id007
+          type: array
+          items:
+            type: integer
+            minimum: 0
+          minItems: 2
+          maxItems: 2
+        scores: *id007
+        tie_bonus:
+          type: integer
+          minimum: 0
+        settings:
+          $ref: '#/components/schemas/Settings'
+        trump_suit:
+          type: string
+          enum:
+          - S
+          - H
+          - D
+          - C
+        winning_team: *id008
+      required:
+      - phase
+      - dealer_seat
+      - turn_seat
+      - hand_number
+      - card_counts
+      - current_trick
+      - trick_number
+      - tricks_won
+      - scores
+      - tie_bonus
+      - settings
+    PrivateGame:
+      type: object
+      properties:
+        hand:
+          type: array
+          items:
+            $ref: '#/components/schemas/Card'
+          maxItems: 8
+        legal_cards:
+          type: array
+          items:
+            $ref: '#/components/schemas/Card'
+          maxItems: 8
+        can_select_trump: *id004
+      required:
+      - hand
+      - legal_cards
+      - can_select_trump
+    Game:
+      type: object
+      properties:
+        game_id: *id002
+        room_id: *id002
+        state_version: *id005
+        rules_version:
+          type: string
+          enum:
+          - omi-1
+        started_at: *id003
+        completed_at: *id003
+        turn_deadline: *id003
+        recovery_deadline: *id003
+        players:
+          type: array
+          items:
+            $ref: '#/components/schemas/Member'
+          minItems: 4
+          maxItems: 4
+        public:
+          $ref: '#/components/schemas/PublicGame'
+        private:
+          $ref: '#/components/schemas/PrivateGame'
+      required:
+      - game_id
+      - room_id
+      - state_version
+      - rules_version
+      - started_at
+      - players
+      - public
+      - private
+    Event:
+      type: object
+      properties:
+        protocol_version:
+          type: integer
+          const: 1
+        type:
+          type: string
+        event_id: *id002
+        server_time: *id003
+        request_id:
+          type: string
+        room_id: *id002
+        game_id: *id002
+        state_version: *id005
+        room_version: *id005
+        payload: {}
+      required:
+      - protocol_version
+      - type
+      - event_id
+      - server_time
+      - payload
+    History:
+      type: object
+      properties:
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/Event'
+        next_since_version:
+          type: integer
+          minimum: 0
+        has_more: *id004
+      required:
+      - events
+      - next_since_version
+      - has_more
+    Ticket:
+      type: object
+      properties:
+        ticket:
+          type: string
+        expires_at: *id003
+      required:
+      - ticket
+      - expires_at
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+          required:
+          - code
+        request_id: *id002
+      required:
+      - error
+      - request_id
+    Health:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - live
+          - ready
+      required:
+      - status
+    Empty:
+      type: object
+      maxProperties: 0

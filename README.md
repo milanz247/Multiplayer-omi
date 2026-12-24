@@ -1,0 +1,47 @@
+# OMI · Sri Lankan card room
+
+An installable React PWA and Go/MySQL backend for four-player private Sri Lankan Omi. Seat numbers increase counterclockwise, teammates sit opposite, and the server validates every action and deals each hand privately.
+
+## Start locally
+
+1. Copy `.env.example` to `.env`.
+2. Give `MYSQL_PASSWORD`, `MYSQL_MIGRATOR_PASSWORD` and `MYSQL_ROOT_PASSWORD` separate random values. Run `openssl rand -hex 24` for each value.
+3. Run `docker compose up --build -d`.
+4. Open `http://localhost:8080` and check readiness with `curl -fsS http://127.0.0.1:8080/health/ready`.
+
+For a Go-only launch against a provisioned MySQL 8 database, export database settings and run `go run ./cmd/server migrate` as the migration user. Run `go run ./cmd/server` with the application user. Go 1.26 or a newer compatible release is required.
+
+## Repository map
+
+| Path | Responsibility |
+| --- | --- |
+| `frontend` | React PWA source, Playwright suite and Go-embedded production shell |
+| `cmd/server` | Process, migrations, listener, ownership lock and graceful shutdown |
+| `internal/game` | Deterministic Omi rules, scoring, shuffling, public and private projections |
+| `internal/server` | Sessions, rooms, timers, transactions, HTTP and WebSockets |
+| `internal/config`, `internal/store` | Validated environment and MySQL setup |
+| `migrations` | Embedded versioned MySQL DDL |
+| `docs`, `scripts` | Client contracts, deployment and operations |
+
+- [REST API](docs/API.md) and [OpenAPI](docs/openapi.yaml)
+- [WebSocket event catalogue](docs/WEBSOCKET_PROTOCOL.md) and [Flutter integration](docs/FLUTTER_INTEGRATION.md)
+- [Rules](docs/GAME_RULES.md), [architecture](docs/ARCHITECTURE.md) and [database](docs/DATABASE.md)
+- [Deployment](docs/DEPLOYMENT.md), [security](docs/SECURITY.md) and [test report](docs/TEST_REPORT.md)
+
+Run `make fmt vet test race`. Use the dedicated MySQL integration target for protocol simulations and load measurements.
+
+## Web development and production
+
+Use Node.js 22.12 or later, npm, Go 1.26 and MySQL 8. Copy `.env.example` and configure MySQL credentials and browser origins. Export the variables in your shell for direct Go commands. Use the migration account when applying migrations and the runtime account to start the server.
+
+- `make frontend-install` installs locked packages.
+- `make backend-dev` starts the API on port 8080. Run `make dev` in a second terminal and open `http://localhost:5173` for hot reload.
+- `make build` builds the PWA then embeds it in `bin/omi`. Run `make run` and open `http://localhost:8080`. Stop the dev backend first if it uses the same database.
+- Open `http://127.0.0.1:5173` for Vite development or `http://127.0.0.1:8080` for the integrated build. Restart both processes after updating the origin fix. Matching loopback requests work without an allowlist entry. Set `ALLOWED_ORIGINS` for an explicitly cross-origin client or for the public HTTPS origin behind Caddy.
+- `make frontend-test` runs frontend unit and component checks. See the test report for the dedicated, disposable MySQL setup used by four-browser multiplayer verification.
+
+On Android, use your browser’s **Install app** or **Add to Home screen** command when available. On iPhone, open the app in Safari and choose **Share → Add to Home Screen**. Use HTTPS in production.
+
+- [PWA setup and troubleshooting](docs/PWA_SETUP.md)
+- [Frontend architecture](docs/FRONTEND_ARCHITECTURE.md)
+- [Frontend test report](docs/FRONTEND_TEST_REPORT.md)

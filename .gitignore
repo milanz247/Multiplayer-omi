@@ -1,0 +1,13 @@
+.env
+/bin/
+*.test
+coverage.out
+.env.*
+!.env.example
+*.sql.gz
+*-backup.sql
+node_modules/
+frontend/embed/dist/
+frontend/playwright-report/
+frontend/test-results/
+frontend/dist/

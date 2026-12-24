@@ -1,0 +1,14 @@
+.git
+.agents
+.aws
+.codex
+.env
+bin
+coverage.out
+**/node_modules
+frontend/embed/dist
+frontend/playwright-report
+frontend/test-results
+*.sql.gz
+*-backup.sql
+.env.*
