@@ -32,7 +32,7 @@ export function PracticePage({home,name}:{home:()=>void;name?:string}) {
     }else if(state.phase==='playing'&&state.turn!==0&&state.trump){
       action=()=>playPractice(state,state.turn,botCard(state.hands[state.turn],state.current,state.trump!,state.turn))
     }else if(state.phase==='collecting'){
-      action=()=>collectPractice(state);sound='collect';delay=reduced?250:900
+      action=()=>collectPractice(state);sound='collect';delay=reduced?850:1150
     }else if(state.phase==='hand-end'){
       action=()=>dealPractice(state.settings,state);sound='deal';delay=1800
     }

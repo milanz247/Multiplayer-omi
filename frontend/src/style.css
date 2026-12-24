@@ -197,7 +197,7 @@ dialog::backdrop { background: #09130ec9; }
 .collect-to-bottom { --to-x: 0px; --to-y: var(--reach-y); }
 .collect-to-left { --to-x: calc(-1 * var(--reach-x)); --to-y: 0px; }
 .collect-to-right { --to-x: var(--reach-x); --to-y: 0px; }
-[class*="collect-to-"] .trick-card .card { animation: collect-trick .31s cubic-bezier(.49,.08,.6,.91) .33s both; }
+[class*="collect-to-"] .trick-card .card { animation: collect-trick .31s cubic-bezier(.49,.08,.6,.91) .76s both; }
 @keyframes collect-trick { 0% { transform: translate(0,0); opacity: 1; } 65% { transform: translate(calc(var(--from-x) * -.21), calc(var(--from-y) * -.26)) scale(.91); opacity: 1; } 100% { transform: translate(var(--to-x), var(--to-y)) scale(.60); opacity: 0; } }
 .trump-overlay { position: absolute; z-index: 3; top: 57%; left: 50%; translate: -50% -50%; }
 .trump-after-trick { top: 78%; }
@@ -224,12 +224,16 @@ dialog::backdrop { background: #09130ec9; }
 .hand { --card-w: clamp(56px, 14cqw, 94px); --step: min(calc((100cqw - var(--card-w) - 11px) / 7), calc(var(--card-w) * .79)); --overlap: calc(var(--step) - var(--card-w)); display: flex; justify-content: center; align-items: flex-start; position: relative; padding: .13rem 0 .38rem; min-height: calc(var(--card-w) / var(--card-ratio) + 9px); }
 .hand-slot { position: relative; flex: none; }
 .hand-slot:not(:first-child) { margin-left: var(--overlap); }
-.hand-slot:focus-within, .hand-slot:hover, .hand-slot.is-selected { z-index: 2; }
+.hand-slot:has(:focus-visible), .hand-slot.is-selected { z-index: 2; }
 .hand-button { display: grid; border-radius: 6px; padding: 0; rotate: var(--angle, 0deg); translate: 0 var(--fan-y, 0px); transition: translate .15s cubic-bezier(.21,.67,.3,1), rotate .15s ease; }
 .hand-button:disabled { opacity: 1; }
 .hand-button.legal .card { outline: 2px solid #f2d58d; outline-offset: -2px; box-shadow: 0 2px 7px #11201683; }
 .hand-button.legal .card-corner { font-weight: 800; }
-.hand-button.legal:hover, .hand-button.legal:focus-visible, .hand-button.selected { translate: 0 -8px; rotate: 0deg; }
+@media (hover:hover) and (pointer:fine) {
+  .hand-slot:hover { z-index:2 }
+  .hand-button.legal:hover { translate:0 -8px;rotate:0deg }
+}
+.hand-button.legal:focus-visible, .hand-button.selected { translate: 0 -8px; rotate: 0deg; }
 .hand-button.selected .card { outline: 2px solid #f2d58d; outline-offset: -2px; }
 
 .result-page { width: min(calc(100% - 1.7rem), 560px); display: grid; justify-items: center; gap: .72rem; text-align: center; padding-block: clamp(.8rem, 5vh, 2.4rem); }
@@ -662,3 +666,32 @@ dialog::backdrop { background: #09130ec9; }
 .app .lobby-actions {gap:10px;margin-top:16px}
 @media(max-width:380px){.app .header-inner{width:calc(100% - 16px);gap:4px}.app .logo-button{font-size:.8rem;gap:4px}.home-icon{width:28px;height:28px}.header-actions{justify-content:flex-end}}
 @media(max-height:540px) and (orientation:landscape){.home .menu-deck{--card-w:52px}.home-heading h1{font-size:26px}.app .home{padding-block:6px 18px}}
+
+/* Reserve both side rails and keep all four corner indices clear. */
+.game-page .trick {
+  --card-w:min(18.5cqw,19cqh,106px);
+  width:calc(var(--card-w)*3.12);
+  height:calc(var(--card-w)*3.06);
+  top:56%;
+}
+.trick-right { rotate:3deg }
+.trick-left { rotate:-3deg }
+.trick-card .card { box-shadow:0 3px 9px #00170c66 }
+.winner-card .card { outline:3px solid #ffda72;box-shadow:0 0 16px #ffcf5280 }
+.app .game-page .felt-table { background:radial-gradient(ellipse at 50% 56%,#031f1877,transparent 74%) }
+@media (orientation:portrait) {
+  .game-page .table-seat:is(.seat-left,.seat-right) { width:18%;top:52% }
+  .game-page .seat-left { left:1% }
+  .game-page .seat-right { right:1% }
+  .game-page :is(.seat-left,.seat-right) .table-person .avatar { width:min(11vw,48px);height:auto;aspect-ratio:1 }
+  .game-page :is(.seat-left,.seat-right) .person-copy strong { max-width:100%;font-size:clamp(.72rem,3.5vw,.9rem) }
+  .app .game-page .hand {
+    --card-w:min(24cqw,13dvh,116px);
+    --step:min(calc((100cqw - var(--card-w) - 32px)/var(--gaps)),calc(var(--card-w)*.82));
+    padding-bottom:28px;
+  }
+  .game-page .seat-bottom .person-copy strong { max-width:min(26vw,14ch) }
+}
+@media (orientation:landscape) {
+  .game-page .trick { --card-w:min(13cqw,17cqh,96px);top:59% }
+}

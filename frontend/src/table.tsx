@@ -8,7 +8,7 @@ import { playSound, stopSounds } from './sound'
 import { Avatar, Card, Dialog, ErrorLine, Icon, Mark, SoundButton, SoundSettings, cardName, suits, useAction } from './ui'
 
 const slideTime = 300
-const collectionDelay = 330
+const collectionDelay = 760
 const collectionTime = 310
 const dealOrigins: Record<string, readonly [number, number]> = { left: [-62, 0], right: [62, 0], top: [0, -48], bottom: [0, 48] }
 const tableEase = [.2, .65, .26, 1] as const
@@ -39,13 +39,13 @@ export function TrumpPicker({ select, disabled }: { select: (suit: p.Suit) => vo
 export const Hand = memo(function Hand({ hand, legal, selected, disabled, choose, dealKey, dealDelay = 0, dealFrom = [0, -34] }: {
   hand: string[]; legal: string[]; selected?: string; disabled: boolean; choose: (card: string) => void; dealKey?: string; dealDelay?: number; dealFrom?: readonly [number, number]
 }) {
-  return <div className="hand" aria-label={tr('Your hand')}>
+  return <div className="hand" style={{ "--gaps": Math.max(1, hand.length - 1) } as CSSProperties} aria-label={tr('Your hand')}>
     <AnimatePresence mode="popLayout" initial={!!dealKey}>
       {hand.map((card, i) => {
         const pivot = i - (hand.length - 1) / 2
         const enabled = legal.includes(card) && !disabled
         return <m.div key={card} layout="position" className={`hand-slot ${selected === card ? 'is-selected' : ''}`}
-          style={{ '--fan-y': `${pivot * pivot * 1.65}px`, '--angle': `${pivot * 4.8}deg` } as CSSProperties}
+          style={{ '--fan-y': `${pivot * pivot * 1.25}px`, '--angle': `${pivot * 3.6}deg` } as CSSProperties}
           transition={{ layout: { type: 'spring', stiffness: 390, damping: 35 } }}
           exit={{ y: -22, scale: .78, transition: { duration: .13 } }}>
           <m.div className="hand-deal"
@@ -82,7 +82,7 @@ export const PlayerSeat = memo(function PlayerSeat({ player, place, count, turn,
     <div className="table-person">
       <Avatar name={player.display_name} />
       <span className="person-copy">
-        <strong title={player.display_name}>{me && player.display_name !== tr('You') ? `${player.display_name} · ${tr('You')}` : player.display_name}</strong>
+        <strong title={player.display_name}>{player.display_name}</strong>
         <small>{tr('Team')} {player.team ? 'B' : 'A'}{bot ? (sinhala ? ' · බොට්' : ' · Bot') : ''}{!player.connected ? tr(' · Offline') : turn ? tr(' · Turn') : ''}</small>
       </span>
       {dealer && <span className="dealer" aria-label="Dealer" title="Dealer">D</span>}
