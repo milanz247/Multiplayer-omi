@@ -1,0 +1,138 @@
+name: OMI CI and CloudPanel deployment
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy to the configured production VPS after checks pass
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ${{ vars.OMI_ARCH == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Frontend checks and embedded asset build
+        run: |
+          npm --prefix frontend ci
+          npm --prefix frontend run lint
+          npm --prefix frontend run typecheck
+          npm --prefix frontend run test
+          npm --prefix frontend run build
+
+      - name: Go checks
+        run: |
+          go vet ./...
+          go test -race ./...
+
+      - name: Disposable MySQL multiplayer tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          # These credentials are only for an isolated, disposable CI database.
+          db="omi-ci-mysql-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          trap 'docker rm -f "$db" >/dev/null 2>&1 || true' EXIT
+          docker run -d --name "$db" \
+            -e MYSQL_ROOT_PASSWORD=ci-only-root-secret \
+            -e MYSQL_DATABASE=omi_integration \
+            -e MYSQL_USER=omi_ci \
+            -e MYSQL_PASSWORD=ci-only-test-secret \
+            -p 127.0.0.1::3306 mysql:8.0 \
+            --log-bin-trust-function-creators=1
+          ready=0
+          for attempt in $(seq 1 90); do
+            if docker exec -e MYSQL_PWD=ci-only-test-secret "$db" \
+              mysql --protocol=tcp -h 127.0.0.1 -u omi_ci omi_integration \
+              -e 'SELECT 1' >/dev/null 2>&1; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          test "$ready" = 1
+          mapping=$(docker port "$db" 3306/tcp | head -n 1)
+          port=${mapping##*:}
+          export OMI_TEST_MYSQL_DSN="omi_ci:ci-only-test-secret@tcp(127.0.0.1:${port})/omi_integration?parseTime=true"
+          make integration
+
+      - name: Build integrated Docker image
+        run: docker build --tag "omi-backend:${GITHUB_SHA}" .
+
+      - name: Export verified image for deployment
+        if: ${{ github.ref == 'refs/heads/main' && ((github.event_name == 'push' && vars.OMI_AUTO_DEPLOY == 'true') || (github.event_name == 'workflow_dispatch' && inputs.deploy)) }}
+        run: |
+          set -o pipefail
+          docker save "omi-backend:${GITHUB_SHA}" | gzip -1 > omi-image.tar.gz
+          sha256sum omi-image.tar.gz > omi-image.tar.gz.sha256
+      - uses: actions/upload-artifact@v4
+        if: ${{ github.ref == 'refs/heads/main' && ((github.event_name == 'push' && vars.OMI_AUTO_DEPLOY == 'true') || (github.event_name == 'workflow_dispatch' && inputs.deploy)) }}
+        with:
+          name: verified-omi-image
+          path: |
+            omi-image.tar.gz
+            omi-image.tar.gz.sha256
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+  deploy:
+    needs: verify
+    if: ${{ github.ref == 'refs/heads/main' && ((github.event_name == 'push' && vars.OMI_AUTO_DEPLOY == 'true') || (github.event_name == 'workflow_dispatch' && inputs.deploy)) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: production
+    concurrency:
+      group: omi-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-omi-image
+      - name: Verify archive and deploy over authenticated SSH
+        shell: bash
+        env:
+          SSH_HOST: ${{ secrets.OMI_SSH_HOST }}
+          SSH_USER: ${{ secrets.OMI_SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.OMI_SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.OMI_SSH_KNOWN_HOSTS }}
+          SSH_PORT: ${{ vars.OMI_SSH_PORT || '22' }}
+        run: |
+          set -euo pipefail
+          [[ "$SSH_HOST" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]] || { echo "Invalid or missing OMI_SSH_HOST"; exit 1; }
+          [[ "$SSH_USER" =~ ^[A-Za-z_][A-Za-z0-9_-]*$ ]] || { echo "Invalid or missing OMI_SSH_USER"; exit 1; }
+          [[ "$SSH_PORT" =~ ^[0-9]{1,5}$ ]] && (( 10#$SSH_PORT >= 1 && 10#$SSH_PORT <= 65535 )) || { echo "Invalid SSH port"; exit 1; }
+          test -n "$SSH_PRIVATE_KEY" && test -n "$SSH_KNOWN_HOSTS" || { echo "Missing SSH credentials or pinned host key"; exit 1; }
+          sha256sum -c omi-image.tar.gz.sha256
+          sshdir=$(mktemp -d)
+          trap 'rm -rf "$sshdir"' EXIT
+          chmod 700 "$sshdir"
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$sshdir/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$sshdir/known_hosts"
+          chmod 600 "$sshdir/key" "$sshdir/known_hosts"
+          ssh_args=(-T -p "$SSH_PORT" -i "$sshdir/key" -l "$SSH_USER" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$sshdir/known_hosts" -o ConnectTimeout=20 -o ServerAliveInterval=20 -o ServerAliveCountMax=3 "$SSH_HOST")
+          ssh "${ssh_args[@]}" "bash -o pipefail -c 'gzip -dc | docker load'" < omi-image.tar.gz
+          ssh "${ssh_args[@]}" "bash -s -- '$GITHUB_SHA'" < scripts/deploy-cloudpanel.sh
