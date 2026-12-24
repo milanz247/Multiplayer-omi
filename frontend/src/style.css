@@ -402,3 +402,109 @@ dialog::backdrop { background: #09130ec9; }
  .menu-deck .card:nth-child(2) { animation-delay:.07s }
  @keyframes open-fan { from { transform:translateY(20px) rotate(0); opacity:0 } }
 }
+
+/* Nelum table */
+:root { --shade:#092e22; --bloom:#467a34; --lime:#d4fa88; --petals:.19; --base:var(--shade); --surface:color-mix(in srgb,var(--shade),white 7%); --gold:var(--lime); --muted:#e2e9de; --deep:var(--shade); font-family:"Avenir Next", "Noto Sans Sinhala", system-ui, sans-serif }
+.app { position:relative; isolation:isolate; background:radial-gradient(ellipse at 58% 42%,var(--bloom),var(--shade) 82%); }
+.app::before,.theme-row::before { content:""; position:absolute; inset:0; pointer-events:none; background:url('./lotus.svg') 90% 42% / min(130vw,92vh) auto no-repeat; opacity:var(--petals); z-index:-1 }
+.app::before { background-position:calc(50% + min(35vw,310px)) 45%; mask-image:linear-gradient(160deg,#0008,#000 62%,#0005) }
+.app .site-header { border:none; background:none }
+.app :is(h1,h2,.button,.score-number strong,.trump-picker strong,.person-copy strong) { font-family:"Avenir Next", "Trebuchet MS","Noto Sans Sinhala",system-ui,sans-serif; font-weight:800; letter-spacing:-.02em }
+.app :is(.button,.icon-button,.language-switch,.board-tool,.theme-row button,.partner-cycle button) { border-radius:99px; background:linear-gradient(#ffffff14,transparent 57%),color-mix(in srgb,var(--shade),black 32%); color:#fff; border:1px solid #ffffff75; box-shadow:inset 0 1px 0 #ffffff40,0 4px 10px #0002 }
+.app .button.primary,.app .button.primary:hover:not(:disabled) { background:linear-gradient(#ffffff55,transparent),color-mix(in srgb,var(--lime),white 28%); color:#102118; border-color:#ffffff8a }
+.app .text-button,.app .hand-label,.app .team-score-label,.app .trump-label strong { color:color-mix(in srgb,var(--lime),white 35%) }
+.app dialog { background:linear-gradient(140deg,var(--surface),var(--shade)); color:#fff; max-height:88dvh; overflow:auto; border:1px solid #fff4; border-radius:24px }
+.app dialog::backdrop { background:#02160fcc; backdrop-filter:blur(5px) }
+.home { max-width:375px; padding-top:clamp(18px,7dvh,84px) }
+.home-heading h1 { font-size:clamp(36px,6.5dvh,62px); text-shadow:0 4px 0 #00180877 }
+.garden-links { display:grid; grid-template-columns:repeat(3,1fr); gap:7px; margin-top:14px }
+.garden-links .button { font-size:.86rem; padding-inline:5px; min-height:44px }
+.avatar { overflow:hidden; flex-shrink:0 }
+.app .avatar svg { display:block; width:100%; height:100% }
+.app .home-player .avatar { width:43px; height:43px }
+.appearance { display:grid; gap:12px; grid-template-columns:1fr auto; align-items:center }
+.appearance legend { margin-bottom:9px }
+.appearance label { display:flex; align-items:center; gap:7px; font-size:.9rem }
+.appearance input { width:24px; height:24px; accent-color:var(--lime) }
+.theme-row,.partner-cycle,.stars,.swatches { display:flex; align-items:center; justify-content:center; gap:12px; grid-column:1/-1 }
+.theme-row { position:relative; isolation:isolate; padding:16px 10px; border-radius:16px; justify-content:space-between; background:radial-gradient(ellipse,var(--bloom),var(--shade)); border:1px solid #fff3 }
+.theme-row::before { background-size:165px; background-position:50% }
+.theme-row button,.stars button,.swatches button,.board-tool { width:44px; height:44px; display:grid; place-items:center; font-size:26px; line-height:1 }
+.stars { gap:3px; color:#ffdf91 }
+.swatches button { border-radius:50%; border:2px solid #ffffff55 }
+.swatches button[aria-pressed=true] { outline:2px solid #fff; outline-offset:2px }
+.partner-cycle { margin:12px auto }
+.partner-cycle strong { order:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.partner-cycle button:nth-child(2) { order:2 }
+.lobby-board { background:#0002; border:1px solid #ffffff30; box-shadow:inset 0 0 40px #0002; border-radius:34px }
+.lobby-board .lobby-seat .avatar { width:clamp(40px,12vw,62px); height:auto; aspect-ratio:1 }
+.app .felt-table { background:none; border:0; box-shadow:none; overflow:visible }
+.felt-ring { display:none }
+.app.has-game { overflow:hidden }
+.has-game .game-page { max-height:930px; gap:5px }
+.game-page .scoreboard,.game-page .table-person,.game-page .trump-picker,.game-page .table-message { background:color-mix(in srgb,var(--shade) 73%,transparent); border-color:#ffffff3b; box-shadow:0 4px 14px #0002 }
+.game-page .scoreboard { border-radius:16px; min-width:130px }
+.game-page .team-score-label { font-size:.8rem }
+.game-page .is-turn .table-person { outline-color:var(--lime); background:var(--shade) }
+.table-seat .table-person .avatar { width:44px; height:44px; border:0; background:#ffffff1a }
+.seat-bottom .table-person .avatar { width:32px; height:32px }
+.table-seat.seat-top { max-width:64% }
+.board-tool { position:absolute; bottom:3%; z-index:3 }
+.board-tool:disabled { opacity:.4 }
+.board-back { left:2% }
+.board-eye { right:2% }
+.last-cards { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; --card-w:clamp(45px,17vw,72px) }
+.last-cards small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.game-page .trump-overlay { top:52%; z-index:4 }
+.trump-picker button[aria-pressed=true] { outline:3px solid var(--lime); outline-offset:1px; transform:translateY(-3px) }
+.game-page .trump-picker .confirm-suit { min-height:43px; background:#ffdf90; color:#18251b; font-weight:750; border-radius:28px; width:100% }
+.trump-picker > div { gap:8px }
+.hand-button { transform-origin:50% 86%; transition:translate .18s,rotate .18s }
+.hand-button.legal:hover,.hand-button.selected { translate:0 -12px }
+.hand .card { border-radius:9%; box-shadow:0 2px 8px #0006; border:1px solid #51402e80 }
+.hand-area .hand { --step:min(calc((100cqw - var(--card-w)*1.52)/7),calc(var(--card-w)*.8)); padding-bottom:26px }
+@media(orientation:portrait) {
+ .game-page .trump-picker > div { grid-template-columns:repeat(2,1fr) }
+ .game-page .trump-picker { padding:9px; max-width:46vw; gap:7px }
+ .game-page .trump-picker strong { white-space:normal; font-size:clamp(.82rem,3.7vw,1.13rem) }
+ .game-page .trump-picker button { min-width:0; width:clamp(48px,15vw,66px); min-height:50px }
+ .game-page .trump-picker button span { font-size:1.85rem }
+ .app .game-page .hand { --card-w:min(24cqw,13dvh,113px) }
+ .game-page .table-seat:is(.seat-left,.seat-right) { max-width:22%; top:49% }
+ .game-page :is(.seat-left,.seat-right) .table-person { flex-direction:column; padding:6px 3px; border-radius:18px; width:100%; gap:4px; text-align:center }
+ .game-page :is(.seat-left,.seat-right) .table-person .avatar { width:min(13vw,59px); height:min(13vw,59px) }
+ .person-copy { max-width:100% }
+ .game-page .person-copy small { white-space:normal; line-height:1.35 }
+ .game-page .person-copy strong { font-size:.86rem }
+ .game-page .trick { --card-w:min(15cqw,15cqh,76px) }
+ .game-page .seat-top { top:0 }
+ .game-page .game-top { grid-template-columns:minmax(0,1fr) auto 84px }
+ .game-page .game-right { gap:2px }
+ .game-page .game-right .icon-button { width:40px }
+}
+@media(max-height:620px) {
+ .game-page .seat-top .avatar,.game-page .seat-bottom .avatar { width:26px; height:26px }
+ .game-page .trump-picker { padding:5px; gap:5px }
+ .game-page .trump-picker button { min-height:42px }
+ .game-page .trump-picker button small { display:none }
+ .game-page .board-tool { bottom:0; width:40px; height:40px }
+ .game-page .seat-top .opponent-hand { display:none }
+ .hand-area .hand { padding-bottom:14px }
+ .hand-button { rotate:calc(var(--angle)*.65); translate:0 calc(var(--fan-y)*.5) }
+}
+@media(orientation:landscape) and (max-height:525px) {
+ .has-game .game-page { gap:1px; grid-template-rows:auto minmax(0,1fr) auto }
+ .game-page .table-seat .table-person .avatar { width:26px; height:26px }
+ .game-page .trump-picker { display:flex; align-items:center; max-width:58vw }
+ .game-page .trump-picker strong { display:none }
+ .game-page .trump-picker .confirm-suit { width:auto; padding-inline:6px }
+ .game-page .trump-picker > div { gap:5px }
+ .game-page .trump-picker button { min-width:40px }
+ .game-page .trump-overlay { top:65% }
+ .game-page .board-tool { bottom:-14px }
+ .game-page .hand { --card-w:min(12dvh,60px) }
+ .game-page .seat-top { top:0 }
+ .game-page .seat-left,.game-page .seat-right { top:40% }
+ .game-page .opponent-hand { display:none }
+}
+@media(prefers-reduced-motion:reduce) { .hand-button { transition:none } }

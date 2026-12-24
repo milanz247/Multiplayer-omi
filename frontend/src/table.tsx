@@ -25,12 +25,14 @@ const Clock = memo(function Clock({ deadline, offset, recovery }: { deadline: st
 })
 
 export function TrumpPicker({ select, disabled }: { select: (suit: p.Suit) => void; disabled: boolean }) {
+  const [choice, pick] = useState<p.Suit>()
   return <m.div className="trump-picker" initial={{ opacity: 0, scale: .88, y: 12 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ type: "spring", stiffness: 315, damping: 24 }}>
     <strong>{tr('Choose trump')}</strong>
     <div>{Object.entries(suits).map(([suit, data]) => <m.button whileTap={{ scale: .93 }} key={suit} type="button" data-silent disabled={disabled}
-      onClick={() => select(suit as p.Suit)} aria-label={tr(data.name)} className={'HD'.includes(suit) ? 'suit-red' : ''}>
+      aria-pressed={choice===suit} onClick={() => {pick(suit as p.Suit); playSound("select")}} aria-label={tr(data.name)} className={'HD'.includes(suit) ? 'suit-red' : ''}>
       <span aria-hidden="true">{data.symbol}</span><small>{tr(data.name)}</small>
     </m.button>)}</div>
+    {choice && <button type="button" className="confirm-suit" disabled={disabled} onClick={()=>select(choice)}>{sinhala ? 'තෝරන්න' : 'Confirm'} {suits[choice].symbol}</button>}
   </m.div>
 }
 
@@ -43,12 +45,12 @@ export const Hand = memo(function Hand({ hand, legal, selected, disabled, choose
         const pivot = i - (hand.length - 1) / 2
         const enabled = legal.includes(card) && !disabled
         return <m.div key={card} layout="position" className={`hand-slot ${selected === card ? 'is-selected' : ''}`}
-          style={{ '--fan-y': `${Math.abs(pivot) * 1.6}px`, '--angle': `${pivot * 2.1}deg` } as CSSProperties}
+          style={{ '--fan-y': `${pivot * pivot * 1.65}px`, '--angle': `${pivot * 4.8}deg` } as CSSProperties}
           transition={{ layout: { type: 'spring', stiffness: 390, damping: 35 } }}
           exit={{ y: -22, scale: .78, transition: { duration: .13 } }}>
           <m.div className="hand-deal"
-            initial={dealKey ? { x: dealFrom[0], y: dealFrom[1], scale: .81 } : false}
-            animate={{ y: 0, x: 0, scale: 1 }}
+            initial={dealKey ? { x: dealFrom[0], y: dealFrom[1], scale: .68, rotate: -18 } : false}
+            animate={{ y: 0, x: 0, scale: 1, rotate: 0 }}
             transition={{ duration: .235, ease: tableEase, delay: dealKey ? dealDelay + (i % 4) * .052 : 0 }}>
             <button className={`hand-button ${enabled ? 'legal' : ''} ${selected === card ? 'selected' : ''}`}
               type="button" data-silent aria-label={cardName(card)} aria-pressed={selected === card}
@@ -89,12 +91,12 @@ const PlayerSeat = memo(function PlayerSeat({ player, place, count, turn, dealer
   </div>
 })
 
-const Score = memo(function Score({ tokens, tricks, target, carry, final = false }: {
-  tokens: p.Game['public']['scores']; tricks: p.Game['public']['tricks_won']; target: number; carry: number; final?: boolean
+const Score = memo(function Score({ tokens, tricks, target, carry, mine, final = false }: {
+  tokens: p.Game['public']['scores']; tricks: p.Game['public']['tricks_won']; target: number; carry: number; mine?: number; final?: boolean
 }) {
   return <div className="scoreboard" aria-label={final ? 'Final score in tokens' : 'Match score'}>
-    {[0, 1].map(team => <div key={team} className={`score-side team-${team}`}>
-      <span className="team-score-label" aria-label={`Team ${team === 0 ? 'A' : 'B'}`}>{final ? `Team ${team === 0 ? 'A' : 'B'}` : team === 0 ? 'A' : 'B'}</span>
+    {(mine===1 ? [1,0] : [0,1]).map(team => <div key={team} className={`score-side team-${team}`}>
+      <span className="team-score-label" aria-label={`Team ${team === 0 ? 'A' : 'B'}`}>{final ? `Team ${team === 0 ? 'A' : 'B'}` : team === mine ? (sinhala ? 'අපි' : 'Us') : (sinhala ? 'එයාලා' : 'Them')}</span>
       <div className="score-number"><AnimatePresence mode="popLayout" initial={false}>
         <m.strong data-testid={`score-${team}`} key={tokens[team]} initial={{ y: 7, opacity: 0 }} animate={{ y: 0, opacity: 1 }}
           exit={{ y: -5, opacity: 0 }} transition={{ duration: .23 }}>{tokens[team]}</m.strong>
@@ -172,6 +174,7 @@ export function Table({ game, room, home, history }: { game: p.Game; room: p.Roo
   const pending = useStateSlice(s => s.pending)
   const reduced = useReducedMotion()
   const [selected, setSelected] = useState<string>()
+  const [review, inspect] = useState(false)
   const [menu, setMenu] = useState<'settings' | 'leave'>()
   const { busy, error, run } = useAction()
   const current = game.public
@@ -218,6 +221,7 @@ export function Table({ game, room, home, history }: { game: p.Game; room: p.Roo
     (dealOrigins[dealerPlace][1] - dealOrigins[recipient][1]) * .75,
   ]
   const dealDelay = (seat: number) => dealApplies ? ((seat - dealing.data.first_seat + 4) % 4) * .145 : 0
+  const previous = p.trickDone.safeParse(trickEvent?.payload)
   const won = p.trickDone.safeParse(wonEvent?.payload)
   const summary = p.handDone.safeParse(summaryEvent?.payload)
   const showWin = won.success && current.current_trick.length === 0 &&
@@ -252,11 +256,18 @@ export function Table({ game, room, home, history }: { game: p.Game; room: p.Roo
           <><strong className={'HD'.includes(current.trump_suit) ? 'suit-red' : ''} aria-hidden="true">{suits[current.trump_suit].symbol}</strong>{tr(suits[current.trump_suit].name)}</>
           : tr('Trump pending')}</div>
       </div>
-      <Score tokens={current.scores} tricks={current.tricks_won} target={current.settings.target_tokens} carry={current.tie_bonus} />
+      <Score mine={local.team} tokens={current.scores} tricks={current.tricks_won} target={current.settings.target_tokens} carry={current.tie_bonus} />
       <div className="game-right"><SoundButton /><button className="icon-button" aria-label={tr('Table menu')} onClick={() => setMenu('settings')}><Icon name="menu" /></button></div>
     </div>
     <div className="felt-table">
       <div className="felt-ring" aria-hidden="true" />
+      <button className="board-tool board-back" aria-label={tr('Return home')} onClick={home}>↶</button>
+      <button className="board-tool board-eye" disabled={!previous.success} aria-label={sinhala?'පසුගිය වටය':'Last trick'} onClick={()=>inspect(true)}>
+        <svg viewBox="0 0 32 24" width="26" fill="none" stroke="currentColor" strokeWidth="2.3"><path d="M2 12Q16 -7 30 12Q16 31 2 12Z"/><circle cx="16" cy="12" r="4"/></svg>
+      </button>
+      {review && previous.success && <Dialog title={sinhala?'පසුගිය වටය':'Last trick'} close={()=>inspect(false)}>
+        <div className="last-cards">{previous.data.plays.map(play=><div key={play.seat}><Card card={play.card_id}/><small>{previous.data.winning_seat===play.seat?'★ ':''}{game.players.find(person=>person.seat===play.seat)?.display_name}</small></div>)}</div>
+      </Dialog>}
       {game.players.filter(ply => ply.seat !== local.seat).map(ply => <PlayerSeat key={ply.player_id} player={ply}
         place={p.relativeSeat(local.seat, ply.seat)} count={current.card_counts[ply.seat]} turn={active && ply.seat === currentSeat}
         dealer={ply.seat === current.dealer_seat} deal={dealApplies ? liveDeal?.event_id : undefined}
@@ -297,7 +308,7 @@ export function Table({ game, room, home, history }: { game: p.Game; room: p.Roo
         dealKey={dealApplies ? liveDeal?.event_id : undefined} dealDelay={dealDelay(local.seat)} dealFrom={travelFromDealer('bottom')} />
     </div>
     {menu && <Dialog title={menu === 'settings' ? tr('Table menu') : tr('Leave this match?')} close={() => setMenu(undefined)}>
-      {menu === 'settings' ? <><SoundSettings /><div className="inline-actions">
+      {menu === 'settings' ? <><small>{sinhala?"මෙනුව විවෘත කළත් වාරයේ කාලය ගෙවේ.":"The turn timer continues while this menu is open."}</small><SoundSettings /><div className="inline-actions">
         <button className="button secondary" onClick={home}>{tr('Return home')}</button>
         <button className="text-button" onClick={() => setMenu('leave')}>{tr('Leave match')}</button>
       </div></> : <>

@@ -76,6 +76,18 @@ export function Lobby({ room, home }: { room: Room; home: () => void }) {
       })}
     </div>
     <ErrorLine error={error} />
+    {host && full && self && <div className="partner-cycle">
+      {[-1,1].map(step=><button className="icon-button" key={step} aria-label={step<0?'Previous partner':'Next partner'} disabled={!enabled} onClick={()=>{
+        const seats = [...room.members].sort((a,b)=>a.seat-b.seat).map(m=>m.player_id)
+        const partner = (self.seat+2)%4
+        const other = (partner+step+4)%4
+        const saved = seats[partner]
+        seats[partner] = seats[other]
+        seats[other] = saved
+        void change('/teams/assign',{seats})
+      }}>{step<0?'‹':'›'}</button>)}
+      <strong>{sinhala?'හවුල්කරු':'Partner'} · {room.members.find(m=>m.seat===(self.seat+2)%4)?.display_name}</strong>
+    </div>}
     <div className="lobby-actions">
       <div className="inline-actions">
         <button className="button primary" disabled={!enabled} onClick={() => void change('/ready', { ready: !self?.ready })}>{self?.ready ? tr('Mark unready') : tr('I’m ready')}</button>

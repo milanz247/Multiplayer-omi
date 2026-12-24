@@ -1,3 +1,4 @@
+import { Portrait, Appearance } from './garden'
 import { tr } from './lang'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { m } from 'motion/react'
@@ -11,7 +12,7 @@ export function Mark({ alone = false }: { alone?: boolean }) {
   return <span className="wordmark"><span className="brand-icon" aria-hidden="true">♠</span>{!alone && 'OMI'}</span>
 }
 export function Avatar({ name }: { name: string }) {
-  return <span className="avatar" aria-hidden="true">{name.trim().split(/\s+/).slice(0, 2).map(part => [...part][0]).join('')}</span>
+  return <span className="avatar" aria-hidden="true">{name === '·' ? '+' : <Portrait name={name} />}</span>
 }
 export function Dialog({ title, children, close }: { title: string; children: ReactNode; close: () => void }) {
   const node = useRef<HTMLDialogElement>(null)
@@ -90,7 +91,7 @@ export function SoundButton() {
 }
 export function SoundSettings() {
   const sound = useSoundPreferences()
-  return <fieldset className="sound-settings">
+  return <><Appearance /><fieldset className="sound-settings">
     <legend>{tr('Sound')}</legend>
     <div className="inline-actions"><SoundButton />
       <label className="field volume-field">{tr('Volume')}
@@ -99,5 +100,5 @@ export function SoundSettings() {
       </label>
     </div>
     {!availableCues && <p className="muted">No sound effects are installed in this build.</p>}
-  </fieldset>
+  </fieldset></>
 }
