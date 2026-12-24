@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { Card, cardName } from '../src/deck'
+import { Card, cardName, decodeDeckPreferences } from '../src/deck'
 import { decodeSoundPreferences } from '../src/sound'
 
 describe('OMI card faces', () => {
@@ -20,6 +20,23 @@ describe('OMI card faces', () => {
     const html = renderToStaticMarkup(<Card />)
     expect(html).toContain('card-back')
     expect(html).not.toContain('card-corner')
+  })
+})
+describe('deck appearance', () => {
+  it('accepts valid custom preferences and rejects untrusted values', () => {
+    expect(decodeDeckPreferences('{"face":"ivory","color":"#123abc","pattern":"rosette"}')).toEqual({ face:'ivory', color:'#123abc', pattern:'rosette' })
+    expect(decodeDeckPreferences('{"face":"no","color":"url(x)","pattern":"no"}')).toEqual(decodeDeckPreferences(null))
+    expect(decodeDeckPreferences('{broken')).toEqual(decodeDeckPreferences(null))
+  })
+  it('renders each rank and suit court independently, with mirrored faces', () => {
+    const pictures = [...'SHDC'].flatMap(suit => [...'KQJ'].map(rank => renderToStaticMarkup(<Card card={rank + suit} />).match(/<svg[^>]*class="court-art"[\s\S]*?<\/svg>/)?.[0]))
+    expect(pictures.every(Boolean)).toBe(true)
+    expect(new Set(pictures).size).toBe(12)
+    expect(pictures.every(picture => picture?.includes('rotate(180 40 72)'))).toBe(true)
+  })
+  it('includes all original reversible back patterns without a private identifier', () => {
+    const html = renderToStaticMarkup(<Card />)
+    for (const pattern of ['lattice','rosette','diamonds']) expect(html).toContain('pattern-' + pattern)
   })
 })
 describe('sound storage', () => {

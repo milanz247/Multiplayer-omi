@@ -1,4 +1,5 @@
 import { Portrait, Appearance } from './garden'
+import { DeckSettings } from './deck'
 import { tr } from './lang'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { m } from 'motion/react'
@@ -91,7 +92,7 @@ export function SoundButton() {
 }
 export function SoundSettings() {
   const sound = useSoundPreferences()
-  return <><Appearance /><fieldset className="sound-settings">
+  return <><Appearance /><DeckSettings /><fieldset className="sound-settings">
     <legend>{tr('Sound')}</legend>
     <div className="inline-actions"><SoundButton />
       <label className="field volume-field">{tr('Volume')}
