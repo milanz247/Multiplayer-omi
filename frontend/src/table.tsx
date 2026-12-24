@@ -1,3 +1,4 @@
+import { tr, sinhala } from './lang'
 import { memo, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { AnimatePresence, m, useReducedMotion } from 'motion/react'
 import * as p from './protocol'
@@ -24,11 +25,11 @@ const Clock = memo(function Clock({ deadline, offset, recovery }: { deadline: st
 })
 
 export function TrumpPicker({ select, disabled }: { select: (suit: p.Suit) => void; disabled: boolean }) {
-  return <m.div className="trump-picker" initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .24 }}>
-    <strong>Choose trump</strong>
+  return <m.div className="trump-picker" initial={{ opacity: 0, scale: .88, y: 12 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ type: "spring", stiffness: 315, damping: 24 }}>
+    <strong>{tr('Choose trump')}</strong>
     <div>{Object.entries(suits).map(([suit, data]) => <m.button whileTap={{ scale: .93 }} key={suit} type="button" data-silent disabled={disabled}
-      onClick={() => select(suit as p.Suit)} aria-label={data.name} className={'HD'.includes(suit) ? 'suit-red' : ''}>
-      <span aria-hidden="true">{data.symbol}</span><small>{data.name}</small>
+      onClick={() => select(suit as p.Suit)} aria-label={tr(data.name)} className={'HD'.includes(suit) ? 'suit-red' : ''}>
+      <span aria-hidden="true">{data.symbol}</span><small>{tr(data.name)}</small>
     </m.button>)}</div>
   </m.div>
 }
@@ -36,7 +37,7 @@ export function TrumpPicker({ select, disabled }: { select: (suit: p.Suit) => vo
 export const Hand = memo(function Hand({ hand, legal, selected, disabled, choose, dealKey, dealDelay = 0, dealFrom = [0, -34] }: {
   hand: string[]; legal: string[]; selected?: string; disabled: boolean; choose: (card: string) => void; dealKey?: string; dealDelay?: number; dealFrom?: readonly [number, number]
 }) {
-  return <div className="hand" aria-label="Your hand">
+  return <div className="hand" aria-label={tr('Your hand')}>
     <AnimatePresence mode="popLayout" initial={!!dealKey}>
       {hand.map((card, i) => {
         const pivot = i - (hand.length - 1) / 2
@@ -46,9 +47,9 @@ export const Hand = memo(function Hand({ hand, legal, selected, disabled, choose
           transition={{ layout: { type: 'spring', stiffness: 390, damping: 35 } }}
           exit={{ y: -22, scale: .78, transition: { duration: .13 } }}>
           <m.div className="hand-deal"
-            initial={dealKey ? { x: dealFrom[0], y: dealFrom[1], scale: .85 } : false}
+            initial={dealKey ? { x: dealFrom[0], y: dealFrom[1], scale: .81 } : false}
             animate={{ y: 0, x: 0, scale: 1 }}
-            transition={{ duration: .235, ease: tableEase, delay: dealKey ? dealDelay + (i % 4) * .085 : 0 }}>
+            transition={{ duration: .235, ease: tableEase, delay: dealKey ? dealDelay + (i % 4) * .052 : 0 }}>
             <button className={`hand-button ${enabled ? 'legal' : ''} ${selected === card ? 'selected' : ''}`}
               type="button" data-silent aria-label={cardName(card)} aria-pressed={selected === card}
               disabled={!enabled} onClick={() => choose(card)}>
@@ -70,8 +71,8 @@ const PlayerSeat = memo(function PlayerSeat({ player, place, count, turn, dealer
         {Array.from({ length: count }, (_, i) => <m.span key={i}
           style={{ '--back-angle': `${(i - (count - 1) / 2) * 2}deg` } as CSSProperties}
           initial={deal ? { x: dealFrom[0], y: dealFrom[1], scale: .85 } : false}
-          animate={{ x: 0, y: 0, scale: 1 }}
-          transition={{ delay: deal ? (dealDelay ?? 0) + (i % 4) * .085 : 0, duration: .23, ease: tableEase }}>
+          animate={{ x: 0, y: 0, scale: 1, rotate: 0 }}
+          transition={{ delay: deal ? (dealDelay ?? 0) + (i % 4) * .052 : 0, duration: .23, ease: tableEase }}>
           <Card />
         </m.span>)}
       </div><span className="card-count" aria-hidden="true">{count}</span>
@@ -80,7 +81,7 @@ const PlayerSeat = memo(function PlayerSeat({ player, place, count, turn, dealer
       <Avatar name={player.display_name} />
       <span className="person-copy">
         <strong title={player.display_name}>{me ? `${player.display_name} · You` : player.display_name}</strong>
-        <small>Team {player.team ? 'B' : 'A'}{!player.connected ? ' · Offline' : turn ? ' · Turn' : ''}</small>
+        <small>{tr('Team')} {player.team ? 'B' : 'A'}{!player.connected ? tr(' · Offline') : turn ? tr(' · Turn') : ''}</small>
       </span>
       {dealer && <span className="dealer" aria-label="Dealer" title="Dealer">D</span>}
       {clock}
@@ -98,9 +99,9 @@ const Score = memo(function Score({ tokens, tricks, target, carry, final = false
         <m.strong data-testid={`score-${team}`} key={tokens[team]} initial={{ y: 7, opacity: 0 }} animate={{ y: 0, opacity: 1 }}
           exit={{ y: -5, opacity: 0 }} transition={{ duration: .23 }}>{tokens[team]}</m.strong>
       </AnimatePresence></div>
-      {!final && <small>{tricks[team]} {tricks[team] === 1 ? 'trick' : 'tricks'}</small>}
+      {!final && <small>{tricks[team]} {tricks[team] === 1 ? tr('trick') : tr('tricks')}</small>}
     </div>)}
-    <small className="score-target">{final ? 'Tokens' : `To ${target} tokens`}{!final && carry > 0 && <span> · +{carry} carry</span>}</small>
+    <small className="score-target">{final ? tr('Tokens') : sinhala ? `ලකුණු ${target}` : `To ${target} tokens`}{!final && carry > 0 && <span> · +{carry} carry</span>}</small>
   </div>
 })
 
@@ -108,11 +109,11 @@ export function Pause({ allowed, resume, disabled, who, cause, clock }: {
   allowed: boolean; resume: () => void; disabled: boolean; who?: string; cause?: string; clock?: ReactNode
 }) {
   const reason = who ? cause === 'turn_timeout' ? `${who} ran out of turn time.` :
-    cause === 'player_disconnected' ? `${who} disconnected. Waiting to reconnect.` : `Waiting for ${who}.` : 'Waiting for the current player'
+    cause === 'player_disconnected' ? `${who} disconnected. Waiting to reconnect.` : (sinhala ? `${who} එනතුරු රැඳී සිටින්න` : `Waiting for ${who}.`) : tr('Waiting for the current player')
   return <div className="pause-note">
-    <div role="status"><strong>Play paused</strong><span>{reason}</span></div>
+    <div role="status"><strong>{tr('Play paused')}</strong><span>{reason}</span></div>
     {clock}
-    {allowed && <button className="button primary compact" disabled={disabled} onClick={resume}>Resume my turn</button>}
+    {allowed && <button className="button primary compact" disabled={disabled} onClick={resume}>{tr('Resume my turn')}</button>}
   </div>
 }
 
@@ -130,21 +131,21 @@ export function Results({ game, room, player, connected, history, home }: {
     <div className="result-tools"><Mark /><SoundButton /></div>
     <m.div className="result-mark" aria-hidden="true" initial={{ rotate: -9, scale: .82 }} animate={{ rotate: 0, scale: 1 }}
       transition={{ type: 'spring', stiffness: 170, damping: 21 }}><Card card={victory ? 'AS' : undefined} /></m.div>
-    {winner !== undefined && <p className="result-winner">Team {winner === 0 ? 'A' : 'B'} wins</p>}
-    <h1>{winner === undefined ? 'Match ended' : victory ? 'Victory' : 'Defeat'}</h1>
+    {winner !== undefined && <p className="result-winner">{tr('Team')} {winner === 0 ? 'A' : 'B'} {sinhala ? 'දිනුවා' : 'wins'}</p>}
+    <h1>{winner === undefined ? tr('Match ended') : victory ? tr('Victory') : tr('Defeat')}</h1>
     <Score tokens={game.public.scores} tricks={game.public.tricks_won} target={game.public.settings.target_tokens} carry={0} final />
     {winner !== undefined && <p className="rematch-status" role="status">{votes} of 4 voted for a rematch</p>}
     <div className="inline-actions">
       {winner !== undefined && <button className="button primary" disabled={!canVote || busy || self?.rematch_accepted}
         onClick={() => void run(async () => { await service.rematch(game.game_id); await synchronize() })}>
-        {self?.rematch_accepted ? 'Vote recorded' : 'Vote for rematch'}</button>}
-      <button className="button secondary" onClick={history}>Match history</button>
-      <button className="text-button" onClick={home}>Return home</button>
+        {self?.rematch_accepted ? tr('Vote recorded') : tr('Vote for rematch')}</button>}
+      <button className="button secondary" onClick={history}>{tr('Match history')}</button>
+      <button className="text-button" onClick={home}>{tr('Return home')}</button>
       <button className="text-button" disabled={busy} onClick={() => void run(async () => {
         const result = await service.gameLeave(game.game_id)
         clearRoom(room.room_id, result.room_version)
         home()
-      })}>Leave room</button>
+      })}>{tr('Leave room')}</button>
     </div>
     <ErrorLine silent error={error} />
   </m.main>
@@ -216,7 +217,7 @@ export function Table({ game, room, home, history }: { game: p.Game; room: p.Roo
     (dealOrigins[dealerPlace][0] - dealOrigins[recipient][0]) * .78,
     (dealOrigins[dealerPlace][1] - dealOrigins[recipient][1]) * .75,
   ]
-  const dealDelay = (seat: number) => dealApplies ? ((seat - dealing.data.first_seat + 4) % 4) * .065 : 0
+  const dealDelay = (seat: number) => dealApplies ? ((seat - dealing.data.first_seat + 4) % 4) * .145 : 0
   const won = p.trickDone.safeParse(wonEvent?.payload)
   const summary = p.handDone.safeParse(summaryEvent?.payload)
   const showWin = won.success && current.current_trick.length === 0 &&
@@ -246,13 +247,13 @@ export function Table({ game, room, home, history }: { game: p.Game; room: p.Roo
   return <m.main className="shell game-page" data-phase={current.phase} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: .22 }}>
     <div className="game-top">
       <div className="game-info">
-        <span>Hand {current.hand_number} · Trick {current.trick_number}/8</span>
+        <span>{tr('Hand')} {current.hand_number} {tr(' · Trick')} {current.trick_number}/8</span>
         <div className="trump-label">{current.trump_suit ?
-          <><strong className={'HD'.includes(current.trump_suit) ? 'suit-red' : ''} aria-hidden="true">{suits[current.trump_suit].symbol}</strong>{suits[current.trump_suit].name}</>
-          : 'Trump pending'}</div>
+          <><strong className={'HD'.includes(current.trump_suit) ? 'suit-red' : ''} aria-hidden="true">{suits[current.trump_suit].symbol}</strong>{tr(suits[current.trump_suit].name)}</>
+          : tr('Trump pending')}</div>
       </div>
       <Score tokens={current.scores} tricks={current.tricks_won} target={current.settings.target_tokens} carry={current.tie_bonus} />
-      <div className="game-right"><SoundButton /><button className="icon-button" aria-label="Table menu" onClick={() => setMenu('settings')}><Icon name="menu" /></button></div>
+      <div className="game-right"><SoundButton /><button className="icon-button" aria-label={tr('Table menu')} onClick={() => setMenu('settings')}><Icon name="menu" /></button></div>
     </div>
     <div className="felt-table">
       <div className="felt-ring" aria-hidden="true" />
@@ -272,40 +273,40 @@ export function Table({ game, room, home, history }: { game: p.Game; room: p.Roo
       </div>
       {trump && <div className={`trump-overlay ${showWin ? 'trump-after-trick' : ''}`}>
         {game.private.can_select_trump ? <TrumpPicker disabled={disabled} select={suit => void run(() => gameplay('game.trump.select', { suit }))} />
-          : <div className="table-message" role="status"><strong>Choosing trump</strong><small>{activePlayer?.display_name}</small></div>}
+          : <div className="table-message" role="status"><strong>{tr('Choosing trump')}</strong><small>{activePlayer?.display_name}</small></div>}
       </div>}
       {paused && <Pause disabled={disabled} allowed={isTurn && connected} who={activePlayer?.display_name}
         cause={pause.success ? pause.data.reason : undefined}
         clock={game.recovery_deadline && <Clock deadline={game.recovery_deadline} offset={offset} recovery />}
         resume={() => void run(() => gameplay('game.reconnect'))} />}
       {!paused && summary.success && <m.div role="status" className="hand-summary" initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }}>
-        {summary.data.tricks_won.includes(8) ? 'Kapothi · All 8 tricks' : summary.data.winning_team === null ? 'Hand tied · 4–4' :
-          `Team ${summary.data.winning_team ? 'B' : 'A'} wins the hand · +${summary.data.tokens_earned}`}
+        {summary.data.tricks_won.includes(8) ? tr('Kapothi · All 8 tricks') : summary.data.winning_team === null ? tr('Hand tied · 4–4') :
+          `${tr('Team')} ${summary.data.winning_team ? 'B' : 'A'} ${sinhala ? 'අත දිනුවා' : 'wins the hand'} · +${summary.data.tokens_earned}`}
       </m.div>}
     </div>
     <div className="hand-area">
       <div className="local-rail">
         <PlayerSeat player={local} place="bottom" me count={0} turn={active && isTurn} dealer={local.seat === current.dealer_seat}
           clock={isTurn ? turnClock : undefined} />
-        <div className="hand-label" role="status">{network === 'replaced' ? <button className="text-button" onClick={restart}>Reconnect here</button> :
-          !connected ? 'Reconnecting…' : paused ? 'Play paused' : trump ? isTurn ? 'Choose trump' : 'Waiting for trump' :
-          current.phase === 'PLAYING' && isTurn ? 'Your turn' : 'Your hand'}</div>
+        <div className="hand-label" role="status">{network === 'replaced' ? <button className="text-button" onClick={restart}>{tr('Reconnect here')}</button> :
+          !connected ? tr('Reconnecting…') : paused ? tr('Play paused') : trump ? isTurn ? tr('Choose trump') : tr('Waiting for trump') :
+          current.phase === 'PLAYING' && isTurn ? tr('Your turn') : tr('Your hand')}</div>
       </div>
       <div className="hand-error"><ErrorLine silent error={error} /></div>
       <Hand hand={game.private.hand} legal={game.private.legal_cards} disabled={disabled} selected={selected} choose={choose}
         dealKey={dealApplies ? liveDeal?.event_id : undefined} dealDelay={dealDelay(local.seat)} dealFrom={travelFromDealer('bottom')} />
     </div>
-    {menu && <Dialog title={menu === 'settings' ? 'Table menu' : 'Leave this match?'} close={() => setMenu(undefined)}>
+    {menu && <Dialog title={menu === 'settings' ? tr('Table menu') : tr('Leave this match?')} close={() => setMenu(undefined)}>
       {menu === 'settings' ? <><SoundSettings /><div className="inline-actions">
-        <button className="button secondary" onClick={home}>Return home</button>
-        <button className="text-button" onClick={() => setMenu('leave')}>Leave match</button>
+        <button className="button secondary" onClick={home}>{tr('Return home')}</button>
+        <button className="text-button" onClick={() => setMenu('leave')}>{tr('Leave match')}</button>
       </div></> : <>
-        <p>Leaving will end the match for everyone.</p><ErrorLine silent error={error} />
+        <p>{tr('Leaving will end the match for everyone.')}</p><ErrorLine silent error={error} />
         <button className="button primary" disabled={busy} onClick={() => void run(async () => {
           const result = await service.gameLeave(game.game_id)
           clearRoom(room.room_id, result.room_version)
           home()
-        })}>Leave match</button>
+        })}>{tr('Leave match')}</button>
       </>}
     </Dialog>}
   </m.main>

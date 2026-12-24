@@ -326,3 +326,79 @@ dialog::backdrop { background: #09130ec9; }
   .stock-top { left: 68%; }
   .stock-bottom { left: 33%; }
 }
+
+/* Moonstone — ink, malachite felt, brass and warm paper */
+:root { --base:#061e1c; --surface:#103833; --deep:#092722; --gold:#ecc37b; --ivory:#fff6e2; --muted:#bed3c8; --ink:#162521; --red:#b92641; --felt:#12684f; --wood:#714827; --edge:#46685a }
+.app { background:radial-gradient(ellipse at 50% 28%,#15493d 0%,#092d28 45%,var(--base) 90%); }
+.site-header { background:#061e1c66; border-color:#fff1c81c }
+.language-switch { min-height:40px; padding:0 12px; border:1px solid #c8ddc645; border-radius:24px; color:var(--ivory); font-size:.86rem }
+.language-switch:hover { background:#ffffff10 }
+.home { width:min(92%,420px); padding-block:clamp(25px,9dvh,110px) 30px }
+.home-panel { padding:0 8px; background:none; border:0; box-shadow:none }
+.home-heading { display:flex; flex-direction:column-reverse; text-align:center; gap:18px; margin-bottom:26px }
+.home-heading h1 { font-size:clamp(2.15rem,7vw,3.45rem); text-wrap:balance }
+.home-player { justify-content:center }
+.menu-deck { --card-w:clamp(75px,13dvh,115px); width:calc(2.6 * var(--card-w)); height:calc(1.8 * var(--card-w)); filter:drop-shadow(0 14px 14px #001a1566) }
+.menu-deck .card { left:calc(50% - var(--card-w) / 2); top:4%; transform-origin:center 92%; border-radius:9%; box-shadow:0 3px 13px #04120f55 }
+.menu-deck .card:nth-child(1) { transform:translate(-43%,10%) rotate(-23deg) }
+.menu-deck .card:nth-child(2) { transform:translate(43%,10%) rotate(23deg) }
+.menu-deck .card:nth-child(3) { transform:rotate(-3deg) }
+.home-signin .form { border:0; padding:0; gap:14px }
+.home .field input { background:#051f1c99; border:1px solid #bad4bd59; font-size:16px; min-height:52px; border-radius:14px }
+.button { border-radius:13px; min-height:46px; transition:transform .15s,background .18s }
+.button:active:not(:disabled) { transform:scale(.974) }
+.button.primary { color:#29200e; background:linear-gradient(#ffe2a2,#e8b864); border:1px solid #ffdf9c; box-shadow:0 3px 9px #031b1738 }
+.home .button { min-height:54px; font-size:1.05rem }
+.home .button.secondary { background:#ffffff08; border-color:#bfdbc670 }
+.home .action-row { grid-template-columns:1fr; gap:12px }
+.lobby-board,.felt-table { background:radial-gradient(ellipse at 50% 43%,#27815f,#12684f 48%,#094a3b 87%); border-color:#694831; box-shadow:0 0 0 1px #d5ab69,inset 0 0 0 1px #efca80aa,inset 0 0 36px #001d1abd,0 9px 24px #00100e66 }
+.felt-ring { inset:9px; border-color:#ffe7a736 }
+.felt-ring::after { content:""; position:absolute; top:50%; left:50%; translate:-50% -50%; width:min(32cqw,39cqh); aspect-ratio:1; border-radius:50%; opacity:.11; background:repeating-conic-gradient(from 15deg,#fff3bb 0 1deg,transparent 1deg 15deg); mask:radial-gradient(circle,transparent 38%,black 39% 56%,transparent 57% 60%,black 61% 62%,transparent 63%) }
+.card-face { background:linear-gradient(128deg,#fffef9,#fff6e6); border-color:#e8dcc7; color:#102327 }
+.card-back { background-color:#0e3940 }
+.card-back::before { background:repeating-linear-gradient(45deg,transparent 0 6px,#dcb57566 6px 7px),repeating-linear-gradient(-45deg,transparent 0 6px,#dcb57566 6px 7px),#12464a }
+.table-person { background:#062b27ed; border-color:#90c0a58a; box-shadow:0 2px 5px #03282045 }
+.is-turn .table-person { outline:2px solid #ffd57e; outline-offset:2px }
+.lobby-seat:not(.is-empty) .avatar { border:2px solid #edc781 }
+.lobby-seat:is([data-seat="1"],[data-seat="3"]) .avatar { border-color:#9ce5da }
+.hand-label { color:#ffe2a2; font-size:.9rem; margin-bottom:5px }
+.hand-button.legal .card { outline:0; box-shadow:0 2px 9px #00191366 }
+.hand:has(.legal) .hand-button:disabled .card { filter:brightness(.68) saturate(.65) }
+.trump-picker { padding:10px; gap:9px; border-radius:18px; background:#092d29; border-color:#dfbc79 }
+.trump-picker button { border:0; border-radius:9px; background:#fff7e8; color:#122a29; min-width:50px; min-height:56px }
+.trump-picker button.suit-red { color:var(--red) }
+.trump-picker button small { color:inherit; font-weight:600 }
+.trump-picker button span { font-size:1.75rem }
+.trump-picker button:active { background:#f5d592 }
+:lang(si) :is(h1,h2,.trump-picker strong,.table-message strong) { font-family:system-ui,sans-serif; letter-spacing:normal; line-height:1.45; font-weight:650 }
+:lang(si) .game-info { font-size:.68rem; letter-spacing:0 }
+@media(max-width:550px){
+ .site-header .connection { font-size:0; gap:0 }
+ .header-inner { width:94% }
+ .language-switch { font-size:.8rem; padding-inline:9px }
+ .game-page { width:calc(100% - 14px); max-height:none; padding-block:6px 12px; gap:9px }
+ .game-top { grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) }
+ .game-info { overflow-wrap:anywhere }
+ .game-right { gap:0; justify-content:flex-end }
+ .hand { --card-w:clamp(56px,min(19cqw,10.4dvh),84px) }
+ .felt-table { border-radius:18% / 12% }
+ .trump-overlay:not(.trump-after-trick) { top:66% }
+ .trump-picker button { min-width:47px; padding-inline:2px }
+ .hand-label { margin-bottom:8px }
+}
+@media(max-height:525px) and (orientation:landscape) {
+ .menu-deck { --card-w:52px }
+ .home { padding-block:10px }
+ .home-heading { flex-direction:row; justify-content:space-around; margin-bottom:8px }
+ .home-heading h1 { font-size:1.65rem }
+ .home .action-row { grid-template-columns:1fr 1fr }
+ .trump-picker { padding:4px; gap:3px }
+ .trump-picker button { min-height:44px }
+ .hand-label { margin:0; font-size:.76rem }
+ .hand { --step:min(calc((100cqw - var(--card-w) - 8px)/7),calc(var(--card-w)*.84)) }
+}
+@media(prefers-reduced-motion:no-preference){
+ .menu-deck .card { animation:open-fan .54s cubic-bezier(.2,.72,.25,1) both }
+ .menu-deck .card:nth-child(2) { animation-delay:.07s }
+ @keyframes open-fan { from { transform:translateY(20px) rotate(0); opacity:0 } }
+}

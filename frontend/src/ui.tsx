@@ -1,3 +1,4 @@
+import { tr } from './lang'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { m } from 'motion/react'
 import { explain } from './api'
@@ -19,20 +20,20 @@ export function Dialog({ title, children, close }: { title: string; children: Re
   return <dialog ref={node} aria-labelledby={titleId} onCancel={event => { event.preventDefault(); close() }}
     onClick={event => { if (event.target === event.currentTarget) close() }}>
     <div className="dialog-inner">
-      <div className="dialog-heading"><h2 id={titleId}>{title}</h2><button type="button" className="icon-button" aria-label="Close dialog" onClick={close}>×</button></div>
+      <div className="dialog-heading"><h2 id={titleId}>{title}</h2><button type="button" className="icon-button" aria-label={tr('Close dialog')} onClick={close}>×</button></div>
       {children}
     </div>
   </dialog>
 }
 export function FieldSettings({ value, change }: { value: Settings; change: (value: Settings) => void }) {
   return <>
-    <fieldset><legend>Match target</legend><div className="segments">
+    <fieldset><legend>{tr('Match target')}</legend><div className="segments">
       {([5, 10] as const).map(target => <button type="button" key={target} aria-pressed={target === value.target_tokens}
         onClick={() => change({ ...value, target_tokens: target })}>{target} tokens</button>)}
     </div></fieldset>
-    <label className="field">Tied hands
+    <label className="field">{tr('Tied hands')}
       <select value={value.tie_bonus} onChange={e => change({ ...value, tie_bonus: e.target.value as Settings['tie_bonus'] })}>
-        <option value="accumulate">Accumulate one token per tie</option><option value="single">Carry a maximum of one token</option>
+        <option value="accumulate">{tr('Accumulate one token per tie')}</option><option value="single">{tr('Carry a maximum of one token')}</option>
       </select>
     </label>
   </>
@@ -60,9 +61,9 @@ export function NameForm({ action, initial = '', label }: { initial?: string; la
   const { busy, error, run } = useAction()
   function submit(event: FormEvent) { event.preventDefault(); if (value.trim()) void run(() => action(value.trim())) }
   return <form className="form" onSubmit={submit}>
-    <label className="field">Display name<input autoComplete="nickname" required maxLength={40} value={value} onChange={e => setValue(e.target.value)} placeholder="Enter your name" /></label>
+    <label className="field">{tr('Display name')}<input autoComplete="nickname" required maxLength={40} value={value} onChange={e => setValue(e.target.value)} placeholder={tr('Enter your name')} /></label>
     <ErrorLine error={error} />
-    <button className="button primary full" disabled={busy || !value.trim()}>{busy ? 'Please wait…' : label}</button>
+    <button className="button primary full" disabled={busy || !value.trim()}>{busy ? tr('Please wait…') : label}</button>
   </form>
 }
 export function SeatFrame({ children, seat, className = '' }: { children: ReactNode; seat: number; className?: string }) {
@@ -82,7 +83,7 @@ export function Icon({ name }: { name: 'sound' | 'mute' | 'settings' | 'menu' | 
 }
 export function SoundButton() {
   const sound = useSoundPreferences()
-  return <m.button whileTap={{ scale: .94 }} className="icon-button" type="button" aria-label={sound.enabled ? 'Mute sound' : 'Enable sound'}
+  return <m.button whileTap={{ scale: .94 }} className="icon-button" type="button" aria-label={sound.enabled ? tr('Mute sound') : tr('Enable sound')}
     aria-pressed={sound.enabled} onClick={() => { setSound({ ...sound, enabled: !sound.enabled }); unlockSound() }}>
     <Icon name={sound.enabled ? 'sound' : 'mute'} />
   </m.button>
@@ -90,9 +91,9 @@ export function SoundButton() {
 export function SoundSettings() {
   const sound = useSoundPreferences()
   return <fieldset className="sound-settings">
-    <legend>Sound</legend>
+    <legend>{tr('Sound')}</legend>
     <div className="inline-actions"><SoundButton />
-      <label className="field volume-field">Volume
+      <label className="field volume-field">{tr('Volume')}
         <input type="range" min="0" max="100" value={Math.round(sound.volume * 100)}
           onChange={event => { setSound({ ...sound, volume: Number(event.target.value) / 100 }); unlockSound() }} />
       </label>

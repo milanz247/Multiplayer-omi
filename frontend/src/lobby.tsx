@@ -1,3 +1,4 @@
+import { tr } from './lang'
 import { useEffect, useState } from 'react'
 import { m } from 'motion/react'
 import { playSound, stopSounds } from './sound'
@@ -44,15 +45,15 @@ export function Lobby({ room, home }: { room: Room; home: () => void }) {
     try { await navigator.clipboard.writeText(value); setCopied(label) } catch { setCopied(value) }
   }
   return <m.main className="shell lobby" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .23 }}>
-    <div className="lobby-heading"><h1>Waiting room</h1>
+    <div className="lobby-heading"><h1>{tr('Waiting room')}</h1>
       <p className="muted">{room.settings.target_tokens} tokens to win · {room.members.length} of 4 seated</p>
     </div>
     <div className="lobby-board">
       <div className="invite-box">
-        <span>Room code</span><strong data-testid="room-code">{room.room_code}</strong>
+        <span>{tr('Room code')}</span><strong data-testid="room-code">{room.room_code}</strong>
         <div className="inline-actions">
-          <button className="text-button" onClick={() => void copy(room.room_code, 'Room code copied')}>Copy code</button>
-          <button className="text-button" onClick={() => void share()}>Share invite</button>
+          <button className="text-button" onClick={() => void copy(room.room_code, tr('Room code copied'))}>{tr('Copy code')}</button>
+          <button className="text-button" onClick={() => void share()}>{tr('Share invite')}</button>
         </div>
         {copied && <small role="status">{copied}</small>}
       </div>
@@ -63,10 +64,10 @@ export function Lobby({ room, home }: { room: Room; home: () => void }) {
           transition={{ duration: .24 }} data-seat={seat} className={`lobby-seat lobby-${place} ${member ? '' : 'is-empty'}`}>
           <Avatar name={member?.display_name ?? '·'} />
           <div className="seat-details">
-            <strong title={member?.display_name}>{member?.display_name ?? 'Open seat'}</strong>
-            <small>Team {seat % 2 === 0 ? 'A' : 'B'}{member?.player_id === room.host_player_id ? ' · Host' : ''}</small>
+            <strong title={member?.display_name}>{member?.display_name ?? tr('Open seat')}</strong>
+            <small>{tr('Team')} {seat % 2 === 0 ? 'A' : 'B'}{member?.player_id === room.host_player_id ? tr(' · Host') : ''}</small>
             {member && <small className={member.connected ? 'seat-online' : 'seat-offline'}>
-              {member.connected ? member.ready ? '✓ Ready' : 'Not ready' : 'Disconnected'}
+              {member.connected ? member.ready ? tr('✓ Ready') : tr('Not ready') : tr('Disconnected')}
             </small>}
           </div>
           {host && member && member.player_id !== room.host_player_id &&
@@ -77,30 +78,30 @@ export function Lobby({ room, home }: { room: Room; home: () => void }) {
     <ErrorLine error={error} />
     <div className="lobby-actions">
       <div className="inline-actions">
-        <button className="button primary" disabled={!enabled} onClick={() => void change('/ready', { ready: !self?.ready })}>{self?.ready ? 'Mark unready' : 'I’m ready'}</button>
-        {host && <button className="button secondary" disabled={!enabled || !canStart(room)} onClick={() => void change('/start')}>Start match</button>}
+        <button className="button primary" disabled={!enabled} onClick={() => void change('/ready', { ready: !self?.ready })}>{self?.ready ? tr('Mark unready') : tr('I’m ready')}</button>
+        {host && <button className="button secondary" disabled={!enabled || !canStart(room)} onClick={() => void change('/start')}>{tr('Start match')}</button>}
       </div>
       <div className="inline-actions">
         {host && <>
-          <button className="text-button" disabled={!enabled || !full} onClick={() => void change('/teams/shuffle')}>Shuffle teams</button>
-          <button className="text-button" disabled={!enabled || !full} onClick={() => setPanel('teams')}>Assign seats</button>
-          <button className="text-button" disabled={!enabled} onClick={() => setPanel('settings')}>Room settings</button>
-          <button className="text-button" disabled={busy} onClick={() => setPanel('close')}>Close room</button>
+          <button className="text-button" disabled={!enabled || !full} onClick={() => void change('/teams/shuffle')}>{tr('Shuffle teams')}</button>
+          <button className="text-button" disabled={!enabled || !full} onClick={() => setPanel('teams')}>{tr('Assign seats')}</button>
+          <button className="text-button" disabled={!enabled} onClick={() => setPanel('settings')}>{tr('Room settings')}</button>
+          <button className="text-button" disabled={busy} onClick={() => setPanel('close')}>{tr('Close room')}</button>
         </>}
-        <button className="text-button" disabled={busy} onClick={() => setPanel('leave')}>Leave room</button>
+        <button className="text-button" disabled={busy} onClick={() => setPanel('leave')}>{tr('Leave room')}</button>
       </div>
     </div>
     {panel === 'teams' && <TeamDialog room={room} close={() => setPanel(null)} busy={busy} error={error} save={seats => void change('/teams/assign', { seats })} />}
     {panel === 'settings' && <SettingsDialog value={room.settings} close={() => setPanel(null)} busy={busy} error={error} save={settings => void change('', { settings }, 'PATCH')} />}
-    {(panel === 'leave' || panel === 'close') && <Dialog title={panel === 'leave' ? 'Leave this room?' : 'Close this room?'} close={() => setPanel(null)}>
-      <p>{panel === 'leave' ? 'Your seat will become available.' : 'Everyone will return to the home screen.'}</p>
-      <ErrorLine error={error} /><button className="button primary" disabled={busy} onClick={() => void (panel === 'leave' ? change('/leave') : change('', undefined, 'DELETE'))}>{panel === 'leave' ? 'Leave room' : 'Close room'}</button>
+    {(panel === 'leave' || panel === 'close') && <Dialog title={panel === 'leave' ? tr('Leave this room?') : tr('Close this room?')} close={() => setPanel(null)}>
+      <p>{panel === 'leave' ? tr('Your seat will become available.') : tr('Everyone will return to the home screen.')}</p>
+      <ErrorLine error={error} /><button className="button primary" disabled={busy} onClick={() => void (panel === 'leave' ? change('/leave') : change('', undefined, 'DELETE'))}>{panel === 'leave' ? tr('Leave room') : tr('Close room')}</button>
     </Dialog>}
   </m.main>
 }
 function TeamDialog({ room, close, busy, error, save }: { room: Room; close: () => void; busy: boolean; error: string; save: (seats: string[]) => void }) {
   const [seats, setSeats] = useState(() => [...room.members].sort((a, b) => a.seat - b.seat).map(p => p.player_id))
-  return <Dialog title="Assign seats" close={close}><form className="form" onSubmit={e => { e.preventDefault(); save(seats) }}>
+  return <Dialog title={tr('Assign seats')} close={close}><form className="form" onSubmit={e => { e.preventDefault(); save(seats) }}>
     {seats.map((id, seat) => <label className="field" key={seat}>Seat {seat + 1} · Team {seat % 2 ? 'B' : 'A'}
       <select value={id} onChange={e => {
         const next = [...seats]
@@ -108,12 +109,12 @@ function TeamDialog({ room, close, busy, error, save }: { room: Room; close: () 
         if (other >= 0) { [next[seat], next[other]] = [next[other], next[seat]]; setSeats(next) }
       }}>{room.members.map(member => <option key={member.player_id} value={member.player_id}>{member.display_name}</option>)}</select>
     </label>)}
-    <ErrorLine error={error} /><button className="button primary full" disabled={busy}>Save seats</button>
+    <ErrorLine error={error} /><button className="button primary full" disabled={busy}>{tr('Save seats')}</button>
   </form></Dialog>
 }
 function SettingsDialog({ value, close, busy, error, save }: { value: Settings; close: () => void; busy: boolean; error: string; save: (value: Settings) => void }) {
   const [settings, setSettings] = useState(value)
-  return <Dialog title="Room settings" close={close}><form className="form" onSubmit={e => { e.preventDefault(); save(settings) }}>
-    <FieldSettings value={settings} change={setSettings} /><ErrorLine error={error} /><button className="button primary full" disabled={busy}>Save settings</button>
+  return <Dialog title={tr('Room settings')} close={close}><form className="form" onSubmit={e => { e.preventDefault(); save(settings) }}>
+    <FieldSettings value={settings} change={setSettings} /><ErrorLine error={error} /><button className="button primary full" disabled={busy}>{tr('Save settings')}</button>
   </form></Dialog>
 }

@@ -1,3 +1,4 @@
+import { tr } from './lang'
 import { useState } from 'react'
 import { m } from 'motion/react'
 import { guest, service } from './api'
@@ -25,7 +26,7 @@ export function Home({ invite, openTable }: { invite: string; openTable: () => v
       <section className="home-panel">
         <div className="home-heading">
           <div>
-            <h1>{player ? 'Play Omi' : 'Welcome to Omi'}</h1>
+            <h1>{player ? tr('Play Omi') : tr('Welcome to Omi')}</h1>
             {player && <div className="home-player"><Avatar name={player.display_name} /><strong>{player.display_name}</strong></div>}
           </div>
           <m.div className="menu-deck" aria-hidden="true" initial={{ rotate: 8, scale: .91 }} animate={{ rotate: 0, scale: 1 }}
@@ -34,14 +35,14 @@ export function Home({ invite, openTable }: { invite: string; openTable: () => v
           </m.div>
         </div>
         {player ? <div className="home-actions">
-          {current && <button className="button primary full" onClick={openTable}>{current.game_id ? 'Resume game' : 'Return to room'} <span aria-hidden="true">→</span></button>}
+          {current && <button className="button primary full" onClick={openTable}>{current.game_id ? tr('Resume game') : tr('Return to room')} <span aria-hidden="true">→</span></button>}
           <div className="action-row">
-            <button className={`button ${current ? 'secondary' : 'primary'}`} disabled={disabled || !!current} onClick={() => setModal('create')}>Create room</button>
-            <button className="button secondary" disabled={disabled || !!current} onClick={() => setModal('join')}>Join room</button>
+            <button className={`button ${current ? 'secondary' : 'primary'}`} disabled={disabled || !!current} onClick={() => setModal('create')}>{tr('Create room')}</button>
+            <button className="button secondary" disabled={disabled || !!current} onClick={() => setModal('join')}>{tr('Join room')}</button>
           </div>
         </div> : <div className="home-signin">
           {invite && <p className="invite-note">You’re invited to room <strong>{invite}</strong>.</p>}
-          {disabled ? <p>Reconnect to the internet to take a seat.</p> : <NameForm action={guest} label="Enter the card room" />}
+          {disabled ? <p>{tr('Reconnect to the internet to take a seat.')}</p> : <NameForm action={guest} label={tr('Enter the card room')} />}
         </div>}
       </section>
     </m.main>
@@ -53,7 +54,7 @@ export function RoomDialog({ mode, invite, close, joined }: { mode: 'create' | '
   const [code, setCode] = useState(invite)
   const { busy, error, run } = useAction()
   const valid = roomCode.safeParse(code).success
-  return <Dialog title={mode === 'join' ? 'Join a room' : 'Create a room'} close={close}>
+  return <Dialog title={mode === 'join' ? tr('Join a room') : tr('Create a room')} close={close}>
     <form className="form" onSubmit={e => {
       e.preventDefault()
       void run(async () => {
@@ -65,11 +66,11 @@ export function RoomDialog({ mode, invite, close, joined }: { mode: 'create' | '
       })
     }}>
       {mode === 'create' ? <FieldSettings value={settings} change={setSettings} /> :
-        <label className="field">Six-digit room code<input className="code-input" inputMode="numeric"
+        <label className="field">{tr('Six-digit room code')}<input className="code-input" inputMode="numeric"
           autoComplete="off" required pattern="[0-9]{6}" value={code} placeholder="000000"
           onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} /></label>}
       <ErrorLine error={error} />
-      <button className="button primary full" disabled={busy || (mode === 'join' && !valid)}>{busy ? 'Please wait…' : mode === 'join' ? 'Join room' : 'Create room'}</button>
+      <button className="button primary full" disabled={busy || (mode === 'join' && !valid)}>{busy ? tr('Please wait…') : mode === 'join' ? tr('Join room') : tr('Create room')}</button>
     </form>
   </Dialog>
 }

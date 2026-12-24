@@ -1,3 +1,4 @@
+import { tr, sinhala, switchLanguage } from './lang'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { LazyMotion, MotionConfig } from 'motion/react'
@@ -49,7 +50,7 @@ function MatchHistory({ id, back, open }: { id?: string; back: () => void; open:
   }, [id])
   const { run, busy: loading, error: pageError } = useAction()
   return <main className="shell history-page"><button className="text-button" onClick={back}>← Back</button>
-    <p className="eyebrow"><span /> Past tables</p><h1>Match history</h1>
+    <p className="eyebrow"><span /> Past tables</p><h1>{tr('Match history')}</h1>
     {busy && <p role="status">Loading match…</p>}
     <ErrorLine error={error || pageError} />
     {id ? item && <>
@@ -58,11 +59,11 @@ function MatchHistory({ id, back, open }: { id?: string; back: () => void; open:
         {events.flatMap(event => {
           if (event.type === 'game.hand.completed') {
             const hand = p.handDone.safeParse(event.payload)
-            if (hand.success) return [<li key={event.event_id}><strong>Hand {hand.data.hand_number}</strong><span>{hand.data.tricks_won.join('–')} tricks · {hand.data.tokens_earned} tokens awarded</span></li>]
+            if (hand.success) return [<li key={event.event_id}><strong>{tr('Hand')} {hand.data.hand_number}</strong><span>{hand.data.tricks_won.join('–')} tricks · {hand.data.tokens_earned} tokens awarded</span></li>]
           }
           if (event.type === 'game.trick.completed') {
             const trick = p.trickDone.safeParse(event.payload)
-            if (trick.success) return [<li key={event.event_id}><strong>Hand {trick.data.hand_number} · Trick {trick.data.trick_number}</strong><span>{trick.data.plays.map(play => play.card_id).join(' · ')} · Seat {trick.data.winning_seat + 1} won</span></li>]
+            if (trick.success) return [<li key={event.event_id}><strong>{tr('Hand')} {trick.data.hand_number} {tr(' · Trick')} {trick.data.trick_number}</strong><span>{trick.data.plays.map(play => play.card_id).join(' · ')} · Seat {trick.data.winning_seat + 1} won</span></li>]
           }
           return []
         })}
@@ -72,12 +73,12 @@ function MatchHistory({ id, back, open }: { id?: string; back: () => void; open:
         setEvents(previous => [...previous.slice(-900), ...page.events])
         setCursor(page.next_since_version)
         setMore(page.has_more)
-      })}>Load more</button>}
+      })}>{tr('Load more')}</button>}
     </> : <div className="history-list">
       {recent().map(match => <button className="history-row" key={match.id} onClick={() => open(match.id)}>
         <strong>{match.result}</strong><span>{new Date(match.at).toLocaleDateString()} &nbsp; ↗</span>
       </button>)}
-      {recent().length === 0 && <p>Your completed matches will appear here on this device.</p>}
+      {recent().length === 0 && <p>{tr('Your completed matches will appear here on this device.')}</p>}
     </div>}
   </main>
 }
@@ -113,44 +114,45 @@ function App() {
       {!tableScene && <header className="site-header"><div className="shell header-inner">
         <button className="logo-button" onClick={home} aria-label="Omi home"><Mark /></button>
         <div className="header-actions">
+          {!table && <button className="language-switch" onClick={switchLanguage} lang={sinhala ? 'en' : 'si'}>{sinhala ? 'English' : 'සිංහල'}</button>}
           {player && <>
-            <span className={`connection connection-${network}`} role="status"><i />{network === 'online' ? 'Connected' : network === 'offline' ? 'Offline' : network === 'replaced' ? 'Session moved' : 'Connecting'}</span>
-            {(!table || !playing) && <button className="text-button history-nav" onClick={() => openHistory()}>History</button>}
-            <button className="settings-button" onClick={() => showSettings(true)} aria-label="Settings"><Avatar name={player.display_name} /><Icon name="settings" /></button>
+            <span className={`connection connection-${network}`} role="status"><i />{network === 'online' ? tr('Connected') : network === 'offline' ? tr('Offline') : network === 'replaced' ? tr('Session moved') : tr('Connecting')}</span>
+            {(!table || !playing) && <button className="text-button history-nav" onClick={() => openHistory()}>{tr('History')}</button>}
+            <button className="settings-button" onClick={() => showSettings(true)} aria-label={tr('Settings')}><Avatar name={player.display_name} /><Icon name="settings" /></button>
           </>}
           <SoundButton />
-          {!pwa.installed && !playing && <button className="text-button install-nav" onClick={() => showInstall(true)}>Install app</button>}
+          {!pwa.installed && !playing && <button className="text-button install-nav" onClick={() => showInstall(true)}>{tr('Install app')}</button>}
         </div>
       </div></header>}
-      {!tableScene && network === 'offline' && <div className="connection-banner" role="status">You’re offline. Live multiplayer needs an internet connection.</div>}
-      {!tableScene && network === 'replaced' && <div className="connection-banner" role="status">This seat is active in another tab. <button className="text-button" onClick={restart}>Reconnect here</button></div>}
-      {notice && <div className="connection-banner" role="status">{notice} <button className="text-button" onClick={() => notify('')}>Dismiss</button></div>}
+      {!tableScene && network === 'offline' && <div className="connection-banner" role="status">{tr('You’re offline. Live multiplayer needs an internet connection.')}</div>}
+      {!tableScene && network === 'replaced' && <div className="connection-banner" role="status">This seat is active in another tab. <button className="text-button" onClick={restart}>{tr('Reconnect here')}</button></div>}
+      {notice && <div className="connection-banner" role="status">{notice} <button className="text-button" onClick={() => notify('')}>{tr('Dismiss')}</button></div>}
       {pwa.update && <div className="update-banner">
-        <button className="text-button" onClick={() => playing ? showUpdate(true) : pwa.activate()}>Update available</button>
+        <button className="text-button" onClick={() => playing ? showUpdate(true) : pwa.activate()}>{tr('Update available')}</button>
       </div>}
       {table && room ? room.game_id ?
-        game ? <Suspense fallback={<main className="shell loading" role="status">Loading table…</main>}><Table key={game.game_id} room={room} game={game} home={home} history={() => openHistory(game.game_id)} /></Suspense> :
-          <main className="shell loading"><p role="status">Restoring the table…</p><button className="button secondary" onClick={() => void action.run(synchronize)}>Retry</button><ErrorLine error={action.error} /></main>
+        game ? <Suspense fallback={<main className="shell loading" role="status">{tr('Loading table…')}</main>}><Table key={game.game_id} room={room} game={game} home={home} history={() => openHistory(game.game_id)} /></Suspense> :
+          <main className="shell loading"><p role="status">{tr('Restoring the table…')}</p><button className="button secondary" onClick={() => void action.run(synchronize)}>{tr('Retry')}</button><ErrorLine error={action.error} /></main>
         : <Lobby key={room.room_id} room={room} home={home} />
         : historyPath && player ? <MatchHistory key={path} id={historyPath[1]} back={room ? openTable : home} open={openHistory} />
           : <Home key={player?.player_id ?? 'guest'} invite={invite} openTable={openTable} />}
-      {settings && player && <Dialog title="Player settings" close={() => showSettings(false)}>
-        <NameForm initial={player.display_name} action={async name => { await rename(name); showSettings(false) }} label="Save display name" />
+      {settings && player && <Dialog title={tr('Player settings')} close={() => showSettings(false)}>
+        <NameForm initial={player.display_name} action={async name => { await rename(name); showSettings(false) }} label={tr('Save display name')} />
         <SoundSettings />
-        <div className="settings-links"><button className="text-button" onClick={() => { showSettings(false); openHistory() }}>Match history</button>
-          {!pwa.installed && <button className="text-button" onClick={() => { showSettings(false); showInstall(true) }}>Install app</button>}
+        <div className="settings-links"><button className="text-button" onClick={() => { showSettings(false); openHistory() }}>{tr('Match history')}</button>
+          {!pwa.installed && <button className="text-button" onClick={() => { showSettings(false); showInstall(true) }}>{tr('Install app')}</button>}
           <button className="text-button" disabled={action.busy} onClick={() => void action.run(async () => {
             try { await logout() } catch (err) { if (!(err instanceof ApiError && err.status === 401)) notify('Signed out on this device. Server revocation could not be confirmed.') }
             showSettings(false); home()
-          })}>Sign out</button></div>
+          })}>{tr('Sign out')}</button></div>
       </Dialog>}
-      {install && <Dialog title="Install OMI" close={() => showInstall(false)}>
-        {pwa.canPrompt ? <button className="button primary" onClick={() => void pwa.install()}>Install on this device</button> :
+      {install && <Dialog title={tr('Install OMI')} close={() => showInstall(false)}>
+        {pwa.canPrompt ? <button className="button primary" onClick={() => void pwa.install()}>{tr('Install on this device')}</button> :
           <><p>On Android, open your browser menu and choose Install app or Add to Home screen when available.</p>
             <p>On iPhone, open OMI in Safari, tap Share, then choose Add to Home Screen.</p></>}
       </Dialog>}
       {update && <Dialog title="Update OMI?" close={() => showUpdate(false)}><p>Updating briefly disconnects you from the table.</p>
-        <button className="button primary" onClick={pwa.activate}>Update now</button>
+        <button className="button primary" onClick={pwa.activate}>{tr('Update now')}</button>
       </Dialog>}
     </div>
   </MotionConfig></LazyMotion>
