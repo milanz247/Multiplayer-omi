@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react'
 
+export function isAppleMobile(userAgent: string, platform: string, touchPoints: number) {
+  return /iPhone|iPad|iPod/i.test(userAgent) || (/Mac/i.test(platform) && touchPoints > 1)
+}
+
 type InstallPrompt = Event & { prompt(): Promise<void>; userChoice: Promise<{ outcome: string }> }
 export function usePwa() {
   const [prompt, setPrompt] = useState<InstallPrompt>()
@@ -28,7 +32,7 @@ export function usePwa() {
     return () => life.abort()
   }, [])
   return {
-    installed, canPrompt: !!prompt, update: !!update,
+    installed, appleMobile: isAppleMobile(navigator.userAgent, navigator.platform, navigator.maxTouchPoints), canPrompt: !!prompt, update: !!update,
     install: async () => { if (prompt) { try { await prompt.prompt(); if ((await prompt.userChoice).outcome === 'accepted') setInstalled(true) } finally { setPrompt(undefined) } } },
     activate: () => {
       if (!update) return

@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { game, packet, relativeSeat, roomCode, secondsLeft, type Game, type Room } from '../src/protocol'
 import { canStart, Lobby } from '../src/lobby'
 import { Home, RoomDialog } from '../src/home'
+import { isAppleMobile } from '../src/pwa'
 import { Hand, Pause, Results, TrumpPicker } from '../src/table'
 import { applyGame, applyRoom, ingest, setTestIdentity, state } from '../src/state'
 
@@ -80,9 +81,10 @@ describe('protocol and live state', () => {
 })
 
 describe('table controls rendered by React', () => {
-  it('renders only four trump buttons with accessible names', () => {
+  it('renders four suit choices and an initially disabled confirmation', () => {
     const html = renderToStaticMarkup(<TrumpPicker select={vi.fn()} disabled={false} />)
-    expect(html.match(/<button/g)).toHaveLength(4)
+    expect(html.match(/<button/g)).toHaveLength(5)
+    expect(html).toMatch(/class="confirm-suit" disabled=""/)
     expect(html).toContain('aria-label="Spades"')
     expect(html).toContain('aria-label="Diamonds"')
   })
@@ -127,5 +129,15 @@ describe('lobby and results rendered by React', () => {
     expect(html).toContain('Victory')
     expect(html).toContain('Vote recorded')
     expect(html).toContain('Match history')
+  })
+})
+
+describe('mobile install guidance', () => {
+  it('detects iPhone, iPad and iPad desktop mode without misclassifying macOS and Android', () => {
+    expect(isAppleMobile('iPhone', 'iPhone', 5)).toBe(true)
+    expect(isAppleMobile('iPad', 'iPad', 5)).toBe(true)
+    expect(isAppleMobile('Macintosh', 'MacIntel', 5)).toBe(true)
+    expect(isAppleMobile('Macintosh', 'MacIntel', 0)).toBe(false)
+    expect(isAppleMobile('Android', 'Linux armv8l', 5)).toBe(false)
   })
 })

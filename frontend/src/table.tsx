@@ -28,11 +28,11 @@ export function TrumpPicker({ select, disabled }: { select: (suit: p.Suit) => vo
   const [choice, pick] = useState<p.Suit>()
   return <m.div className="trump-picker" initial={{ opacity: 0, scale: .88, y: 12 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ type: "spring", stiffness: 315, damping: 24 }}>
     <strong>{tr('Choose trump')}</strong>
-    <div>{Object.entries(suits).map(([suit, data]) => <m.button whileTap={{ scale: .93 }} key={suit} type="button" data-silent disabled={disabled}
+    <div className="trump-suits" role="group" aria-label={tr('Choose trump')}>{Object.entries(suits).map(([suit, data]) => <m.button whileTap={{ scale: .93 }} key={suit} type="button" data-silent disabled={disabled}
       aria-pressed={choice===suit} onClick={() => {pick(suit as p.Suit); playSound("select")}} aria-label={tr(data.name)} className={'HD'.includes(suit) ? 'suit-red' : ''}>
-      <span aria-hidden="true">{data.symbol}</span><small>{tr(data.name)}</small>
+      <span className="suit-symbol" aria-hidden="true">{data.symbol}</span><small>{tr(data.name)}</small>{choice===suit && <span className="suit-check" aria-hidden="true">✓</span>}
     </m.button>)}</div>
-    {choice && <button type="button" className="confirm-suit" disabled={disabled} onClick={()=>select(choice)}>{sinhala ? 'තෝරන්න' : 'Confirm'} {suits[choice].symbol}</button>}
+    <button type="button" className="confirm-suit" disabled={disabled || !choice} onClick={()=>{if(choice) select(choice)}}>{sinhala ? 'තහවුරු කරන්න' : 'Confirm'}{choice ? ' '+suits[choice].symbol : ''}</button>
   </m.div>
 }
 
@@ -79,11 +79,11 @@ export const PlayerSeat = memo(function PlayerSeat({ player, place, count, turn,
         </m.span>)}
       </div><span className="card-count" aria-hidden="true">{count}</span>
     </div>}
-    <div className="table-person">
+    <div className={`table-person team-person-${player.team}`} title={`${player.display_name} · ${tr('Team')} ${player.team ? 'B' : 'A'}`}>
       <Avatar name={player.display_name} />
       <span className="person-copy">
         <strong title={player.display_name}>{player.display_name}</strong>
-        <small>{tr('Team')} {player.team ? 'B' : 'A'}{bot ? (sinhala ? ' · බොට්' : ' · Bot') : ''}{!player.connected ? tr(' · Offline') : turn ? tr(' · Turn') : ''}</small>
+        <small><span className="team-dot" aria-hidden="true"/>{tr('Team')} {player.team ? 'B' : 'A'}{bot ? (sinhala ? ' · බොට්' : ' · Bot') : ''}</small>{!player.connected && <small className="seat-offline">{tr(' · Offline')}</small>}
       </span>
       {dealer && <span className="dealer" aria-label="Dealer" title="Dealer">D</span>}
       {clock}

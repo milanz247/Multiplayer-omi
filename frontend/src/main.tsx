@@ -17,6 +17,29 @@ const motionFeatures = () => import('motion/react').then(mod => mod.domMax)
 const PracticePage = lazy(() => import('./practice').then(mod => ({ default: mod.PracticePage })))
 const Table = lazy(() => import('./table').then(mod => ({ default: mod.Table })))
 
+function InstallGuide({ appleMobile }: { appleMobile: boolean }) {
+  const [apple, setApple] = useState(appleMobile)
+  const steps = [
+    { icon: 'safari', text: sinhala ? 'Safari එකෙන් OMI විවෘත කරන්න.' : 'Open OMI in Safari.' },
+    { icon: 'share', text: sinhala ? 'Share බොත්තම ඔබන්න. අවශ්‍ය නම් Page Menu එකෙන් Share තෝරන්න.' : 'Tap Share. If needed, find Share in the Page Menu.' },
+    { icon: 'add', text: sinhala ? 'Add to Home Screen තෝරන්න.' : 'Choose Add to Home Screen.' },
+    { icon: 'done', text: sinhala ? 'Open as Web App තිබේ නම් ON කර Add ඔබන්න.' : 'Enable Open as Web App if shown, then tap Add.' },
+  ]
+  return <section className="install-guide">
+    <div className="install-preview"><img src="/icons/omi-192.png" alt="" width="56" height="56"/><div><strong>OMI</strong><small>{sinhala ? 'මුල් තිරයට එක් කරන්න' : 'Add to your Home Screen'}</small></div></div>
+    <div className="segments install-platform" role="group" aria-label={sinhala?'දුරකථනය':'Device'}>
+      <button type="button" aria-pressed={apple} onClick={()=>setApple(true)}>iPhone / iPad</button>
+      <button type="button" aria-pressed={!apple} onClick={()=>setApple(false)}>Android</button>
+    </div>
+    {apple ? <ol className="install-steps">{steps.map(step=><li key={step.icon}>
+      <span className={`install-step-icon step-${step.icon}`} aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+        {step.icon==='safari' ? <><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></> : step.icon==='share' ? <><path d="M8 8H5v13h14V8h-3M12 15V3m-4 4 4-4 4 4"/></> : step.icon==='add' ? <><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 7v10M7 12h10"/></> : <path d="m5 12 4 4L19 6"/>}
+      </svg></span><span>{step.text}</span>
+    </li>)}</ol> : <ol className="install-steps android-steps"><li>{sinhala ? 'Chrome එකේ OMI විවෘත කරන්න.' : 'Open OMI in Chrome.'}</li><li>{sinhala ? 'බ්‍රවුසර මෙනුවෙන් Install app හෝ Add to Home screen තෝරන්න.' : 'Open the browser menu and choose Install app or Add to Home screen.'}</li><li>{sinhala ? 'Install ඔබා තහවුරු කරන්න.' : 'Confirm by tapping Install.'}</li></ol>}
+    <p className="install-tip">{sinhala ? 'App Store එකක් අවශ්‍ය නැහැ. ඊළඟ වතාවේ OMI icon එකෙන් විවෘත කරන්න.' : 'No app store needed. Open OMI from its icon next time.'}</p>
+  </section>
+}
+
 function usePage() {
   const [path, setPath] = useState(location.pathname)
   useEffect(() => {
@@ -155,9 +178,8 @@ function App() {
           })}>{tr('Sign out')}</button></div>
       </Dialog>}
       {install && <Dialog title={tr('Install OMI')} close={() => showInstall(false)}>
-        {pwa.canPrompt ? <button className="button primary" onClick={() => void pwa.install().then(() => showInstall(false)).catch(() => notify(sinhala ? "ස්ථාපනය සඳහා බ්‍රවුසර මෙනුව භාවිත කරන්න." : "Use your browser menu to install OMI."))}>{tr('Install on this device')}</button> :
-          <><p>{sinhala ? 'Android බ්‍රවුසරයේ මෙනුවෙන් Install app හෝ Add to Home screen තෝරන්න.' : 'On Android, open your browser menu and choose Install app or Add to Home screen when available.'}</p>
-            <p>{sinhala ? 'iPhone එකේ Safari හරහා ඕමි විවෘත කර Share ඔබා Add to Home Screen තෝරන්න.' : 'On iPhone, open OMI in Safari, tap Share, then choose Add to Home Screen.'}</p></>}
+        {pwa.canPrompt && !pwa.appleMobile ? <button className="button primary" onClick={() => void pwa.install().then(() => showInstall(false)).catch(() => notify(sinhala ? "ස්ථාපනය සඳහා බ්‍රවුසර මෙනුව භාවිත කරන්න." : "Use your browser menu to install OMI."))}>{tr('Install on this device')}</button> :
+          <InstallGuide appleMobile={pwa.appleMobile}/>}
       </Dialog>}
       {update && <Dialog title={sinhala ? 'ඕමි යාවත්කාලීන කරමුද?' : 'Update OMI?'} close={() => showUpdate(false)}><p>{sinhala ? 'යාවත්කාලීන කිරීමේදී සම්බන්ධය මොහොතකට නැවතේ.' : 'Updating briefly disconnects you from the table.'}</p>
         <button className="button primary" onClick={pwa.activate}>{tr('Update now')}</button>
