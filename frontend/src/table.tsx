@@ -80,7 +80,7 @@ const PlayerSeat = memo(function PlayerSeat({ player, place, count, turn, dealer
     <div className="table-person">
       <Avatar name={player.display_name} />
       <span className="person-copy">
-        <strong title={player.display_name}>{me ? `${player.display_name} · You` : player.display_name}</strong>
+        <strong title={player.display_name}>{me ? `${player.display_name} · ${tr('You')}` : player.display_name}</strong>
         <small>{tr('Team')} {player.team ? 'B' : 'A'}{!player.connected ? tr(' · Offline') : turn ? tr(' · Turn') : ''}</small>
       </span>
       {dealer && <span className="dealer" aria-label="Dealer" title="Dealer">D</span>}
@@ -108,8 +108,8 @@ const Score = memo(function Score({ tokens, tricks, target, carry, final = false
 export function Pause({ allowed, resume, disabled, who, cause, clock }: {
   allowed: boolean; resume: () => void; disabled: boolean; who?: string; cause?: string; clock?: ReactNode
 }) {
-  const reason = who ? cause === 'turn_timeout' ? `${who} ran out of turn time.` :
-    cause === 'player_disconnected' ? `${who} disconnected. Waiting to reconnect.` : (sinhala ? `${who} එනතුරු රැඳී සිටින්න` : `Waiting for ${who}.`) : tr('Waiting for the current player')
+  const reason = who ? cause === 'turn_timeout' ? (sinhala ? `${who}ගේ වාරය අවසන්` : `${who} ran out of turn time.`) :
+    cause === 'player_disconnected' ? (sinhala ? `${who} යළි සම්බන්ධ වන තුරු රැඳී සිටින්න` : `${who} disconnected. Waiting to reconnect.`) : (sinhala ? `${who} එනතුරු රැඳී සිටින්න` : `Waiting for ${who}.`) : tr('Waiting for the current player')
   return <div className="pause-note">
     <div role="status"><strong>{tr('Play paused')}</strong><span>{reason}</span></div>
     {clock}

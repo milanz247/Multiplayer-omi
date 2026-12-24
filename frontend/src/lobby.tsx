@@ -1,4 +1,4 @@
-import { tr } from './lang'
+import { tr, sinhala } from './lang'
 import { useEffect, useState } from 'react'
 import { m } from 'motion/react'
 import { playSound, stopSounds } from './sound'
@@ -37,9 +37,9 @@ export function Lobby({ room, home }: { room: Room; home: () => void }) {
   })
   async function share() {
     if (navigator.share) {
-      try { await navigator.share({ title: 'Join my Omi room', text: `Room ${room.room_code}`, url: invite.href }) }
+      try { await navigator.share({ title: sinhala ? 'ඕමි ගහන්න එන්න' : 'Join my Omi room', text: `Room ${room.room_code}`, url: invite.href }) }
       catch (error) { if (!(error instanceof DOMException && error.name === 'AbortError')) setCopied(invite.href) }
-    } else await copy(invite.href, 'Invite link copied')
+    } else await copy(invite.href, sinhala ? 'ඇරයුම පිටපත් කළා' : 'Invite link copied')
   }
   async function copy(value: string, label: string) {
     try { await navigator.clipboard.writeText(value); setCopied(label) } catch { setCopied(value) }
@@ -102,7 +102,7 @@ export function Lobby({ room, home }: { room: Room; home: () => void }) {
 function TeamDialog({ room, close, busy, error, save }: { room: Room; close: () => void; busy: boolean; error: string; save: (seats: string[]) => void }) {
   const [seats, setSeats] = useState(() => [...room.members].sort((a, b) => a.seat - b.seat).map(p => p.player_id))
   return <Dialog title={tr('Assign seats')} close={close}><form className="form" onSubmit={e => { e.preventDefault(); save(seats) }}>
-    {seats.map((id, seat) => <label className="field" key={seat}>Seat {seat + 1} · Team {seat % 2 ? 'B' : 'A'}
+    {seats.map((id, seat) => <label className="field" key={seat}>{sinhala ? 'අසුන' : 'Seat'} {seat + 1} · {tr('Team')} {seat % 2 ? 'B' : 'A'}
       <select value={id} onChange={e => {
         const next = [...seats]
         const other = next.indexOf(e.target.value)

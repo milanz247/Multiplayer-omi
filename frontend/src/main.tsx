@@ -50,8 +50,8 @@ function MatchHistory({ id, back, open }: { id?: string; back: () => void; open:
   }, [id])
   const { run, busy: loading, error: pageError } = useAction()
   return <main className="shell history-page"><button className="text-button" onClick={back}>← Back</button>
-    <p className="eyebrow"><span /> Past tables</p><h1>{tr('Match history')}</h1>
-    {busy && <p role="status">Loading match…</p>}
+    <p className="eyebrow"><span /> {sinhala ? 'පසුගිය තරග' : 'Past tables'}</p><h1>{tr('Match history')}</h1>
+    {busy && <p role="status">{sinhala ? 'තරගය විවෘත වෙමින්…' : 'Loading match…'}</p>}
     <ErrorLine error={error || pageError} />
     {id ? item && <>
       <p className="lede">Team A {item.public.scores[0]} · Team B {item.public.scores[1]} tokens</p>
@@ -148,10 +148,10 @@ function App() {
       </Dialog>}
       {install && <Dialog title={tr('Install OMI')} close={() => showInstall(false)}>
         {pwa.canPrompt ? <button className="button primary" onClick={() => void pwa.install()}>{tr('Install on this device')}</button> :
-          <><p>On Android, open your browser menu and choose Install app or Add to Home screen when available.</p>
-            <p>On iPhone, open OMI in Safari, tap Share, then choose Add to Home Screen.</p></>}
+          <><p>{sinhala ? 'Android බ්‍රවුසරයේ මෙනුවෙන් Install app හෝ Add to Home screen තෝරන්න.' : 'On Android, open your browser menu and choose Install app or Add to Home screen when available.'}</p>
+            <p>{sinhala ? 'iPhone එකේ Safari හරහා ඕමි විවෘත කර Share ඔබා Add to Home Screen තෝරන්න.' : 'On iPhone, open OMI in Safari, tap Share, then choose Add to Home Screen.'}</p></>}
       </Dialog>}
-      {update && <Dialog title="Update OMI?" close={() => showUpdate(false)}><p>Updating briefly disconnects you from the table.</p>
+      {update && <Dialog title={sinhala ? 'ඕමි යාවත්කාලීන කරමුද?' : 'Update OMI?'} close={() => showUpdate(false)}><p>{sinhala ? 'යාවත්කාලීන කිරීමේදී සම්බන්ධය මොහොතකට නැවතේ.' : 'Updating briefly disconnects you from the table.'}</p>
         <button className="button primary" onClick={pwa.activate}>{tr('Update now')}</button>
       </Dialog>}
     </div>
