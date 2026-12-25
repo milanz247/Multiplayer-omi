@@ -5,6 +5,7 @@ import * as p from './protocol'
 import { service } from './api'
 import { clearRoom, gameplay, restart, synchronize, useStateSlice } from './state'
 import { playSound, stopSounds } from './sound'
+import { useVoice, VoiceControls } from './voice'
 import { Avatar, Card, Dialog, ErrorLine, Icon, Mark, SoundButton, SoundSettings, cardName, suits, useAction } from './ui'
 
 const slideTime = 300
@@ -96,10 +97,10 @@ export const Hand = memo(function Hand({ hand, legal, selected, disabled, choose
   </div>
 })
 
-export const PlayerSeat = memo(function PlayerSeat({ player, place, count, turn, dealer, me, bot, winner, deal, dealDelay, dealFrom = [0, 14], clock }: {
-  player: p.Game['players'][number]; place: string; count: number; turn: boolean; dealer: boolean; me?: boolean; bot?: boolean; winner?: boolean; deal?: string; dealDelay?: number; dealFrom?: readonly [number, number]; clock?: ReactNode
+export const PlayerSeat = memo(function PlayerSeat({ player, place, count, turn, dealer, me, bot, winner, speaking, deal, dealDelay, dealFrom = [0, 14], clock }: {
+  player: p.Game['players'][number]; place: string; count: number; turn: boolean; dealer: boolean; me?: boolean; bot?: boolean; winner?: boolean; speaking?: boolean; deal?: string; dealDelay?: number; dealFrom?: readonly [number, number]; clock?: ReactNode
 }) {
-  return <div className={`table-seat seat-${place} ${turn ? 'is-turn' : ''} ${player.connected ? '' : 'is-away'} ${winner ? 'is-winner' : ''}`} data-seat={player.seat}>
+  return <div className={`table-seat seat-${place} ${turn ? 'is-turn' : ''} ${player.connected ? '' : 'is-away'} ${winner ? 'is-winner' : ''} ${speaking ? 'is-speaking' : ''}`} data-seat={player.seat}>
     {!me && <div className="opponent-hand">
       <div className="backs" aria-label={`${count} cards`}>
         {Array.from({ length: count }, (_, i) => <m.span key={i}
@@ -247,6 +248,8 @@ export function Table({ game, room, home, history }: { game: p.Game; room: p.Roo
   const showWin = won.success && current.current_trick.length === 0 &&
     ((won.data.hand_number === current.hand_number && won.data.trick_number + 1 === current.trick_number) ||
       (won.data.trick_number === 8 && won.data.hand_number + 1 === current.hand_number))
+  const voice = useVoice(room.room_id,player?.player_id??'',connected && !['MATCH_COMPLETED','ABANDONED'].includes(current.phase),room.members.map(m=>m.player_id))
+  useEffect(()=>{if(current.phase==='MATCH_COMPLETED'||current.phase==='ABANDONED')voice.mesh.stop()},[current.phase,voice.mesh])
   const winnerSeat = showWin ? won.data.winning_seat : undefined
   const trickRef = useTrickCollection(winnerSeat)
   if (!local || !player) return null
@@ -299,12 +302,13 @@ export function Table({ game, room, home, history }: { game: p.Game; room: p.Roo
       <button className="board-tool board-eye" disabled={!previous.success} aria-label={sinhala?'පසුගිය වටය':'Last trick'} onClick={()=>inspect(true)}>
         <svg viewBox="0 0 32 24" width="26" fill="none" stroke="currentColor" strokeWidth="2.3"><path d="M2 12Q16 -7 30 12Q16 31 2 12Z"/><circle cx="16" cy="12" r="4"/></svg>
       </button>
+      <VoiceControls voice={voice}/>
       {review && previous.success && <Dialog title={sinhala?'පසුගිය වටය':'Last trick'} close={()=>inspect(false)}>
         <div className="last-cards">{previous.data.plays.map(play=><div key={play.seat}><Card card={play.card_id}/><small>{previous.data.winning_seat===play.seat?'★ ':''}{game.players.find(person=>person.seat===play.seat)?.display_name}</small></div>)}</div>
       </Dialog>}
       {game.players.filter(ply => ply.seat !== local.seat).map(ply => <PlayerSeat key={ply.player_id} player={ply}
         place={p.relativeSeat(local.seat, ply.seat)} count={current.card_counts[ply.seat]} turn={active && ply.seat === currentSeat}
-        dealer={ply.seat === current.dealer_seat} winner={winnerSeat === ply.seat} deal={dealApplies ? liveDeal?.event_id : undefined}
+        dealer={ply.seat === current.dealer_seat} winner={winnerSeat === ply.seat} speaking={voice.snapshot.speaking.includes(ply.player_id)} deal={dealApplies ? liveDeal?.event_id : undefined}
         dealDelay={dealDelay(ply.seat)} dealFrom={travelFromDealer(p.relativeSeat(local.seat, ply.seat))} clock={ply.seat === currentSeat ? turnClock : undefined} />)}
       {shuffle && !reduced && <div className={`shuffle-stock stock-${dealerPlace}`} aria-hidden="true">
         <m.div initial={{ x: -9, rotate: -12 }} animate={{ x: [-9, 5, 0], rotate: [-12, 4, 0] }} transition={{ duration: .4, ease: tableEase }}><Card /></m.div>
@@ -331,7 +335,7 @@ export function Table({ game, room, home, history }: { game: p.Game; room: p.Roo
     </div>
     <div className="hand-area">
       <div className="local-rail">
-        <PlayerSeat player={local} place="bottom" me count={0} turn={active && isTurn} winner={winnerSeat === local.seat} dealer={local.seat === current.dealer_seat}
+        <PlayerSeat player={local} place="bottom" me count={0} turn={active && isTurn} winner={winnerSeat === local.seat} speaking={voice.snapshot.speaking.includes(local.player_id)} dealer={local.seat === current.dealer_seat}
           clock={isTurn ? turnClock : undefined} />
         <PlayFeedback tone={!connected?'connection':paused?'paused':showWin?'winner':isTurn?'turn':'waiting'}>{network === 'replaced' ? <button className="text-button" onClick={restart}>{tr('Reconnect here')}</button> :
           !connected ? tr('Reconnecting…') : paused ? tr('Play paused') : showWin ? winnerSeat===local.seat ? (sinhala?'ඔබ වටය දිනුවා':'You won the trick') :

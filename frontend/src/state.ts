@@ -125,6 +125,18 @@ function transmit(action: Outgoing) {
   if (model.network !== 'online' || socket?.readyState !== WebSocket.OPEN) throw new ApiError('connection_required')
   socket.send(JSON.stringify(action))
 }
+const voiceListeners = new Set<(event: p.Packet) => void>()
+export function onVoice(listener: (event: p.Packet) => void) {
+  voiceListeners.add(listener)
+  return () => { voiceListeners.delete(listener) }
+}
+export function sendVoice(type: 'voice.join' | 'voice.leave' | 'voice.signal', roomId: string, payload: unknown) {
+  if (model.room?.room_id !== roomId) return false
+  const action: Outgoing = { protocol_version: 1, type, request_id: requestId(), room_id: roomId, payload }
+  // Keep signaling below the existing WebSocket message limit.
+  if (new TextEncoder().encode(JSON.stringify(action)).length > 8192) return false
+  try { transmit(action); return true } catch { return false }
+}
 function readAction(type: string, scope: { game_id?: string } = {}) {
   try { transmit({ protocol_version: 1, type, request_id: requestId(), payload: {}, ...scope }) } catch { /* reconnect owns recovery */ }
 }
@@ -173,6 +185,10 @@ const effectKinds = new Set([
   'game.paused', 'game.resumed', 'game.completed', 'game.abandoned', 'game.rematch.updated',
 ])
 export function ingest(packet: p.Packet) {
+  if (packet.type.startsWith('voice.')) {
+    if (packet.room_id && expectedRoom(packet.room_id)) voiceListeners.forEach(listener => listener(packet))
+    return
+  }
   if (seen.has(packet.event_id)) return
   seen.add(packet.event_id)
   if (seen.size > 384) seen.delete(seen.keys().next().value!)

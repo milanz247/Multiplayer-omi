@@ -17,6 +17,8 @@ type Config struct {
 	Target, MaxConnections, DBPool                                   int
 	LogLevel                                                         slog.Level
 	MetricsToken                                                     string
+	VoiceSTUN, VoiceTURN []string
+	VoiceTURNSecret string
 	TrustProxy                                                       bool
 }
 
@@ -38,6 +40,23 @@ func Load() (Config, error) {
 	c.Password = os.Getenv("MYSQL_PASSWORD")
 	c.DBTLS = value("MYSQL_TLS", "false")
 	c.MetricsToken = os.Getenv("METRICS_TOKEN")
+	c.VoiceTURNSecret = os.Getenv("VOICE_TURN_SECRET")
+	for _, item := range []struct{ list string; dest *[]string; turn bool }{
+		{value("VOICE_STUN_URLS", "stun:stun.l.google.com:19302"), &c.VoiceSTUN, false},
+		{os.Getenv("VOICE_TURN_URLS"), &c.VoiceTURN, true},
+	} {
+		for _, address := range strings.Split(item.list, ",") {
+			address = strings.TrimSpace(address)
+			if address == "" { continue }
+			parsed, e := url.Parse(address)
+			if e != nil || parsed.Opaque == "" || parsed.Fragment != "" || parsed.User != nil || strings.ContainsAny(parsed.Opaque, " /@") ||
+				(!item.turn && parsed.Scheme != "stun" && parsed.Scheme != "stuns") ||
+				(item.turn && parsed.Scheme != "turn" && parsed.Scheme != "turns") { return c, fmt.Errorf("invalid voice ICE URL") }
+			*item.dest = append(*item.dest,address)
+			if len(*item.dest)>8 {return c,fmt.Errorf("too many voice ICE URLs")}
+		}
+	}
+	if len(c.VoiceTURN)>0 && len(c.VoiceTURNSecret)<32 {return c,fmt.Errorf("VOICE_TURN_SECRET must be at least 32 characters")}
 	var err error
 	if c.TrustProxy, err = strconv.ParseBool(value("TRUST_PROXY", "false")); err != nil {
 		return c, fmt.Errorf("invalid TRUST_PROXY")

@@ -51,3 +51,5 @@ On Android, use your browser’s **Install app** or **Add to Home screen** comma
 - [Frontend test report](docs/FRONTEND_TEST_REPORT.md)
 
 See the [table, artwork, sound and visual audit guide](docs/Omi_UI.md) for the redesigned client, optional sound assets, and screenshot tests.
+
+See [Voice chat](docs/VOICE_CHAT.md) for four-player voice and optional TURN deployment.

@@ -24,6 +24,7 @@ type peer struct {
 	out      chan event
 	stop     chan event
 	done     chan struct{}
+	voiceRoom, voiceSession string // guarded by hub.mu
 }
 
 func (p *peer) end(notice event) {
@@ -40,6 +41,16 @@ func (p *peer) enqueue(e event) {
 	case p.out <- e:
 	default:
 		p.end(newEvent("error", map[string]string{"code": "slow_client"}))
+	}
+}
+
+// Voice is best-effort. Reserve the majority of the queue for gameplay.
+func (p *peer) enqueueVoice(e event) {
+	if len(p.out) >= cap(p.out)/2 { return }
+	select {
+	case <-p.done:
+	case p.out <- e:
+	default:
 	}
 }
 
@@ -60,6 +71,7 @@ func (h *hub) add(p *peer) bool {
 		h.peers = make(map[string]*peer)
 	}
 	if old := h.peers[p.identity.Player]; old != nil {
+		h.leaveVoiceLocked(old)
 		old.end(newEvent("connection.replaced", struct{}{}))
 	}
 	h.peers[p.identity.Player] = p
@@ -71,6 +83,7 @@ func (h *hub) remove(p *peer) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.peers[p.identity.Player] == p {
+		h.leaveVoiceLocked(p)
 		delete(h.peers, p.identity.Player)
 	}
 }
@@ -126,6 +139,9 @@ func (h *hub) shutdown(ctx context.Context) error {
 func (s *Server) publish(r *room, events []event, old []member) {
 	view := r.view()
 	for _, m := range r.Members {
+		if r.Status == completed || r.Status == closed || r.Status == expired {
+			s.hub.removeVoice(m.ID, r.ID)
+		}
 		for _, e := range events {
 			s.hub.send(m.ID, e)
 		}
@@ -138,6 +154,7 @@ func (s *Server) publish(r *room, events []event, old []member) {
 		if r.index(m.ID) >= 0 {
 			continue
 		}
+		s.hub.removeVoice(m.ID, r.ID)
 		reason := "membership_ended"
 		if r.Status == closed || r.Status == expired {
 			reason = string(r.Status)
@@ -379,6 +396,9 @@ func (s *Server) readCommand(ctx context.Context, p *peer, ip string, kind int, 
 	}
 	c := command{Kind: req.Type, Room: req.Room, Game: req.Game, Version: req.Version}
 	switch req.Type {
+	case "voice.join", "voice.leave", "voice.signal":
+		s.voiceCommand(ctx, p, req)
+		return
 	case "ping":
 		if err := read(&struct{}{}, true); err != nil {
 			s.sendError(p, req.Request, err)
