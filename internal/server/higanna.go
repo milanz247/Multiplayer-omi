@@ -76,6 +76,23 @@ func (s *Server) higMove(r *http.Request, i identity) (any, error) {
 	if room == nil || now.After(room.expires) {
 		return nil, missing
 	}
+	// Notify other seats on changes only. Snapshot slices alias mutable
+	// hands, so serialize each private view before releasing the lock.
+	before := room.Version
+	defer func() {
+		if before == room.Version {
+			return
+		}
+		for j, id := range room.ids {
+			if id == "" || id == i.Player {
+				continue
+			}
+			data, err := json.Marshal(room.Snapshot(j))
+			if err == nil {
+				s.hub.send(id, newEvent("higanna.snapshot", json.RawMessage(data)))
+			}
+		}
+	}()
 	seat := slices.Index(room.ids, i.Player)
 	if seat < 0 {
 		if m.Kind != "join" {

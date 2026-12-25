@@ -21,7 +21,7 @@ export type TurnTiming = { deadline: string; durationMs: number; offset: number 
 export function CountdownRing({ deadline, durationMs, offset }: TurnTiming) {
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
-    const interval = setInterval(() => setNow(Date.now()), 100)
+    const interval = setInterval(() => setNow(Date.now()), 200)
     return () => clearInterval(interval)
   }, [])
   const { fraction, seconds } = turnProgress(deadline, durationMs, offset, now)

@@ -209,7 +209,16 @@ const effectKinds = new Set([
   'game.turn.changed', 'game.card.played', 'game.trick.completed', 'game.hand.completed', 'game.score.updated',
   'game.paused', 'game.resumed', 'game.completed', 'game.abandoned', 'game.rematch.updated',
 ])
+const higannaListeners = new Set<(value: unknown) => void>()
+export function onHiganna(listener: (value: unknown) => void) {
+  higannaListeners.add(listener)
+  return () => { higannaListeners.delete(listener) }
+}
 export function ingest(packet: p.Packet) {
+  if (packet.type === 'higanna.snapshot') {
+    higannaListeners.forEach(listener => listener(packet.payload))
+    return
+  }
   if (packet.type.startsWith('voice.')) {
     if (packet.room_id && expectedRoom(packet.room_id)) voiceListeners.forEach(listener => listener(packet))
     return

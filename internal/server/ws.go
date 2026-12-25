@@ -18,6 +18,7 @@ const maxWSMessage = 8192
 const writeTimeout = 5 * time.Second
 
 type peer struct {
+	lastGame, lastRoom string // used only by the socket reader
 	id       string
 	identity identity
 	socket   *websocket.Conn
@@ -477,7 +478,13 @@ func (s *Server) readCommand(ctx context.Context, p *peer, ip string, kind int, 
 		return
 	}
 	start := time.Now()
+	if c.Game != "" && c.Game == p.lastGame {
+		c.knownRoom = p.lastRoom
+	}
 	result, err := s.execute(ctx, p.identity, c, req.Request, p.id)
+	if err == nil && result.Game != "" && result.Room != "" {
+		p.lastGame, p.lastRoom = result.Game, result.Room
+	}
 	s.observeAction(start, err)
 	if err != nil {
 		s.sendError(p, req.Request, err)

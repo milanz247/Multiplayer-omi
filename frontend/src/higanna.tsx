@@ -1,4 +1,5 @@
 import {useEffect,useState} from 'react'
+import {onHiganna,useStateSlice} from './state'
 import {z} from 'zod'
 import {api,ApiError,explain} from './api'
 import {say as t} from './garden'
@@ -34,6 +35,7 @@ function Paper({id}:{id:number}){
 }
 function invalid(){return t('Check the rank, suit and number of cards. Try Hint.','අංකය, වංශය සහ කාඩ් ගණන බලන්න. ඉඟිය බලන්න.')}
 export function Higanna({name,close}:{name?:string;close:()=>void}){
+  const online=useStateSlice(s=>s.network==='online')
   const [size,setSize]=useState(4)
   const [bots,setBots]=useState(1)
   const [mode,setMode]=useState(0)
@@ -62,13 +64,23 @@ export function Higanna({name,close}:{name?:string;close:()=>void}){
         next=await api('/higanna',view,{method:'POST',body})
         sessionStorage.setItem('higanna-room',next.Code)
       }
-      setGame(next);select([])
+      setGame(old=>old && old.Version>next.Version?old:next);select([])
     }catch(e){
       if(mode===0)engine=undefined
       report(e instanceof ApiError&&e.code==='illegal_move'?invalid():explain(e))
       if(e instanceof ApiError&&e.status===404&&game)setLost(true)
     }finally{setBusy(false)}
   }
+  useEffect(()=>{
+    if(!game?.Code)return
+    return onHiganna(raw=>{
+      const parsed=view.safeParse(raw)
+      if(!parsed.success||parsed.data.Code!==game.Code||parsed.data.Version<=game.Version)return
+      const next=parsed.data
+      setGame(old=>old && old.Version>=next.Version?old:next)
+      select([]);report('')
+    })
+  },[game])
   useEffect(()=>{
     if(!game||busy||lost||leaving||(!game.Code&&!game.Players[game.Turn]?.Bot))return
     const controller=new AbortController()
@@ -78,15 +90,16 @@ export function Higanna({name,close}:{name?:string;close:()=>void}){
       pending=true
       try{
         const next=game.Code?await api('/higanna',view,{method:'POST',body:{Kind:'poll',Code:game.Code},signal:controller.signal}):view.parse(JSON.parse(window.higannaMove('{"Kind":"poll"}')))
-        if(!controller.signal.aborted&&next.Version>game.Version){setGame(next);select([]);report('')}
+        if(!controller.signal.aborted&&next.Version>game.Version){setGame(old=>old && old.Version>=next.Version?old:next);select([]);report('')}
       }catch(e){
         if(controller.signal.aborted)return
         if(e instanceof ApiError&&e.status===404){setLost(true);report(t('Room closed','කාමරය වැසුණා'))}
         else report(explain(e))
       }finally{pending=false}
-    },game.Code?1000:720)
+    // Bots advance on poll. Human turns normally arrive over WebSocket.
+    },!game.Code?720:game.Players[game.Turn]?.Bot?780:online?4000:1000)
     return ()=>{clearInterval(interval);controller.abort()}
-  },[game,busy,lost,leaving])
+  },[game,busy,lost,leaving,online])
   const g=game
   const myTurn=g&&g.Turn===g.Me&&!busy&&!lost
   const exchange=g?.Phase==='exchange'
