@@ -17,7 +17,7 @@ func (s *Server) club(r *http.Request, i identity) (any, error) {
 	}
 	switch in.Action {
 	case "quick":
-		if in.Queue != "casual" || !s.allowJoin(s.ip(r), i.Player) {
+		if (in.Queue != "casual" && in.Queue != "ranked") || !s.allowJoin(s.ip(r), i.Player) {
 			return nil, limited
 		}
 		s.quick.Lock()
@@ -40,6 +40,25 @@ func (s *Server) club(r *http.Request, i identity) (any, error) {
 		result, err := s.execute(ctx, i, command{Kind:"room.join", Code:code}, "", "")
 		if err != nil { return nil, err }
 		return s.roomView(ctx, i.Player, result.Room)
+	case "standings":
+		rows, err := s.db.QueryContext(ctx, `SELECT p.display_name, COUNT(*), SUM(g.winning_team=gp.team_number)
+ FROM quick_tables q JOIN games g ON g.room_id=q.room_id JOIN game_players gp ON gp.game_id=g.id
+ JOIN players p ON p.id=gp.player_id WHERE q.queue_name='ranked' AND g.winning_team IS NOT NULL
+ AND g.completed_at>=DATE_SUB(UTC_DATE(),INTERVAL WEEKDAY(UTC_DATE()) DAY)
+ GROUP BY p.id,p.display_name ORDER BY 3 DESC,2 ASC,p.id LIMIT 50`)
+		if err != nil { return nil, err }
+		defer rows.Close()
+		type score struct {
+			Name string
+			Games, Wins int
+		}
+		out := []score{}
+		for rows.Next() {
+			var p score
+			if err := rows.Scan(&p.Name,&p.Games,&p.Wins); err != nil { return nil, err }
+			out = append(out,p)
+		}
+		return out,rows.Err()
 	case "add","remove":
 		if !idPattern.MatchString(in.Friend) || in.Friend == i.Player { return nil, missing }
 		query := "DELETE FROM club_contacts WHERE owner_id=? AND friend_id=?"

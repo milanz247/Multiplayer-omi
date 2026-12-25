@@ -339,3 +339,7 @@
   .app .game-page .hand-slot {transform:none!important}
 }
 .club-row{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid #ffffff24;padding:8px 0;overflow-wrap:anywhere}.club-row small{display:block;color:var(--lime)}
+.omi-replay{display:grid;gap:12px;padding:16px;background:var(--shade);border-radius:18px;--card-w:min(16vw,80px)}
+.omi-replay>div{display:flex;gap:6px;justify-content:center}
+.omi-replay>div>span{display:grid;text-align:center;color:var(--lime)}
+.omi-replay input{width:100%;accent-color:var(--lime)}
