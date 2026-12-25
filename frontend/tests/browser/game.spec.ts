@@ -48,8 +48,12 @@ test('four independent browsers play a complete match and rematch', async ({ bro
     await host.getByRole('button', { name: '5 tokens' }).click()
     await host.getByRole('dialog').getByRole('button', { name: 'Create room' }).click()
     const code = (await host.getByTestId('room-code').textContent())!
-    for (const page of pages.slice(1)) {
+    for (const [offset, page] of pages.slice(1).entries()) {
+      // Reload rotates the guest credentials. Keep the current access token
+      // so the outsider check proves authorization, not expired authentication.
+      const refreshed = page.waitForResponse(r => r.url().split('?')[0].endsWith('/auth/refresh') && r.ok())
       await page.goto('/?join=' + code)
+      tokens[offset + 1] = (await (await refreshed).json()).data.access_token
       await expect(page.getByLabel('Six-digit room code')).toHaveValue(code)
       await page.getByRole('dialog').getByRole('button', { name: 'Join room' }).click()
       if (page === pages[4]) await expect(page.getByRole('alert')).toHaveText('All four seats are taken.')

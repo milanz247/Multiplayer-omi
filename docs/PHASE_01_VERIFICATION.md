@@ -31,3 +31,7 @@ Two session races were reproduced by failing regression tests before the changes
 The CI verification job now installs Chromium, runs the existing MySQL integration suite, creates a separate disposable browser schema, migrates and starts the built application, then runs all Playwright scenarios. The app and database container are cleaned up on exit. The deployment stage is unchanged. Do not merge until real MySQL and integrated browser checks are reviewed.
 
 Physical Android/iOS installation and live WebRTC media over different networks remain unverified.
+
+## Initial GitHub CI run
+
+The first CI run passed all eight MySQL integration tests, including 12 concurrent rooms (2,145 accepted actions in 18.66 seconds), transaction rollback, lock timeout recovery, browser guest upgrade, duo bots and profile persistence. The integrated browser run passed 26 practice/fixture scenarios. Its four-client test failed at the outsider authorization assertion: the test reused the guest access token from before a reload that rotated the session, so the server correctly returned 401. The test now captures the fresh access token from the refresh response before checking that a valid outsider is denied access with 404. A new CI run is required to verify the entire match and rematch.
