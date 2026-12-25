@@ -60,7 +60,7 @@ for(const mixed of [true,false])test('Higanna private table '+(mixed?'mixed':'on
         const destination = audio.createMediaStreamDestination()
         navigator.mediaDevices.getUserMedia = async()=>destination.stream
       })
-      await expect(page.getByText('Connected',{exact:true})).toBeVisible()
+      await expect(page.locator('.hg-network').getByText('Table connected',{exact:true})).toBeVisible()
       await page.locator('.voice-join').click()
     }
     for(const page of pages){
@@ -89,5 +89,27 @@ test('Higanna offline deals four packs to ten seats',async({page})=>{
   await page.getByText('Play with bots').click()
   await expect(page.locator('.hg-hand button')).toHaveCount(22,{timeout:15000})
   await expect(page.locator('.hg-people strong')).toHaveCount(10)
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
+})
+
+test('Higanna keeps selection and actions accessible across a 72-card hand',async({page})=>{
+  await page.setViewportSize({width:320,height:568})
+  await page.goto('/')
+  await page.getByRole('button',{name:/Higanna/}).click()
+  await page.getByRole('button',{name:/^New match/}).click()
+  await page.getByRole('combobox',{name:'Players'}).selectOption('3')
+  await page.getByRole('combobox',{name:'Packs'}).selectOption('4')
+  await page.getByText('Play with bots').click()
+  const hand=page.locator('.hg-hand button')
+  await expect(hand).toHaveCount(72,{timeout:15000})
+  await hand.first().click()
+  await page.getByRole('button',{name:'Expand hand'}).click()
+  await hand.last().click()
+  await expect(page.locator('.hg-chosen button')).toHaveCount(2)
+  await expect(page.getByRole('button',{name:'Play 2'})).toBeInViewport({ratio:1})
+  await page.locator('.hg-chosen button').first().click()
+  await page.getByRole('button',{name:'Show table'}).click()
+  await expect(hand.last()).toHaveAttribute('aria-pressed','true')
+  await expect(page.locator('.hg-turn')).toBeInViewport()
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
 })
