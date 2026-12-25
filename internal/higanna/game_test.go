@@ -139,3 +139,44 @@ func TestWildJokers(t *testing.T) {
 		t.Fatal("wild lock")
 	}
 }
+
+func TestSuitedRuns(t *testing.T) {
+	for _, n := range []int{2, 3, 4, 5, 6} {
+		g := New("me", 3, 2)
+		g.deal()
+		g.Hands = [][]int{{51}, {50}, {49}}
+		var lead, reply []int
+		for i := range n {
+			lead = append(lead, 4*i+2)       // hearts starting at 3
+			reply = append(reply, 4*(n+i)+3) // next block in spades
+		}
+		g.Hands[0] = append(slices.Clone(lead), 51)
+		g.Hands[1] = append(slices.Clone(reply), 50)
+		slices.Reverse(lead)
+		if !g.Apply(0, Move{Kind: "play", Cards: lead, Version: g.Version}) || !run(g.Pile) {
+			t.Errorf("cannot lead %d suited cards", n)
+			continue
+		}
+		if g.legal(reply[:n-1]) || !slices.Equal(g.hint(), reply) ||
+			!g.Apply(1, Move{Kind: "play", Cards: reply, Version: g.Version}) {
+			t.Errorf("incorrect continuation for %d cards", n)
+		}
+	}
+}
+
+func TestShortRunsAndPairs(t *testing.T) {
+	g := New("me", 3, 2)
+	g.deal()
+	g.Hands[0] = []int{0, 1, 4, 5, 8, 9, 12, 16, 52}
+	if g.legal([]int{0, 5}) || g.legal([]int{0, 8}) || !g.legal([]int{0, 1}) {
+		t.Fatal("mixed suits, gaps or pair")
+	}
+	g.Pile = []int{0, 4}
+	if g.legal([]int{8, 9}) || g.legal([]int{12, 16}) || !g.legal([]int{8, 52}) {
+		t.Fatal("run requires exact continuation, including with a joker")
+	}
+	g.Pile = []int{0, 1}
+	if g.legal([]int{8, 12}) || !g.legal([]int{8, 9}) || !g.legal([]int{8, 52}) {
+		t.Fatal("pair must stay a pair")
+	}
+}
