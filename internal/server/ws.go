@@ -139,6 +139,9 @@ func (h *hub) shutdown(ctx context.Context) error {
 func (s *Server) publish(r *room, events []event, old []member) {
 	view := r.view()
 	for _, m := range r.Members {
+		if m.Bot {
+			continue
+		}
 		if r.Status == completed || r.Status == closed || r.Status == expired {
 			s.hub.removeVoice(m.ID, r.ID)
 		}

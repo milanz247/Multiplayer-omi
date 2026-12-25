@@ -838,6 +838,11 @@ components:
     Create:
       type: object
       properties:
+        mode:
+          type: string
+          enum: [classic, duo]
+          default: classic
+          description: Two human players and two server bots when duo is selected.
         settings:
           $ref: '#/components/schemas/Settings'
     Configure:
@@ -896,6 +901,9 @@ components:
         ready: *id004
         connected: *id004
         rematch_accepted: *id004
+        bot:
+          type: boolean
+          description: Server-controlled seat; never has a client session.
       required:
       - player_id
       - display_name
@@ -922,6 +930,9 @@ components:
       type: object
       properties:
         room_id: *id002
+        mode:
+          type: string
+          enum: [classic, duo]
         room_code:
           type: string
           pattern: ^[0-9]{6}$

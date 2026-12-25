@@ -36,6 +36,7 @@ type MemberView struct {
 	Ready     bool `json:"ready"`
 	Connected bool `json:"connected"`
 	Rematch   bool `json:"rematch_accepted"`
+	Bot       bool `json:"bot"`
 }
 
 type match struct {
@@ -48,7 +49,7 @@ type match struct {
 }
 
 type room struct {
-	ID, Code, Host            string
+	ID, Code, Host, Mode      string
 	Status                    status
 	Version                   int64
 	Created, Updated, Expires time.Time
@@ -59,6 +60,7 @@ type room struct {
 
 type RoomView struct {
 	ID       string        `json:"room_id"`
+	Mode     string        `json:"mode"`
 	Code     string        `json:"room_code,omitempty"`
 	Host     string        `json:"host_player_id"`
 	Status   status        `json:"status"`
@@ -95,7 +97,7 @@ func (r *room) view() RoomView {
 	if r.Status == ready {
 		phase = game.ReadyToStart
 	}
-	v := RoomView{ID: r.ID, Code: r.Code, Host: r.Host, Status: r.Status, Phase: phase, Version: r.Version,
+	v := RoomView{ID: r.ID, Mode: r.mode(), Code: r.Code, Host: r.Host, Status: r.Status, Phase: phase, Version: r.Version,
 		Created: r.Created, Updated: r.Updated, Expires: r.Expires, Settings: r.Settings, Members: []MemberView{}}
 	if r.Match != nil {
 		v.GameID = r.Match.ID
@@ -152,12 +154,12 @@ func loadRoom(ctx context.Context, q queryer, id string, lock bool) (*room, erro
 	var r room
 	var settings []byte
 	var gameID sql.NullString
-	query := `SELECT id,room_code,host_player_id,status,settings_json,version,game_id,created_at,updated_at,expires_at
-  FROM rooms WHERE id=?`
+	query := `SELECT r.id,r.room_code,r.host_player_id,r.status,r.settings_json,r.version,r.game_id,r.created_at,r.updated_at,r.expires_at,COALESCE((SELECT room_mode FROM room_modes WHERE room_id=r.id),'classic')
+  FROM rooms r WHERE r.id=?`
 	if lock {
 		query += " FOR UPDATE"
 	}
-	err := q.QueryRowContext(ctx, query, id).Scan(&r.ID, &r.Code, &r.Host, &r.Status, &settings, &r.Version, &gameID, &r.Created, &r.Updated, &r.Expires)
+	err := q.QueryRowContext(ctx, query, id).Scan(&r.ID, &r.Code, &r.Host, &r.Status, &settings, &r.Version, &gameID, &r.Created, &r.Updated, &r.Expires, &r.Mode)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, missing
 	}
@@ -167,8 +169,8 @@ func loadRoom(ctx context.Context, q queryer, id string, lock bool) (*room, erro
 	if err = json.Unmarshal(settings, &r.Settings); err != nil {
 		return nil, err
 	}
-	rows, err := q.QueryContext(ctx, `SELECT p.id,p.display_name,m.seat_number,m.team_number,m.is_ready,m.connection_id,m.reconnect_by,m.rematch,m.joined_at
-  FROM room_members m JOIN players p ON p.id=m.player_id WHERE m.room_id=? ORDER BY m.seat_number`, id)
+	rows, err := q.QueryContext(ctx, `SELECT p.id,p.display_name,m.seat_number,m.team_number,m.is_ready,m.connection_id,m.reconnect_by,m.rematch,m.joined_at,b.player_id IS NOT NULL
+  FROM room_members m JOIN players p ON p.id=m.player_id LEFT JOIN bot_players b ON b.player_id=p.id WHERE m.room_id=? ORDER BY m.seat_number`, id)
 	if err != nil {
 		return nil, err
 	}
@@ -176,10 +178,10 @@ func loadRoom(ctx context.Context, q queryer, id string, lock bool) (*room, erro
 	for rows.Next() {
 		var m member
 		var conn sql.NullString
-		if err = rows.Scan(&m.ID, &m.Name, &m.Seat, &m.Team, &m.Ready, &conn, &m.ReconnectBy, &m.Rematch, &m.Joined); err != nil {
+		if err = rows.Scan(&m.ID, &m.Name, &m.Seat, &m.Team, &m.Ready, &conn, &m.ReconnectBy, &m.Rematch, &m.Joined, &m.Bot); err != nil {
 			return nil, err
 		}
-		m.Connection, m.Connected = conn.String, conn.Valid
+		m.Connection, m.Connected = conn.String, conn.Valid || m.Bot
 		r.Members = append(r.Members, m)
 	}
 	if err = rows.Err(); err != nil {
@@ -248,7 +250,7 @@ func saveMembers(ctx context.Context, tx *sql.Tx, r *room, before []member) erro
 	}
 	for _, m := range r.Members {
 		var conn any
-		if m.Connected {
+		if m.Connected && !m.Bot {
 			conn = m.Connection
 		}
 		old, exists := previous[m.ID]
@@ -361,8 +363,9 @@ func saveMatch(ctx context.Context, tx *sql.Tx, r *room, created bool, events []
 
 func matchPlayers(ctx context.Context, q queryer, id string, live bool, roomID string) ([]MemberView, error) {
 	rows, err := q.QueryContext(ctx, `SELECT gp.player_id,gp.display_name,gp.seat_number,gp.team_number,
-  COALESCE(m.is_ready,0),m.connection_id IS NOT NULL,COALESCE(m.rematch,0)
+  COALESCE(m.is_ready,0),m.player_id IS NOT NULL AND (m.connection_id IS NOT NULL OR b.player_id IS NOT NULL),COALESCE(m.rematch,0),b.player_id IS NOT NULL
   FROM game_players gp LEFT JOIN room_members m ON m.player_id=gp.player_id AND m.room_id=? AND ?
+  LEFT JOIN bot_players b ON b.player_id=gp.player_id
   WHERE gp.game_id=? ORDER BY gp.seat_number`, roomID, live, id)
 	if err != nil {
 		return nil, err
@@ -371,7 +374,7 @@ func matchPlayers(ctx context.Context, q queryer, id string, live bool, roomID s
 	out := []MemberView{}
 	for rows.Next() {
 		var p MemberView
-		if err = rows.Scan(&p.ID, &p.Name, &p.Seat, &p.Team, &p.Ready, &p.Connected, &p.Rematch); err != nil {
+		if err = rows.Scan(&p.ID, &p.Name, &p.Seat, &p.Team, &p.Ready, &p.Connected, &p.Rematch, &p.Bot); err != nil {
 			return nil, err
 		}
 		out = append(out, p)

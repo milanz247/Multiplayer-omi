@@ -19,8 +19,10 @@ export const credentials = z.object({
   player: profile, access_token: z.string().min(1), refresh_token: z.string().min(1),
   access_expires_at: time, refresh_expires_at: time,
 })
+export const roomMode = z.enum(['classic', 'duo'])
+export type RoomMode = z.infer<typeof roomMode>
 export const member = profile.extend({
-  seat, team, ready: z.boolean(), connected: z.boolean(), rematch_accepted: z.boolean(),
+  bot: z.boolean().optional(), seat, team, ready: z.boolean(), connected: z.boolean(), rematch_accepted: z.boolean(),
 })
 const seats = z.array(member).max(4).refine(entries =>
   new Set(entries.map(p => p.seat)).size === entries.length &&
@@ -31,7 +33,7 @@ const phase = z.enum([
   'FINAL_DEAL', 'PLAYING', 'TRICK_COMPLETED', 'HAND_COMPLETED', 'MATCH_COMPLETED', 'PAUSED', 'ABANDONED',
 ])
 export const room = z.object({
-  room_id: id, room_code: roomCode, host_player_id: id, room_version: version,
+  room_id: id, mode: roomMode.optional(), room_code: roomCode, host_player_id: id, room_version: version,
   status: z.enum(['WAITING', 'READY', 'IN_PROGRESS', 'COMPLETED', 'CLOSED', 'EXPIRED']),
   phase, settings, members: seats, game_id: id.optional(),
 })

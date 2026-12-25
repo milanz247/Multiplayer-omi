@@ -126,3 +126,31 @@ test.describe('deterministic frontend visual fixtures', () => {
     })
   }
 })
+
+test('duo room creation and mobile lobby', async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await visualFixture(page, 'home', 0)
+  const duoRoom: Room = {
+    room_id: roomId, room_code: '042791', host_player_id: players[0].player_id,
+    room_version: 1, settings, status: 'WAITING', phase: 'WAITING_FOR_PLAYERS',
+    mode: 'duo', members: [players[0], ...players.slice(2).map(p => ({ ...p, bot: true, ready: true }))],
+  }
+  let sent: unknown
+  await page.route('**/api/v1/rooms', route => {
+    sent = route.request().postDataJSON()
+    return route.fulfill({ json: { data: { action: { room_id: roomId, room_version: 1, duplicate: false }, room: duoRoom } } })
+  })
+  await page.route('**/api/v1/rooms/current', route => sent ? route.fulfill({ json: { data: duoRoom } }) : route.fallback())
+  await page.getByRole('button', { name: 'Create room', exact: true }).click()
+  const choice = page.getByRole('button', { name: /2 \+ 2 Bots/ })
+  await choice.click()
+  await expect(choice).toHaveAttribute('aria-pressed', 'true')
+  await page.screenshot({ path: info.outputPath('duo-mode.png') })
+  await page.getByRole('button', { name: 'Create room', exact: true }).last().click()
+  await expect(page.getByTestId('room-code')).toHaveText('042791')
+  expect(sent).toMatchObject({ mode: 'duo' })
+  await expect(page.locator('.lobby-bot')).toHaveCount(2)
+  await expect(page.getByRole('button', { name: 'Start match' })).toBeDisabled()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await page.screenshot({ path: info.outputPath('duo-lobby.png') })
+})

@@ -4,7 +4,7 @@ import { tr } from './lang'
 import { useState } from 'react'
 import { m } from 'motion/react'
 import { guest, service } from './api'
-import { roomCode, type Settings } from './protocol'
+import { roomCode, type RoomMode, type Settings } from './protocol'
 import { applyRoom, synchronize, useStateSlice } from './state'
 import { Avatar, Card, Dialog, ErrorLine, FieldSettings, Icon, NameForm, useAction } from './ui'
 
@@ -90,6 +90,7 @@ export function Home({ invite, openTable, openPractice, installApp }: { invite: 
 }
 export function RoomDialog({ mode, invite, close, joined }: { mode: 'create' | 'join'; invite: string; close: () => void; joined: () => void }) {
   const [settings, setSettings] = useState(defaults)
+  const [roomType, setRoomType] = useState<RoomMode>('classic')
   const [code, setCode] = useState(invite)
   const { busy, error, run } = useAction()
   const valid = roomCode.safeParse(code).success
@@ -97,7 +98,7 @@ export function RoomDialog({ mode, invite, close, joined }: { mode: 'create' | '
     <form className="form room-setup-form" onSubmit={e => {
       e.preventDefault()
       void run(async () => {
-        const result = mode === 'join' ? await service.join(code) : await service.create(settings)
+        const result = mode === 'join' ? await service.join(code) : await service.create(settings, roomType)
         if (result.room) applyRoom(result.room, true)
         else await synchronize()
         close()
@@ -105,9 +106,16 @@ export function RoomDialog({ mode, invite, close, joined }: { mode: 'create' | '
       })
     }}>
       {mode === 'create' ? <>
-        <div className="room-mode" aria-label={say('Classic four-player room','ක්‍රීඩකයන් හතර දෙනාගේ කාමරය')}>
-          <div className="room-mode-heading"><Icon name="users"/><div><strong>{say('4 Players','ක්‍රීඩකයන් 4ක්')}</strong><small>{say('Two teams · Private room','පිල් දෙකක් · පෞද්ගලික කාමරයක්')}</small></div><span className="room-mode-check" aria-hidden="true">✓</span></div>
-          <div className="room-teams" aria-hidden="true">{[0,1].map(team=><div key={team} className="room-team"><span>{tr('Team')} {team===0?'A':'B'}</span><div><span><Icon name="user"/></span><span><Icon name="user"/></span></div></div>)}</div>
+        <div className="room-mode" role="group" aria-label={say('Room type','කාමර වර්ගය')}>
+          <div className="room-mode-options">
+            <button type="button" className="room-mode-choice" aria-pressed={roomType==='classic'} onClick={()=>setRoomType('classic')}>
+              <Icon name="users"/><strong>{say('4 Players','ක්‍රීඩකයන් 4ක්')}</strong><small>{say('Invite 3 friends','යහළුවන් 3ක්')}</small>
+            </button>
+            <button type="button" className="room-mode-choice" aria-pressed={roomType==='duo'} onClick={()=>setRoomType('duo')}>
+              <Icon name="user"/><strong>{say('2 + 2 Bots','2ක් + බොට්ලා 2ක්')}</strong><small>{say('Invite 1 friend','එක් යහළුවෙක්')}</small>
+            </button>
+          </div>
+          <div className="room-teams" aria-hidden="true">{[0,1].map(team=><div key={team} className="room-team"><span>{tr('Team')} {team===0?'A':'B'}</span><div><span><Icon name="user"/></span><span>{roomType==='duo'?<span className="mode-bot-label">BOT</span>:<Icon name="user"/>}</span></div></div>)}</div>
         </div>
         <FieldSettings value={settings} change={setSettings} />
       </> :

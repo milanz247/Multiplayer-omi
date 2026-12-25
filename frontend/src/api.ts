@@ -146,7 +146,7 @@ export const service = {
   snapshot: (id: string, signal?: AbortSignal) => api(gamePath(id) + '/state', p.game, { signal }),
   history: (id: string, since: number, signal?: AbortSignal) => api(gamePath(id) + `/history?since_version=${since}`, p.historyPage, { signal }),
   ticket: (signal?: AbortSignal) => api('/ws/ticket', p.ticket, { method: 'POST', signal }),
-  create: (settings: p.Settings) => mutation('/rooms', p.roomAction, { method: 'POST', body: { settings } }),
+  create: (settings: p.Settings, mode: p.RoomMode = 'classic') => mutation('/rooms', p.roomAction, { method: 'POST', body: { settings, mode } }),
   join: (room_code: string) => mutation('/rooms/join', p.roomAction, { method: 'POST', body: { room_code: p.roomCode.parse(room_code) } }),
   roomCommand: (id: string, path: '' | '/ready' | '/start' | '/leave' | '/teams/shuffle' | '/teams/assign' | '/kick', body?: unknown, method: Options['method'] = 'POST') =>
     mutation(roomPath(id) + path, p.receipt, { method, body }),

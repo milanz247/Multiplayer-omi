@@ -155,7 +155,7 @@ export const PlayerSeat = memo(function PlayerSeat({ player, place, count, turn,
       <span className="seat-portrait"><Avatar name={player.display_name}/>{turn && timing && <CountdownRing {...timing} />}{winner && <span className="winner-star" aria-hidden="true">★</span>}</span>
       <span className="person-copy">
         <strong title={player.display_name}>{player.display_name}</strong>
-        <small><span className="team-dot" aria-hidden="true"/>{tr('Team')} {player.team ? 'B' : 'A'}{bot ? (sinhala ? ' · බොට්' : ' · Bot') : ''}</small>{!player.connected && <small className="seat-offline">{tr(' · Offline')}</small>}
+        <small><span className="team-dot" aria-hidden="true"/>{tr('Team')} {player.team ? 'B' : 'A'}{bot ? (sinhala ? ' · බොට්' : ' · Bot') : ''}{bot && turn && <span className="bot-thinking" aria-label={say('Thinking','සිතමින්')}>•••</span>}</small>{!player.connected && <small className="seat-offline">{tr(' · Offline')}</small>}
       </span>
       {dealer && <span className="dealer" aria-label="Dealer" title="Dealer">D</span>}
       {clock}
@@ -198,8 +198,10 @@ export function Results({ game, room, player, connected, history, home, kapothi 
   const winner = game.public.winning_team
   const self = room.members.find(p => p.player_id === player)
   const ownTeam = game.players.find(p => p.player_id === player)?.team
-  const votes = room.members.filter(p => p.rematch_accepted).length
-  const canVote = connected && room.members.length === 4 && room.members.every(p => p.connected)
+  const humans = room.members.filter(p => !p.bot)
+  const votes = humans.filter(p => p.rematch_accepted).length
+  const humanTarget = room.mode === 'duo' ? 2 : 4
+  const canVote = connected && room.members.length === 4 && humans.length === humanTarget && humans.every(p => p.connected)
   const victory = winner !== undefined && winner === ownTeam
   return <m.main className="shell result-page" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .24 }}>
     <div className="result-tools"><Mark /><SoundButton /></div>
@@ -209,7 +211,7 @@ export function Results({ game, room, player, connected, history, home, kapothi 
     {kapothi && <KapothiCelebration {...kapothi} persistent />}
     <h1>{winner === undefined ? tr('Match ended') : victory ? tr('Victory') : tr('Defeat')}</h1>
     <Score tokens={game.public.scores} tricks={game.public.tricks_won} target={game.public.settings.target_tokens} carry={0} final />
-    {winner !== undefined && <p className="rematch-status" role="status">{votes} of 4 voted for a rematch</p>}
+    {winner !== undefined && <p className="rematch-status" role="status">{sinhala ? `${votes}/${humanTarget} නැවත තරගයට සූදානම්` : `${votes} of ${humanTarget} voted for a rematch`}</p>}
     <div className="inline-actions">
       {winner !== undefined && <button className="button primary" disabled={!canVote || busy || self?.rematch_accepted}
         onClick={() => void run(async () => { await service.rematch(game.game_id); await synchronize() })}>
@@ -291,7 +293,7 @@ export function Table({ game, room, home, history }: { game: p.Game; room: p.Roo
   const showWin = won.success && current.current_trick.length === 0 &&
     ((won.data.hand_number === current.hand_number && won.data.trick_number + 1 === current.trick_number) ||
       (won.data.trick_number === 8 && won.data.hand_number + 1 === current.hand_number))
-  const voice = useVoice(room.room_id,player?.player_id??'',connected && !['MATCH_COMPLETED','ABANDONED'].includes(current.phase),room.members.map(m=>m.player_id))
+  const voice = useVoice(room.room_id,player?.player_id??'',connected && !['MATCH_COMPLETED','ABANDONED'].includes(current.phase),room.members.filter(m=>!m.bot).map(m=>m.player_id))
   useEffect(()=>{if(current.phase==='MATCH_COMPLETED'||current.phase==='ABANDONED')voice.mesh.stop()},[current.phase,voice.mesh])
   const winnerSeat = showWin ? won.data.winning_seat : undefined
   const trickRef = useTrickCollection(winnerSeat)
@@ -345,14 +347,14 @@ export function Table({ game, room, home, history }: { game: p.Game; room: p.Roo
       <button className="board-tool board-eye" disabled={!previous.success} aria-label={sinhala?'පසුගිය වටය':'Last trick'} onClick={()=>inspect(true)}>
         <svg viewBox="0 0 32 24" width="26" fill="none" stroke="currentColor" strokeWidth="2.3"><path d="M2 12Q16 -7 30 12Q16 31 2 12Z"/><circle cx="16" cy="12" r="4"/></svg>
       </button>
-      <VoiceControls voice={voice}/>
+      <VoiceControls voice={voice} capacity={room.mode==='duo'?2:4}/>
       {review && previous.success && <Dialog title={sinhala?'පසුගිය වටය':'Last trick'} close={()=>inspect(false)}>
         <div className="last-cards">{previous.data.plays.map(play=><div key={play.seat}><Card card={play.card_id}/><small>{previous.data.winning_seat===play.seat?'★ ':''}{game.players.find(person=>person.seat===play.seat)?.display_name}</small></div>)}</div>
       </Dialog>}
       {game.players.filter(ply => ply.seat !== local.seat).map(ply => <PlayerSeat key={ply.player_id} player={ply}
-        place={p.relativeSeat(local.seat, ply.seat)} count={current.card_counts[ply.seat]} turn={active && ply.seat === currentSeat}
+        bot={ply.bot} place={p.relativeSeat(local.seat, ply.seat)} count={current.card_counts[ply.seat]} turn={active && ply.seat === currentSeat}
         dealer={ply.seat === current.dealer_seat} winner={winnerSeat === ply.seat} speaking={voice.snapshot.speaking.includes(ply.player_id)} deal={dealApplies ? liveDeal?.event_id : undefined}
-        dealDelay={dealDelay(ply.seat)} dealFrom={travelFromDealer(p.relativeSeat(local.seat, ply.seat))} timing={ply.seat === currentSeat ? turnTiming : undefined} />)}
+        dealDelay={dealDelay(ply.seat)} dealFrom={travelFromDealer(p.relativeSeat(local.seat, ply.seat))} timing={ply.seat === currentSeat && !ply.bot ? turnTiming : undefined} />)}
       {shuffle && !reduced && <div className={`shuffle-stock stock-${dealerPlace}`} aria-hidden="true">
         <m.div initial={{ x: -9, rotate: -12 }} animate={{ x: [-9, 5, 0], rotate: [-12, 4, 0] }} transition={{ duration: .4, ease: tableEase }}><Card /></m.div>
         <m.div initial={{ x: 9, rotate: 10 }} animate={{ x: [9, -3, 1], rotate: [10, -4, 0] }} transition={{ duration: .4, ease: tableEase }}><Card /></m.div>

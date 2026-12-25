@@ -225,11 +225,11 @@ export function useVoice(room:string,player:string,online:boolean,members:string
   useEffect(()=>{mesh.setOnline(online)},[mesh,online])
   return{mesh,snapshot}
 }
-export function VoiceControls({voice}:{voice:ReturnType<typeof useVoice>}){
+export function VoiceControls({voice,capacity=4}:{voice:ReturnType<typeof useVoice>;capacity?:number}){
   const {mesh,snapshot:s}=voice
   const active=!['off','error','permission'].includes(s.status)
   const busy=s.status==='permission'
-  const status=s.status==='joining'?say('Joining voice…','හඬ සම්බන්ධ වෙමින්…'):s.status==='reconnecting'?say('Voice reconnecting…','හඬ නැවත සම්බන්ධ වෙමින්…'):s.status==='active'?say(`Voice · ${s.connected+1}/4`,`හඬ · ${s.connected+1}/4`):''
+  const status=s.status==='joining'?say('Joining voice…','හඬ සම්බන්ධ වෙමින්…'):s.status==='reconnecting'?say('Voice reconnecting…','හඬ නැවත සම්බන්ධ වෙමින්…'):s.status==='active'?say(`Voice · ${s.connected+1}/${capacity}`,`හඬ · ${s.connected+1}/${capacity}`):''
   return <div className="voice-controls">
     {(s.error||status)&&<small className={s.error?'voice-error':'voice-status'} role="status">{s.error||status}</small>}
     <div className="voice-buttons">

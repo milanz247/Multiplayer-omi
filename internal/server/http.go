@@ -304,6 +304,7 @@ type joinBody struct {
 	Code string `json:"room_code"`
 }
 type settingsBody struct {
+	Mode     string         `json:"mode,omitempty"`
 	Settings *game.Settings `json:"settings"`
 }
 type readyBody struct {
@@ -377,6 +378,11 @@ func commandPayload(c *command, read func(any, bool) error) error {
 			return err
 		}
 		c.Settings = in.Settings
+		if c.Kind == "room.create" {
+			c.Mode = in.Mode
+		} else if in.Mode != "" {
+			return invalid("room_mode_immutable")
+		}
 		if c.Kind == "room.settings" && c.Settings == nil {
 			return invalid("settings_required")
 		}

@@ -15,6 +15,7 @@ import (
 
 type command struct {
 	Kind     string         `json:"type"`
+	Mode     string         `json:"mode,omitempty"`
 	Room     string         `json:"room_id,omitempty"`
 	Game     string         `json:"game_id,omitempty"`
 	Version  int64          `json:"state_version,omitempty"`
@@ -127,7 +128,7 @@ func (s *Server) execute(ctx context.Context, i identity, c command, request, co
 		return result, err
 	}
 	if c.Kind == "room.create" {
-		return s.createRoom(ctx, i.Player, c.Settings, request, fingerprint)
+		return s.createRoom(ctx, i.Player, c.Settings, c.Mode, request, fingerprint)
 	}
 	id, err := s.commandRoom(ctx, c)
 	if err != nil {
@@ -147,7 +148,10 @@ func (s *Server) execute(ctx context.Context, i identity, c command, request, co
 	})
 }
 
-func (s *Server) createRoom(ctx context.Context, player string, settings *game.Settings, request string, fingerprint []byte) (receipt, error) {
+func (s *Server) createRoom(ctx context.Context, player string, settings *game.Settings, mode, request string, fingerprint []byte) (receipt, error) {
+	if mode != "" && mode != classicMode && mode != duoMode {
+		return receipt{}, invalid("invalid_room_mode")
+	}
 	rules, err := s.settings(settings)
 	if err != nil {
 		return receipt{}, err
@@ -163,7 +167,10 @@ func (s *Server) createRoom(ctx context.Context, player string, settings *game.S
 		return receipt{}, err
 	}
 	now := time.Now().UTC()
-	r := &room{ID: uuid(), Host: player, Status: waiting, Version: 1, Created: now, Updated: now, Expires: now.Add(s.cfg.RoomTTL), Settings: rules}
+	r := &room{ID: uuid(), Host: player, Mode: mode, Status: waiting, Version: 1, Created: now, Updated: now, Expires: now.Add(s.cfg.RoomTTL), Settings: rules}
+	if mode == duoMode {
+		addDuoBots(r, now)
+	}
 	if err = s.addMember(r, p, now); err != nil {
 		return receipt{}, err
 	}
@@ -198,6 +205,9 @@ func (s *Server) insertRoom(ctx context.Context, r *room, player, request string
 				return roomCodeCollision
 			}
 			return databaseStep("rooms.insert", err)
+		}
+		if err := persistDuoBots(ctx, tx, r); err != nil {
+			return err
 		}
 		if err := saveMembers(ctx, tx, r, nil); err != nil {
 			return err
@@ -309,7 +319,7 @@ func (s *Server) addMember(r *room, p profile, now time.Time) error {
 	for _, m := range r.Members {
 		seats = slices.DeleteFunc(seats, func(seat int) bool { return seat == m.Seat })
 	}
-	if len(seats) == 0 {
+	if len(seats) == 0 || (r.mode() == duoMode && r.humanCount() >= 2) {
 		return conflict("room_full")
 	}
 	n, err := game.Secure(len(seats))
@@ -317,6 +327,9 @@ func (s *Server) addMember(r *room, p profile, now time.Time) error {
 		return err
 	}
 	seat := seats[n]
+	if r.mode() == duoMode && r.humanCount() == 0 {
+		seat = seats[0]
+	}
 	conn := s.hub.connection(p.ID)
 	r.Members = append(r.Members, member{MemberView: MemberView{profile: p, Seat: seat, Team: seat % 2, Connected: conn != ""}, Connection: conn, Joined: now})
 	return nil
@@ -331,6 +344,9 @@ func readyStatus(r *room) {
 		return
 	}
 	for _, m := range r.Members {
+		if m.Bot {
+			continue
+		}
 		if !m.Connected || !m.Ready {
 			return
 		}
@@ -347,7 +363,7 @@ func (s *Server) apply(r *room, player string, c command, now time.Time) ([]game
 	if r.Status == closed || r.Status == expired || (r.Status != inProgress && !now.Before(r.Expires)) {
 		return nil, missing
 	}
-	if index < 0 {
+	if index < 0 || r.Members[index].Bot {
 		return nil, forbidden
 	}
 	if c.Game != "" && (r.Match == nil || c.Game != r.Match.ID) {
@@ -427,10 +443,17 @@ func (s *Server) remove(r *room, index int, now time.Time) []game.Event {
 	removed := r.Members[index]
 	r.Members = slices.Delete(r.Members, index, index+1)
 	events := one("room.player.left", removed.MemberView)
-	if len(r.Members) == 0 {
+	if r.humanCount() == 0 {
 		r.Status = closed
+		r.Members = nil
 	} else if r.Host == removed.ID {
 		next := slices.MinFunc(r.Members, func(a, b member) int {
+			if a.Bot != b.Bot {
+				if a.Bot {
+					return 1
+				}
+				return -1
+			}
 			if a.Connected != b.Connected {
 				if a.Connected {
 					return -1
@@ -466,7 +489,7 @@ func (s *Server) hostAction(r *room, player string, c command, now time.Time) ([
 			return nil, conflict("room_not_ready")
 		}
 		for _, m := range r.Members {
-			if s.hub.connection(m.ID) != m.Connection || m.Connection == "" {
+			if !m.Bot && (s.hub.connection(m.ID) != m.Connection || m.Connection == "") {
 				return nil, conflict("room_not_ready")
 			}
 		}
@@ -483,7 +506,7 @@ func (s *Server) hostAction(r *room, player string, c command, now time.Time) ([
 		r.Settings = rules
 	case "room.kick":
 		index := r.index(c.Player)
-		if index < 0 || player == c.Player {
+		if index < 0 || player == c.Player || r.Members[index].Bot {
 			return nil, invalid("invalid_kick_target")
 		}
 		return s.remove(r, index, now), nil
@@ -517,7 +540,7 @@ func (s *Server) hostAction(r *room, player string, c command, now time.Time) ([
 		return nil, invalid("unknown_action")
 	}
 	for i := range r.Members {
-		r.Members[i].Ready = false
+		r.Members[i].Ready = r.Members[i].Bot
 		r.Members[i].Rematch = false
 	}
 	readyStatus(r)
@@ -533,12 +556,12 @@ func (s *Server) start(r *room, now time.Time) ([]game.Event, error) {
 	if err != nil {
 		return nil, err
 	}
-	deadline := now.Add(s.cfg.Turn)
-	r.Match = &match{ID: uuid(), State: state, Started: now, TurnDeadline: &deadline}
+	r.Match = &match{ID: uuid(), State: state, Started: now}
 	r.Status = inProgress
+	s.scheduleTurn(r, now, events)
 	for i := range r.Members {
 		r.Members[i].Rematch = false
-		r.Members[i].Ready = false
+		r.Members[i].Ready = r.Members[i].Bot
 		r.Members[i].ReconnectBy = nil
 	}
 	return events, nil
@@ -555,7 +578,7 @@ func (s *Server) rematch(r *room, index int, now time.Time) ([]game.Event, error
 		return nil, nil
 	}
 	for _, m := range r.Members {
-		if !m.Connected || s.hub.connection(m.ID) != m.Connection {
+		if !m.Bot && (!m.Connected || s.hub.connection(m.ID) != m.Connection) {
 			return nil, conflict("connection_required")
 		}
 	}
@@ -563,7 +586,7 @@ func (s *Server) rematch(r *room, index int, now time.Time) ([]game.Event, error
 	events := one("game.rematch.updated", r.view().Members)
 	r.Expires = now.Add(s.cfg.RoomTTL)
 	for _, m := range r.Members {
-		if !m.Rematch {
+		if !m.Bot && !m.Rematch {
 			return events, nil
 		}
 	}
@@ -599,8 +622,7 @@ func (s *Server) play(r *room, index int, c command, now time.Time) ([]game.Even
 	if m.State.Phase == game.MatchCompleted {
 		s.finish(r, now)
 	} else {
-		deadline := now.Add(s.cfg.Turn)
-		m.TurnDeadline = &deadline
+		s.scheduleTurn(r, now, events)
 		events = append(events, s.pauseIfRequired(r, now)...)
 	}
 	return events, nil

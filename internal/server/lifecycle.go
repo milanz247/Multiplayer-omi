@@ -32,7 +32,7 @@ func (s *Server) connectivity(ctx context.Context, player, connection string, co
 
 func (s *Server) connectionChange(r *room, player, connection string, connected bool, now time.Time) []game.Event {
 	index := r.index(player)
-	if index < 0 {
+	if index < 0 || r.Members[index].Bot {
 		return nil
 	}
 	m := &r.Members[index]
@@ -112,7 +112,7 @@ func (s *Server) expireDue(r *room, now time.Time) []game.Event {
 			return s.abandon(r, now, "reconnect_expired")
 		}
 	}
-	if deadline := r.Match.TurnDeadline; deadline != nil && !now.Before(*deadline) {
+	if deadline := r.Match.TurnDeadline; deadline != nil && !now.Before(*deadline) && r.turnBot() < 0 {
 		until := deadline.Add(s.cfg.Grace)
 		if !now.Before(until) {
 			return s.abandon(r, now, "turn_timeout")
@@ -137,7 +137,7 @@ func (s *Server) Recover(ctx context.Context) error {
 			_, err = s.change(ctx, id, "room.recover", "", "", nil, func(r *room, now time.Time) ([]game.Event, error) {
 				var events []game.Event
 				for _, m := range r.Members {
-					if m.Connected {
+					if m.Connected && !m.Bot {
 						events = append(events, s.connectionChange(r, m.ID, m.Connection, false, now)...)
 					}
 				}
@@ -204,7 +204,7 @@ func (s *Server) sweep(ctx context.Context) {
 	for range min(4, len(ids)) {
 		group.Go(func() {
 			for id := range jobs {
-				_, err := s.change(deadline, id, "room.sweep", "", "", nil, func(r *room, now time.Time) ([]game.Event, error) { return s.expireDue(r, now), nil })
+				_, err := s.change(deadline, id, "room.sweep", "", "", nil, func(r *room, now time.Time) ([]game.Event, error) { return s.processDue(r, now) })
 				if err != nil {
 					s.report("scheduled_room_action", err)
 				}

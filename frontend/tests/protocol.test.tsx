@@ -1,7 +1,7 @@
 import { CountdownRing, KapothiCelebration, isKapothi, sortHand, turnProgress, vibrateFeedback } from "../src/gameplay-ux"
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { game, packet, relativeSeat, roomCode, secondsLeft, type Game, type Room } from '../src/protocol'
+import { game, packet, relativeSeat, roomCode, room, secondsLeft, type Game, type Room } from '../src/protocol'
 import { canStart, Lobby } from '../src/lobby'
 import { Home, RoomDialog } from '../src/home'
 import { isAppleMobile } from '../src/pwa'
@@ -196,5 +196,28 @@ describe('gameplay UX helpers', () => {
     vi.stubGlobal('document', { visibilityState: 'hidden' })
     vibrateFeedback('kapothi')
     expect(vibrate).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('duo room UX', () => {
+  const duoMembers = members.map(m => ({...m, bot: m.seat >= 2}))
+  const duoRoom: Room = {...testRoom, mode: 'duo', members: duoMembers}
+  it('requires exactly two ready humans and two reserved bots', () => {
+    expect(canStart(duoRoom)).toBe(true)
+    expect(canStart({...duoRoom, members: duoMembers.filter(m=>m.seat!==1)})).toBe(false)
+    expect(canStart({...duoRoom, members: duoMembers.map(m=>m.seat===1?{...m,ready:false}:m)})).toBe(false)
+    expect(canStart({...duoRoom, members})).toBe(false)
+    expect(room.parse(duoRoom).members.filter(m=>m.bot)).toHaveLength(2)
+  })
+  it('offers the new mode and represents bots without kick controls', () => {
+    expect(renderToStaticMarkup(<RoomDialog mode="create" invite="" close={vi.fn()} joined={vi.fn()}/>)).toContain('2 + 2 Bots')
+    const html = renderToStaticMarkup(<Lobby room={duoRoom} home={vi.fn()}/>)
+    expect(html).toContain('2/2 players')
+    expect(html.match(/class="bot-tag"/g)).toHaveLength(2)
+    expect(html).not.toContain('Remove Player 2')
+    expect(html).toContain('Remove Player 1')
+    const results = renderToStaticMarkup(<Results game={initial} room={{...duoRoom,status:'COMPLETED'}} player={members[0].player_id} connected history={vi.fn()} home={vi.fn()}/>)
+    // No winner in the initial mock; the count appears for a completed match.
+    expect(results).not.toContain('of 4 voted')
   })
 })

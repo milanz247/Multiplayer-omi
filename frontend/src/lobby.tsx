@@ -1,4 +1,5 @@
 import { tr, sinhala } from './lang'
+import { say } from './garden'
 import { useEffect, useState } from 'react'
 import { m } from 'motion/react'
 import { playSound, stopSounds } from './sound'
@@ -8,8 +9,10 @@ import { clearRoom, synchronize, useStateSlice } from './state'
 import { Avatar, Dialog, ErrorLine, FieldSettings, useAction } from './ui'
 
 export function canStart(room: Room) {
-  return room.status === 'READY' && room.members.length === 4 && new Set(room.members.map(p => p.seat)).size === 4 &&
-    room.members.every(p => p.connected && p.ready)
+  const humans = room.members.filter(p => !p.bot)
+  const expected = room.mode === 'duo' ? 2 : 4
+  return humans.length === expected && room.status === 'READY' && room.members.length === 4 && new Set(room.members.map(p => p.seat)).size === 4 &&
+    room.members.every(p => p.bot || (p.connected && p.ready))
 }
 
 export function Lobby({ room, home }: { room: Room; home: () => void }) {
@@ -27,6 +30,8 @@ export function Lobby({ room, home }: { room: Room; home: () => void }) {
   const [copied, setCopied] = useState('')
   const enabled = !busy && network === 'online' && !!self?.connected
   const full = room.members.length === 4
+  const duo = room.mode === 'duo'
+  const humans = room.members.filter(member=>!member.bot)
   const invite = new URL('/', location.href)
   invite.searchParams.set('join', room.room_code)
   const change = (path: Parameters<typeof service.roomCommand>[1], body?: unknown, method?: 'PATCH' | 'DELETE') => run(async () => {
@@ -46,7 +51,7 @@ export function Lobby({ room, home }: { room: Room; home: () => void }) {
   }
   return <m.main className="shell lobby" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .23 }}>
     <div className="lobby-heading"><h1>{tr('Waiting room')}</h1>
-      <p className="muted">{room.settings.target_tokens} tokens to win · {room.members.length} of 4 seated</p>
+      <p className="muted">{duo ? say(`2 + 2 Bots · ${humans.length}/2 players`, `බොට්ලා 2ක් · ක්‍රීඩකයන් ${humans.length}/2`) : `${room.members.length} of 4 seated`} · {room.settings.target_tokens} {say('tokens to win','ලකුණු')}</p>
     </div>
     <div className="lobby-board">
       <div className="invite-box">
@@ -61,16 +66,16 @@ export function Lobby({ room, home }: { room: Room; home: () => void }) {
         const member = room.members.find(p => p.seat === seat)
         const place = relativeSeat(self?.seat ?? 0, seat)
         return <m.div key={member?.player_id ?? seat} layout="position" initial={{ opacity: 0, scale: .92 }} animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: .24 }} data-seat={seat} className={`lobby-seat lobby-${place} ${member ? '' : 'is-empty'}`}>
+          transition={{ duration: .24 }} data-seat={seat} className={`lobby-seat lobby-${place} ${member ? '' : 'is-empty'} ${member?.bot ? 'lobby-bot' : ''}`}>
           <Avatar name={member?.display_name ?? '·'} />
           <div className="seat-details">
-            <strong title={member?.display_name}>{member?.display_name ?? tr('Open seat')}</strong>
+            <strong title={member?.display_name}>{member?.display_name ?? tr('Open seat')}{member?.bot && <span className="bot-tag">BOT</span>}</strong>
             <small>{tr('Team')} {seat % 2 === 0 ? 'A' : 'B'}{member?.player_id === room.host_player_id ? tr(' · Host') : ''}</small>
             {member && <small className={member.connected ? 'seat-online' : 'seat-offline'}>
-              {member.connected ? member.ready ? tr('✓ Ready') : tr('Not ready') : tr('Disconnected')}
+              {member.bot ? say('Auto ready','ස්වයංක්‍රීයව සූදානම්') : member.connected ? member.ready ? tr('✓ Ready') : tr('Not ready') : tr('Disconnected')}
             </small>}
           </div>
-          {host && member && member.player_id !== room.host_player_id &&
+          {host && member && !member.bot && member.player_id !== room.host_player_id &&
             <button className="text-button kick" disabled={!enabled} onClick={() => void change('/kick', { player_id: member.player_id })} aria-label={`Remove ${member.display_name}`}>×</button>}
         </m.div>
       })}
@@ -119,7 +124,7 @@ function TeamDialog({ room, close, busy, error, save }: { room: Room; close: () 
         const next = [...seats]
         const other = next.indexOf(e.target.value)
         if (other >= 0) { [next[seat], next[other]] = [next[other], next[seat]]; setSeats(next) }
-      }}>{room.members.map(member => <option key={member.player_id} value={member.player_id}>{member.display_name}</option>)}</select>
+      }}>{room.members.map(member => <option key={member.player_id} value={member.player_id}>{member.display_name}{member.bot ? ' · Bot' : ''}</option>)}</select>
     </label>)}
     <ErrorLine error={error} /><button className="button primary full" disabled={busy}>{tr('Save seats')}</button>
   </form></Dialog>

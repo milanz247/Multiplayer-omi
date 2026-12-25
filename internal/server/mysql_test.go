@@ -823,3 +823,142 @@ func TestMySQLRoomLockTimeoutRetriesJoin(t *testing.T) {
 		t.Fatal("the retry did not leave exactly two members")
 	}
 }
+
+func TestMySQLDuoRoomBots(t *testing.T) {
+	s := mysqlTest(t)
+	host, friend, outsider := s.player(t), s.player(t), s.player(t)
+	host.connect()
+	friend.connect()
+	var made struct {
+		Room RoomView `json:"room"`
+	}
+	host.http("POST", "/rooms", map[string]any{"mode": "invalid"}, 400, nil)
+	host.http("POST", "/rooms", map[string]any{"mode": "duo", "settings": map[string]any{"target_tokens": 5}}, 201, &made)
+	lobby := made.Room
+	if lobby.Mode != duoMode || len(lobby.Members) != 3 {
+		t.Fatal("duo room must start with host and two bots")
+	}
+	var bots []string
+	for _, m := range lobby.Members {
+		if m.Bot {
+			if !m.Connected || !m.Ready {
+				t.Fatal("bot not ready")
+			}
+			bots = append(bots, m.ID)
+		}
+	}
+	if len(bots) != 2 {
+		t.Fatal("wrong bot count")
+	}
+	path := "/rooms/" + lobby.ID
+	join := map[string]string{"room_code": lobby.Code}
+	host.http("POST", path+"/start", nil, 409, nil)
+	friend.http("POST", "/rooms/join", join, 200, nil)
+	outsider.http("POST", "/rooms/join", join, 409, nil)
+	host.http("POST", path+"/kick", map[string]string{"player_id": bots[0]}, 400, nil)
+
+	// Exercise durable recovery before starting; virtual players have no sockets.
+	host.disconnect()
+	friend.disconnect()
+	s.stop()
+	s.boot(t)
+	host.connect()
+	friend.connect()
+	host.http("GET", path, nil, 200, &lobby)
+	if lobby.Mode != duoMode || len(lobby.Members) != 4 {
+		t.Fatal("duo mode lost after restart")
+	}
+	host.http("POST", path+"/teams/assign", map[string]any{"seats": []string{host.auth.Player.ID, friend.auth.Player.ID, bots[0], bots[1]}}, 200, nil)
+	for _, p := range []*simulatedPlayer{host, friend} {
+		until := time.Now().Add(5 * time.Second)
+		for {
+			status, raw, err := p.request("POST", path+"/ready", map[string]bool{"ready": true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if status == 200 {
+				break
+			}
+			if status != 409 || time.Now().After(until) {
+				code, _ := testHTTPError(raw)
+				t.Fatalf("ready failed: %d %s", status, code)
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+	var started receipt
+	host.http("POST", path+"/start", nil, 200, &started)
+	version := started.Version
+	humans := []*simulatedPlayer{host, friend}
+	botActions := 0
+	finished := false
+	for step := 0; step < 1800; step++ {
+		for _, p := range humans {
+			p.snapshot(started.Game, version)
+		}
+		view := host.latest
+		if view.Public.Phase == game.MatchCompleted {
+			finished = true
+			break
+		}
+		seat := view.Public.Turn
+		if seat >= 2 {
+			if view.TurnDeadline == nil {
+				t.Fatal("bot has no durable action deadline")
+			}
+			if botActions == 0 {
+				// First action goes through the real indexed deadline scanner.
+				if wait := time.Until(view.TurnDeadline.Add(40*time.Millisecond)); wait > 0 {
+					time.Sleep(wait)
+				}
+				s.app.sweep(context.Background())
+				version = view.Version + 1
+			} else {
+				// Accelerate subsequent clocks while using the identical locked
+				// transaction/scheduler path. No test-only production API.
+				result, err := s.app.change(context.Background(), lobby.ID, "room.sweep", "", "", nil, func(r *room, now time.Time) ([]game.Event, error) {
+					return s.app.processDue(r, *r.Match.TurnDeadline)
+				})
+				if err != nil || result.Version != view.Version+1 {
+					t.Fatalf("bot move not committed: %v", err)
+				}
+				version = result.Version
+			}
+			botActions++
+			continue
+		}
+		p := humans[seat]
+		if delay := time.Until(p.lastPlay.Add(90 * time.Millisecond)); delay > 0 {
+			time.Sleep(delay)
+		}
+		p.lastPlay = time.Now()
+		req := wsRequest{Game: started.Game, Version: p.latest.Version, Request: uuid()}
+		if p.latest.Public.Phase == game.SelectingTrump {
+			req.Type = "game.trump.select"
+			req.Payload = json.RawMessage(`{"suit":"H"}`)
+		} else {
+			if len(p.latest.Private.Legal) == 0 {
+				t.Fatal("human has no legal options")
+			}
+			req.Type = "game.card.play"
+			req.Payload, _ = json.Marshal(cardBody{p.latest.Private.Legal[0]})
+		}
+		version = p.action(req, "action.ack").Version
+	}
+	if !finished || botActions == 0 {
+		t.Fatal("duo match failed to complete")
+	}
+	var result receipt
+	host.http("POST", "/games/"+started.Game+"/rematch", nil, 200, &result)
+	if result.Game != started.Game {
+		t.Fatal("rematch started with only one human vote")
+	}
+	friend.http("POST", "/games/"+started.Game+"/rematch", nil, 200, &result)
+	if result.Game == started.Game || result.Game == "" {
+		t.Fatal("two human votes did not start rematch")
+	}
+	host.snapshot(result.Game, result.Version)
+	if len(host.latest.Players) != 4 || !host.latest.Players[2].Bot || !host.latest.Players[3].Bot {
+		t.Fatal("bot roster not preserved")
+	}
+}
