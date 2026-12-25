@@ -14,7 +14,11 @@ export { Card, cardName, suits } from './deck'
 export function Mark({ alone = false }: { alone?: boolean }) {
   return <span className="wordmark"><img className="home-icon" src="/icons/omi-192.png" alt="" />{!alone && 'OMI'}</span>
 }
-export function Avatar({ name, avatarId }: { name: string; avatarId?: string }) {
+export function Avatar({ name, avatarId, seat }: { name: string; avatarId?: string; seat?: number }) {
+  if(seat!==undefined && name!=='·' && (!avatarId||avatarId==='auto')){
+    const index=[0,7,2,1][seat]
+    return <span className="avatar room-portrait" aria-hidden="true" style={{backgroundPosition:(index%3)*50+'% '+Math.floor(index/3)*50+'%'}}/>
+  }
   return <span className="avatar" data-avatar-id={avatarId ?? "auto"} aria-hidden="true">{name === '·' ? '+' : <Portrait name={name} avatarId={avatarId} />}</span>
 }
 export function Dialog({ title, children, close, dismissOnBackdrop = true }: { title: string; children: ReactNode; close: () => void; dismissOnBackdrop?: boolean }) {

@@ -2,7 +2,7 @@
   "id": "/", "name": "OMI · Sri Lankan card room", "short_name": "OMI",
   "description": "Traditional Sri Lankan Omi for four players.",
   "lang": "en", "start_url": "/", "scope": "/", "display": "standalone",
-  "theme_color": "#041c22", "background_color": "#041c22",
+  "theme_color": "#031711", "background_color": "#031711",
   "icons": [
     { "src": "/icons/omi-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/icons/omi-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

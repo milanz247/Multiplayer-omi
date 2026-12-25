@@ -258,3 +258,83 @@
 }
 @keyframes voice-halo {to{box-shadow:0 0 0 5px #7dffc643,0 0 18px #68ffc48c}}
 @keyframes medal-in {from{opacity:0;transform:translateY(-9px) scale(.92)}}
+
+/* One palette and type scale for the lobby, tables and dialogs. */
+:root {
+  --shade:#031711;--base:var(--shade);--bloom:#13523b;--lime:#ffda76;
+  --ivory:#fff5dd;--brass:#d9b461;--gold:var(--lime);--surface:#0b3025;
+  --caption:clamp(.75rem,3.15vw,.85rem);
+  --body:clamp(.875rem,3.8vw,1rem);
+  --action:clamp(.94rem,4vw,1.08rem);
+  --heading:clamp(1.2rem,5.2vw,1.6rem);
+}
+.app,.app .hg-live,.app .splash,.splash {font:500 var(--body)/1.4 var(--ui-font);color:var(--ivory)}
+.app :is(.button,select,input,.text-button,.menu-action) {font-family:var(--ui-font)}
+.app .button {font-size:var(--action)}
+.app :is(.menu-action small,.hg-tools,.field label,.lobby-seat small,.game-info,.person-copy small,.hg-network,.scoreboard th,.score-target) {font-size:var(--caption);line-height:1.25}
+.app :is(.hg h1,.lobby h1,.result-page h1,dialog h2,.hg h2,.hg-live h1) {font:700 var(--heading)/1.25 var(--ui-font);color:#ffedbe}
+.app .home-heading h1,.splash-content strong {font-family:var(--ui-font);font-weight:800}
+.app .game-page .felt-table,.app .lobby-board {
+  border:1px solid #cba954;border-radius:44% / 33%;
+  background:radial-gradient(ellipse at center,#12543d,#063c2a 65%,#021b13);
+  box-shadow:inset 0 0 28px #00110db3,0 5px 12px #0004
+}
+.app .game-page .felt-ring {border-radius:inherit;inset:5px;border:1px dashed #dfbd728c;opacity:1}
+.app .game-page .felt-table:before,.app .lobby-board:before {opacity:calc(var(--petals)*.24)}
+.app .avatar.room-portrait {background-image:url('./assets/higanna-seats.webp');background-size:300% 300%;background-repeat:no-repeat;border-radius:50%;border:1px solid var(--brass)}
+.app .game-page .table-person,.app .game-page .trump-picker,.app .game-page .scoreboard {
+  background:linear-gradient(165deg,#0b3226,#02160f);border:1px solid #c8aa63;
+  box-shadow:0 4px 10px #00130d77,inset 0 1px #ffffff12
+}
+.app .game-page .table-person {border-radius:20px;align-items:center}
+.app .game-page .person-copy strong {color:var(--ivory);font-weight:700}
+.app .game-page .is-turn .avatar {box-shadow:0 0 11px #ffcd6099;border-color:var(--lime)}
+.app .game-page .is-turn .table-person {box-shadow:0 0 10px #ffc95152;border-color:var(--lime)}
+.app .scoreboard table {font-variant-numeric:tabular-nums}
+.app .scoreboard thead th {color:var(--lime)}
+.app .scoreboard .live-tricks {border-block:1px solid #c8aa6366}
+.app .game-page .scoreboard strong {font-size:var(--action);line-height:1.12}
+.app .game-page .score-target {color:#f4e5bc}
+.app .game-page .trump-picker {border-radius:22px;border-color:var(--brass)}
+.app .game-page .trump-picker>strong {font:700 var(--action)/1.3 var(--ui-font);color:var(--ivory)}
+.app .game-page .trump-suits button {background:linear-gradient(#fffdf6,#f5ead1);border-radius:13px;box-shadow:0 2px 5px #0004}
+.app .game-page .trump-suits button[aria-pressed=true] {background:#ffefbb;border-color:#ffd047;box-shadow:inset 0 0 0 1px white,0 0 9px #ffc542af}
+.app .game-page .trump-picker .confirm-suit {border-radius:16px;font-size:var(--body)}
+.app .game-page .confirm-suit:disabled {background:#263e33;color:#d2dacc;border-color:#fff3}
+.app .game-page .classic-card-art {filter:sepia(.09)}
+.app .game-page .hand-button.selected {translate:0 -4px}
+.app .game-page .backs strong,.app .game-page .dealer {background:#06261b;border:1px solid var(--brass);color:var(--ivory)}
+.app .game-page .practice-tag,.app .game-page .feedback-turn {color:var(--lime)}
+@media(orientation:portrait){
+  .app .game-page :is(.seat-left,.seat-right) .table-person {width:100%;padding:5px 2px}
+  .app .game-page :is(.seat-left,.seat-right) .person-copy small {font-size:clamp(10px,2.9vw,12px)}
+  .app .game-page :is(.seat-left,.seat-right) .omi-bot {display:block}
+  .app .game-page :is(.seat-left,.seat-right) .avatar {width:min(12vw,52px)}
+  .app .game-page .seat-top .avatar,.app .game-page .seat-bottom .avatar {width:min(11vw,44px);height:auto;aspect-ratio:1}
+  .app .game-page .seat-top .table-person,.app .game-page .seat-bottom .table-person {border-radius:28px}
+  .app .game-page .trump-suits button small {font-size:clamp(11px,3vw,14px)}
+  .app .game-page .trump-suits button .suit-symbol {font-size:clamp(26px,8vw,40px)}
+}
+@media(max-width:360px),(max-height:520px){
+  .app .game-page :is(.game-info,.scoreboard th,.score-target,.person-copy small) {font-size:11px}
+  .app .game-page .trump-picker>strong,.app .game-page .trump-picker .confirm-suit {font-size:13px}
+  .app .game-page .scoreboard strong {font-size:14px}
+}
+@media(orientation:portrait){
+  .app .game-page .table-seat.seat-bottom {min-width:100px}
+  .app .game-page .seat-bottom .table-person {min-width:100px}
+  .app .game-page .seat-bottom .person-copy small {white-space:nowrap}
+}
+@media(orientation:portrait) and (max-height:710px){
+  .app .game-page .felt-table:has(.trump-picker) .seat-top .opponent-hand {display:none}
+  .app .game-page .seat-top .avatar {width:28px}
+  .app .game-page .seat-top {top:4px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .app .game-page .trump-picker {animation:show-trump .18s ease-out}
+  .app .game-page .trump-suits button {transition:box-shadow .15s,border-color .15s}
+}
+@keyframes show-trump {from {opacity:0;translate:0 4px}}
+@media(prefers-reduced-motion:reduce){
+  .app .game-page .hand-slot {transform:none!important}
+}

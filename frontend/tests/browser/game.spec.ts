@@ -88,8 +88,12 @@ test('four independent browsers play a complete match and rematch', async ({ bro
       await host.setViewportSize(viewport)
       expect(await host.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
       await expect(host.locator('.felt-table')).toBeVisible()
-      const handButton = await host.locator('.hand-button').last().boundingBox()
-      expect(handButton && handButton.x >= 0 && handButton.x + handButton.width <= viewport.width).toBe(true)
+      // The socket receives the deal before the hand finishes moving. Check all eight hit targets once settled.
+      await expect.poll(async () => host.locator(".hand-button").evaluateAll(buttons =>
+        buttons.filter(button => {
+          const rect = button.getBoundingClientRect()
+          return rect.width > 0 && rect.left >= 0 && rect.right <= innerWidth
+        }).length), {timeout: 2500, message: "Hand at " + viewport.width}).toBe(8)
     }
     await host.setViewportSize(sizes[0])
     for (const page of players) {

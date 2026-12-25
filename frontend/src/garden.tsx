@@ -2,48 +2,27 @@ import { useState } from 'react'
 import { sinhala } from './lang'
 
 export const say = (en: string, si: string) => sinhala ? si : en
-const palettes = [
-  ['Garden','උයන','#031711','#13523b','#ffda76'],
-  ['Lagoon','කලපුව','#071943','#145e96','#8ff5fd'],
-  ['Orchid','උඩවැඩියා','#281435','#84456b','#ffd4e8'],
-  ['Cinnamon','කුරුඳු','#301918','#955033','#ffdf93'],
-]
 function read(key: string) {
   try { return localStorage.getItem('omi.' + key) } catch { return null }
 }
 function write(key: string, value: string) {
   try { localStorage.setItem('omi.' + key, value) } catch { /* session only */ }
 }
-function paint(index: number, accent: string, motif: boolean) {
-  if (typeof document === 'undefined') return
-  const root = document.documentElement
-  const colors = palettes[index]
-  root.style.setProperty('--shade', colors[2])
-  root.style.setProperty('--bloom', colors[3])
-  root.style.setProperty('--lime', accent || colors[4])
-  root.style.setProperty('--petals', motif ? '.19' : '0')
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', colors[2])
+function setPattern(enabled:boolean) {
+  if(typeof document!=='undefined') document.documentElement.style.setProperty('--petals',enabled?'.19':'0')
 }
-const first = Math.max(0, palettes.findIndex(p => p[0] === read('palette')))
-const tint = read('accent') || ''
-paint(first, tint, read('pattern') !== 'off')
+setPattern(read('pattern')!=='off')
 
 export function Appearance() {
-  const [i, set] = useState(() => Math.max(0, palettes.findIndex(p => p[0] === read('palette'))))
-  const [accent, color] = useState(() => read('accent') || '')
-  const [pattern, show] = useState(() => read('pattern') !== 'off')
-  function change(n: number, a = '', on = pattern) {
-    n = (n + palettes.length) % palettes.length
-    set(n); color(a); show(on); paint(n, a, on)
-    write('palette', palettes[n][0]); write('accent', a); write('pattern', on ? 'on' : 'off')
-  }
-  return <fieldset className="appearance"><legend>{say('Table theme','මේසයේ තේමාව')}</legend>
-    <div className="theme-row"><button type="button" aria-label={say('Previous theme','පෙර තේමාව')} onClick={() => change(i-1)}>‹</button>
-      <strong aria-live="polite">{palettes[i][sinhala ? 1 : 0]}</strong>
-      <button type="button" aria-label={say('Next theme','ඊළඟ තේමාව')} onClick={() => change(i+1)}>›</button></div>
-    <div className="swatches">{palettes.map((p,n) => <button type="button" key={p[0]} aria-label={p[sinhala ? 1 : 0]} aria-pressed={i===n} style={{background:'linear-gradient(135deg,'+p[3]+','+p[2]+')'}} onClick={() => change(n)} />)}</div>
-    <label><input type="checkbox" checked={pattern} onChange={e=>change(i,accent,e.target.checked)} /> {say('Floral pattern','මල් රටාව')}</label>
-    <label>{say('Accent','වර්ණය')} <input type="color" value={accent || palettes[i][4]} onChange={e=>change(i,e.target.value)} /></label>
+  const [pattern,show]=useState(()=>read('pattern')!=='off')
+  return <fieldset className="appearance">
+    <legend>{say('Table','මේසය')}</legend>
+    <label><input type="checkbox" checked={pattern} onChange={e=>{
+      const enabled=e.target.checked
+      setPattern(enabled)
+      show(enabled)
+      write('pattern',enabled?'on':'off')
+    }}/> {say('Floral pattern','මල් රටාව')}</label>
   </fieldset>
 }
 

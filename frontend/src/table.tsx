@@ -154,10 +154,10 @@ export const PlayerSeat = memo(function PlayerSeat({ player, place, count, turn,
       </div><span className="card-count" aria-hidden="true">{count}</span>
     </div>}
     <div className={`table-person team-person-${player.team}`} title={`${player.display_name} · ${tr('Team')} ${player.team ? 'B' : 'A'}`}>
-      <span className="seat-portrait"><Avatar name={player.display_name} avatarId={player.avatar_id}/>{turn && timing && <CountdownRing {...timing} />}{winner && <span className="winner-star" aria-hidden="true">★</span>}</span>
+      <span className="seat-portrait"><Avatar seat={player.seat} name={player.display_name} avatarId={player.avatar_id}/>{turn && timing && <CountdownRing {...timing} />}{winner && <span className="winner-star" aria-hidden="true">★</span>}</span>
       <span className="person-copy">
         <strong title={player.display_name}>{player.display_name}</strong>
-        <small><span className="team-dot" aria-hidden="true"/>{tr('Team')} {player.team ? 'B' : 'A'}{bot ? (sinhala ? ' · බොට්' : ' · Bot') : ''}{bot && turn && <span className="bot-thinking" aria-label={say('Thinking','සිතමින්')}>•••</span>}</small>{!player.connected && <small className="seat-offline">{player.substitute ? say(' · Bot substitute',' · බොට් ආදේශකය') : tr(' · Offline')}</small>}
+        <small><span className="team-dot" aria-hidden="true"/>{tr('Team')} {player.team ? 'B' : 'A'}{bot&&<span className="omi-bot" title={say('Bot','බොට්')}> · {say('Bot','බොට්')}</span>}{bot && turn && <span className="bot-thinking" aria-label={say('Thinking','සිතමින්')}>•••</span>}</small>{!player.connected && <small className="seat-offline">{player.substitute ? say(' · Bot substitute',' · බොට් ආදේශකය') : tr(' · Offline')}</small>}
       </span>
       {dealer && <span className="dealer" aria-label="Dealer" title="Dealer">D</span>}
       {clock}
@@ -385,7 +385,7 @@ export function Table({ game, room, home, history }: { game: p.Game; room: p.Roo
       </Dialog>}
       {game.players.filter(ply => ply.seat !== local.seat).map(ply => <PlayerSeat key={ply.player_id} player={ply}
         bot={ply.bot} place={p.relativeSeat(local.seat, ply.seat)} count={current.card_counts[ply.seat]} turn={active && ply.seat === currentSeat}
-        dealer={ply.seat === current.dealer_seat} winner={winnerSeat === ply.seat} speaking={voice.snapshot.speaking.includes(ply.player_id)} deal={dealApplies ? liveDeal?.event_id : undefined}
+        dealer={ply.seat === current.dealer_seat} winner={winnerSeat === ply.seat} speaking={voice.snapshot.speaking.includes(ply.player_id)} deal={!reduced && dealApplies ? liveDeal?.event_id : undefined}
         dealDelay={dealDelay(ply.seat)} dealFrom={travelFromDealer(p.relativeSeat(local.seat, ply.seat))} timing={ply.seat === currentSeat && !ply.bot ? turnTiming : undefined} />)}
       {shuffle && !reduced && <div className={`shuffle-stock stock-${dealerPlace}`} aria-hidden="true">
         <m.div initial={{ x: -9, rotate: -12 }} animate={{ x: [-9, 5, 0], rotate: [-12, 4, 0] }} transition={{ duration: .4, ease: tableEase }}><Card /></m.div>
@@ -423,7 +423,7 @@ export function Table({ game, room, home, history }: { game: p.Game; room: p.Roo
       </div>
       <div className="hand-error"><ErrorLine silent error={error} /></div>
       <Hand hand={game.private.hand} legal={game.private.legal_cards} disabled={disabled} selected={selected} choose={choose}
-        dealKey={dealApplies ? liveDeal?.event_id : undefined} dealDelay={dealDelay(local.seat)} dealFrom={travelFromDealer('bottom')} />
+        dealKey={!reduced && dealApplies ? liveDeal?.event_id : undefined} dealDelay={dealDelay(local.seat)} dealFrom={travelFromDealer('bottom')} />
     </div>
     {menu && <Dialog title={menu === 'settings' ? tr('Table menu') : tr('Leave this match?')} close={() => setMenu(undefined)}>
       {menu === 'settings' ? <><small>{sinhala?"මෙනුව විවෘත කළත් වාරයේ කාලය ගෙවේ.":"The turn timer continues while this menu is open."}</small><SoundSettings /><div className="inline-actions">
