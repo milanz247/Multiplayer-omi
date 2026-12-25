@@ -11,6 +11,7 @@ type Move struct {
 	Kind    string
 	Cards   []int
 	Version int
+	As      []int
 }
 type Player struct {
 	Name  string
@@ -92,8 +93,25 @@ func (g *Game) legal(c []int) bool { return g.resolve(c) != nil }
 // Resolve sorted physical cards into a comparison pile. Keep the physical IDs
 // separate for display and hand removal, even when a joker fills a gap.
 func (g *Game) resolve(c []int) []int {
+	options := g.options(c)
+	if len(options) == 0 {
+		return nil
+	}
+	return options[0]
+}
+
+// Options supplies only legal resolved combinations for the current player.
+func (g *Game) Options(seat int, c []int) [][]int {
+	if g.Phase != "play" || seat != g.Turn {
+		return nil
+	}
+	c = slices.Clone(c)
+	slices.Sort(c)
+	return g.options(c)
+}
+func (g *Game) options(c []int) [][]int {
 	n := len(c)
-	if n == 0 || len(g.Pile) > 0 && n != len(g.Pile) {
+	if n == 0 || len(g.Pile) > 0 && n != len(g.Pile) || g.Turn < 0 || g.Turn >= len(g.Hands) {
 		return nil
 	}
 	for i, x := range c {
@@ -107,46 +125,50 @@ func (g *Game) resolve(c []int) []int {
 	if len(g.Pile) > 0 {
 		start = g.Pile[len(g.Pile)-1]/4 + 1
 	}
+	var opts [][]int
 	if !run(g.Pile) && n <= 4 && (k == 0 || real[0]/4 == real[k-1]/4) {
-		rank := 12
-		if k > 0 {
-			rank = real[0] / 4
-		} else if g.Streak >= 3 {
-			rank = start
+		// Preserve the existing default (highest rank for all-joker sets).
+		for rank := 12; rank >= start; rank-- {
+			if k > 0 && rank != real[0]/4 || g.Streak >= 3 && rank != start {
+				continue
+			}
+			out := slices.Clone(c)
+			j := k
+			for x := rank * 4; j < n; x++ {
+				if !slices.Contains(real, x) {
+					out[j] = x
+					j++
+				}
+			}
+			opts = append(opts, out)
 		}
-		if rank > 12 || rank < start || g.Streak >= 3 && rank != start {
-			return nil
-		}
-		out := slices.Clone(c)
-		for x := rank * 4; k < n; x++ {
-			if !slices.Contains(real, x) {
-				out[k] = x
-				k++
+	}
+	if n < minRun || len(g.Pile) > 0 && !run(g.Pile) {
+		return opts
+	}
+	// The lowest legal run is the default. Show other valid assignments too.
+	for rank := start; rank+n <= 13; rank++ {
+		for suit := 0; suit < 4; suit++ {
+			out := make([]int, n)
+			for i := range out {
+				out[i] = (rank+i)*4 + suit
+			}
+			valid := true
+			for _, x := range real {
+				if !slices.Contains(out, x) {
+					valid = false
+					break
+				}
+			}
+			if valid {
+				opts = append(opts, out)
 			}
 		}
-		return out
-	}
-	if n < minRun || k == 0 || len(g.Pile) > 0 && !run(g.Pile) {
-		return nil
-	}
-	suit := real[0] % 4
-	// Lead the lowest fitting run. Replies must continue the previous run.
-	if len(g.Pile) == 0 {
-		start = max(0, real[k-1]/4-n+1)
-	}
-	if start+n > 13 {
-		return nil
-	}
-	out := make([]int, n)
-	for i := range out {
-		out[i] = (start+i)*4 + suit
-	}
-	for _, x := range real {
-		if !slices.Contains(out, x) {
-			return nil
+		if len(g.Pile) > 0 {
+			break
 		}
 	}
-	return out
+	return opts
 }
 func (g *Game) next(i int) int {
 	for {
@@ -229,6 +251,15 @@ func (g *Game) Apply(i int, m Move) bool {
 		}
 		physical := c
 		c = g.resolve(physical)
+		if len(m.As) > 0 {
+			c = nil
+			for _, out := range g.options(physical) {
+				if slices.Equal(out, m.As) {
+					c = out
+					break
+				}
+			}
+		}
 		if c == nil {
 			return false
 		}
@@ -345,5 +376,5 @@ func (g *Game) Bot() bool {
 	if len(c) == 0 {
 		kind = "pass"
 	}
-	return g.Apply(g.Turn, Move{kind, c, g.Version})
+	return g.Apply(g.Turn, Move{Kind: kind, Cards: c, Version: g.Version})
 }

@@ -113,6 +113,8 @@ let lastReceived = 0
 let heartbeat = 15000
 let watchdog: ReturnType<typeof setInterval> | undefined
 let recoveryTimer: ReturnType<typeof setTimeout> | undefined
+let higannaActive=false
+export function setHigannaActive(active:boolean){higannaActive=active}
 let probe: { id: string; sent: number } | undefined
 let lastProbe = 0
 let readyFallback: ReturnType<typeof setTimeout> | undefined
@@ -314,7 +316,7 @@ function monitorConnection() {
   // A silent TCP connection can survive a Wi-Fi/mobile handover without a
   // close event. Probe the application and replace only the stale socket.
   if (probe && now - probe.sent >= 4500) { restart(); return }
-  if (!probe && now - lastProbe >= (model.room?.game_id ? 3000 : 10000)) pingNow()
+  if (!probe && now - lastProbe >= (model.room?.game_id || higannaActive ? 3000 : 10000)) pingNow()
 }
 function markReady(ws: WebSocket) {
   if (socket !== ws || model.network === 'online') return

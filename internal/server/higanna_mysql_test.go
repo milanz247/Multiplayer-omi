@@ -1,0 +1,46 @@
+package server
+
+import (
+	"omi/internal/higanna"
+	"reflect"
+	"testing"
+)
+
+func TestMySQLHigannaRestart(t *testing.T) {
+	s := mysqlTest(t)
+	a, b, c, outsider := s.player(t), s.player(t), s.player(t), s.player(t)
+	type snapshot struct {
+		higanna.Snapshot
+		VoiceID    string
+		VoiceSeats []string
+	}
+	var first, second, third snapshot
+	a.http("POST", "/higanna", map[string]any{"Kind": "create", "Size": 3}, 200, &first)
+	code := first.Code
+	b.http("POST", "/higanna", map[string]any{"Kind": "join", "Code": code}, 200, &second)
+	c.http("POST", "/higanna", map[string]any{"Kind": "join", "Code": code}, 200, &third)
+	a.http("POST", "/higanna", map[string]any{"Kind": "start", "Code": code, "Version": third.Version}, 200, &first)
+	a.http("POST", "/higanna", map[string]any{"Kind": "play", "Code": code, "Version": first.Version, "Cards": first.Hand[:1]}, 200, &first)
+	b.http("POST", "/higanna", map[string]any{"Kind": "poll", "Code": code}, 200, &second)
+	outsider.http("POST", "/higanna", map[string]any{"Kind": "poll", "Code": code}, 404, nil)
+	s.stop()
+	s.boot(t)
+	var restored snapshot
+	b.http("POST", "/higanna", map[string]any{"Kind": "poll", "Code": code}, 200, &restored)
+	if !reflect.DeepEqual(second, restored) {
+		t.Fatal("private snapshot or voice identity changed on restart")
+	}
+	c.http("POST", "/higanna", map[string]any{"Kind": "poll", "Code": code}, 200, &third)
+	if third.Me != 2 || third.Version != restored.Version {
+		t.Fatal("seat or version changed")
+	}
+	b.http("POST", "/higanna", map[string]any{"Kind": "leave", "Code": code}, 200, nil)
+	b.http("POST", "/higanna", map[string]any{"Kind": "join", "Code": code}, 200, &restored)
+	if restored.Players[restored.Me].Bot || restored.Me != 1 {
+		t.Fatal("human seat replaced")
+	}
+	a.http("POST", "/higanna", map[string]any{"Kind": "leave", "Code": code}, 200, nil)
+	s.stop()
+	s.boot(t)
+	b.http("POST", "/higanna", map[string]any{"Kind": "poll", "Code": code}, 404, nil)
+}

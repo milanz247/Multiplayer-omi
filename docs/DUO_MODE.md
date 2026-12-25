@@ -24,8 +24,7 @@ persist in match history. Bot seats have no credentials or socket ownership.
 The existing indexed deadline worker schedules bot turns (about 0.3 seconds,
 longer for trick/deal animations) and commits moves through the same room
 lock and transaction used for human commands. Its due time survives a
-restart; overdue bot turns are actions, not human timeouts. Human disconnect
-and grace-period behavior is unchanged. Bot-only rooms close when the last
+restart; overdue bot turns are actions, not human timeouts. A disconnected human can reconnect during the grace period; after that the server temporarily substitutes a bot while another human remains connected. Bot-only rooms close when the last
 human leaves. A bot cannot become host, be removed individually, or be
 impersonated through the public API.
 

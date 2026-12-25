@@ -26,6 +26,10 @@ func main() {
 		if g == nil {
 			return ""
 		}
+		if m.Kind == "options" {
+			data, _ := json.Marshal(map[string]any{"Options": g.Options(0, m.Cards)})
+			return string(data)
+		}
 		if m.Kind == "poll" {
 			g.Bot()
 		} else if !g.Apply(0, m.Move) {

@@ -65,7 +65,7 @@ func TestRules(t *testing.T) {
 	}
 	g.clear()
 	for _, c := range []int{0, 4, 8} {
-		if !g.Apply(g.Turn, Move{"play", []int{c}, g.Version}) {
+		if !g.Apply(g.Turn, Move{Kind: "play", Cards: []int{c}, Version: g.Version}) {
 			t.Fatal(c)
 		}
 	}
@@ -86,21 +86,21 @@ func TestPassReentryAndSpectator(t *testing.T) {
 	g := New("me", 3, 2)
 	g.deal()
 	g.Hands = [][]int{{0, 12}, {4, 20}, {8, 16}}
-	for _, m := range []Move{{"play", []int{0}, 0}, {"pass", nil, 1}, {"play", []int{8}, 2}, {"play", []int{12}, 3}} {
+	for _, m := range []Move{{Kind: "play", Cards: []int{0}, Version: 0}, {Kind: "pass", Cards: nil, Version: 1}, {Kind: "play", Cards: []int{8}, Version: 2}, {Kind: "play", Cards: []int{12}, Version: 3}} {
 		if !g.Apply(g.Turn, m) {
 			t.Fatal(m)
 		}
 	}
-	if g.Turn != 1 || len(g.Order) != 1 || g.Order[0] != 0 || g.Apply(0, Move{"pass", nil, 4}) {
+	if g.Turn != 1 || len(g.Order) != 1 || g.Order[0] != 0 || g.Apply(0, Move{Kind: "pass", Cards: nil, Version: 4}) {
 		t.Fatal("spectator")
 	}
-	if !g.Apply(1, Move{"play", []int{20}, 4}) {
+	if !g.Apply(1, Move{Kind: "play", Cards: []int{20}, Version: 4}) {
 		t.Fatal("reentry")
 	}
-	if !g.Apply(2, Move{"pass", nil, 5}) || g.Turn != 1 || len(g.Pile) != 0 {
+	if !g.Apply(2, Move{Kind: "pass", Cards: nil, Version: 5}) || g.Turn != 1 || len(g.Pile) != 0 {
 		t.Fatal("new lead")
 	}
-	if !g.Apply(1, Move{"play", []int{4}, 6}) || !slices.Equal(g.Order, []int{0, 1, 2}) {
+	if !g.Apply(1, Move{Kind: "play", Cards: []int{4}, Version: 6}) || !slices.Equal(g.Order, []int{0, 1, 2}) {
 		t.Fatal(g.Order)
 	}
 }
@@ -178,5 +178,30 @@ func TestShortRunsAndPairs(t *testing.T) {
 	g.Pile = []int{0, 1}
 	if g.legal([]int{8, 12}) || !g.legal([]int{8, 9}) || !g.legal([]int{8, 52}) {
 		t.Fatal("pair must stay a pair")
+	}
+}
+
+func TestJokerChoice(t *testing.T) {
+	g := New("me", 3, 2)
+	g.deal()
+	g.Hands = [][]int{{6, 52, 53}, {8}, {12}}
+	// 4H + joker can represent a pair, 3H 4H or 4H 5H.
+	choices := g.Options(0, []int{52, 6})
+	for _, want := range [][]int{{6, 4}, {2, 6}, {6, 10}} {
+		if !slices.ContainsFunc(choices, func(c []int) bool { return slices.Equal(c, want) }) {
+			t.Fatalf("option missing: %v in %v", want, choices)
+		}
+	}
+	if len(g.Options(1, []int{8})) != 0 {
+		t.Fatal("out of turn options")
+	}
+	if g.Apply(0, Move{Kind: "play", Cards: []int{6, 52}, As: []int{6, 11}, Version: g.Version}) {
+		t.Fatal("invalid choice")
+	}
+	if !g.Apply(0, Move{Kind: "play", Cards: []int{6, 52}, As: []int{6, 10}, Version: g.Version}) {
+		t.Fatal("valid choice rejected")
+	}
+	if !slices.Equal(g.Pile, []int{6, 10}) || !slices.Equal(g.Hands[0], []int{53}) {
+		t.Fatal("incorrect resolved or physical cards")
 	}
 }
