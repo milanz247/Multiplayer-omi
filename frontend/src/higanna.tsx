@@ -1,4 +1,5 @@
 import {useEffect,useState} from 'react'
+import {useVoice,VoiceControls} from './voice'
 import {Card,cardName} from './deck'
 import {onHiganna,useStateSlice} from './state'
 import {z} from 'zod'
@@ -13,6 +14,7 @@ const view=z.object({
   Code:z.string(), Phase:z.string(), Version:z.number(), Me:z.number(), Turn:z.number(),
   Round:z.number(), Last:z.number(), Streak:z.number(), Passes:z.number(),
   Players:z.array(z.object({Name:z.string(),Bot:z.boolean(),Count:z.number()})),
+  VoiceID:z.uuid().optional(), VoiceSeats:z.array(z.union([z.uuid(),z.literal('')])).optional(),
   Hand:cards, Pile:cards, Hint:cards, Order:cards, Previous:cards,
 })
 type Game=z.infer<typeof view>
@@ -111,11 +113,15 @@ export function Higanna({name,close}:{name?:string;close:()=>void}){
   const exchange=g?.Phase==='exchange'
   const waiting=g?.Phase==='waiting'
   const done=g?.Phase==='done'
+  const seats=g?.VoiceSeats??[]
+  const humans=seats.filter(Boolean)
+  const voiceRoom=g?.Code&&!waiting&&!lost&&humans.length>1?g.VoiceID:undefined
+  const voice=useVoice(voiceRoom??'',seats[g?.Me??0]??'',online&&!!voiceRoom,humans)
   const back=()=>g&&!lost?leave(true):close()
   const labels=[t('Offline','තනිව'),t('Online','ඔන්ලයින්'),t('Mixed','මිශ්‍ර')]
   return <main className="hg shell">
     <header><button className="icon-button" onClick={back} disabled={busy} aria-label="Back"><Icon name="back"/></button>
-      <h1>{t('Higanna','හිඟන්නා')}</h1><small>{g?.Code|| (g?labels[0]:'3 – 5')}</small></header>
+      {voiceRoom?<VoiceControls voice={voice} capacity={humans.length}/>:<h1>{t('Higanna','හිඟන්නා')}</h1>}<small>{g?.Code|| (g?labels[0]:'3 – 5')}</small></header>
     {!g?<section>
       <div className="segments">{labels.map((label,i)=><button key={i} aria-pressed={mode===i} onClick={()=>setMode(i)} disabled={busy}>{label}</button>)}</div>
       {mode!==0&&!name?<p>{t('Enter your name on the home screen first.','මුලින් මුල් පිටුවේ නම ඇතුළත් කරන්න.')}</p>:<>
@@ -130,7 +136,7 @@ export function Higanna({name,close}:{name?:string;close:()=>void}){
     </section>:<>
       <div className="hg-people">{(done?g.Order:g.Players.map((_,i)=>i)).map(i=>{
         const p=g.Players[i],place=g.Order.indexOf(i)
-        return <div key={i} className={g.Turn===i&&!waiting&&!done?'active':''}>
+        return <div key={i} data-speaking={voice.snapshot.speaking.includes(seats[i])} className={g.Turn===i&&!waiting&&!done?'active':''}>
           <strong>{p.Name||'…'} {i===g.Me&&p.Name!=='You'&&p.Name!=='ඔබ'?t(' (you)',' (ඔබ)'):''}</strong>
           <small>{place===0?t('King','රජා'):place===g.Players.length-1?t('Beggar','හිඟන්නා'):place>=0?'#'+(place+1):waiting?p.Bot?'Bot':i===0?t('Dealer','බෙදන්නා'):t('Seat','අසුන')+' '+(i+1):p.Count+' ▤'+(p.Bot?' Bot':'')}</small>
         </div>

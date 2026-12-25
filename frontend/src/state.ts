@@ -130,13 +130,13 @@ function transmit(action: Outgoing) {
   if (model.network !== 'online' || socket?.readyState !== WebSocket.OPEN) throw new ApiError('connection_required')
   socket.send(JSON.stringify(action))
 }
-const voiceListeners = new Set<(event: p.Packet) => void>()
-export function onVoice(listener: (event: p.Packet) => void) {
-  voiceListeners.add(listener)
+const voiceListeners = new Map<(event: p.Packet) => void, string>()
+export function onVoice(room: string, listener: (event: p.Packet) => void) {
+  voiceListeners.set(listener, room)
   return () => { voiceListeners.delete(listener) }
 }
 export function sendVoice(type: 'voice.join' | 'voice.leave' | 'voice.signal', roomId: string, payload: unknown) {
-  if (model.room?.room_id !== roomId) return false
+  if (!roomId || ![...voiceListeners.values()].includes(roomId)) return false
   const action: Outgoing = { protocol_version: 1, type, request_id: requestId(), room_id: roomId, payload }
   // Keep signaling below the existing WebSocket message limit.
   if (new TextEncoder().encode(JSON.stringify(action)).length > 8192) return false
@@ -220,7 +220,7 @@ export function ingest(packet: p.Packet) {
     return
   }
   if (packet.type.startsWith('voice.')) {
-    if (packet.room_id && expectedRoom(packet.room_id)) voiceListeners.forEach(listener => listener(packet))
+    voiceListeners.forEach((room, listener) => { if (room && packet.room_id === room) listener(packet) })
     return
   }
   if (seen.has(packet.event_id)) return

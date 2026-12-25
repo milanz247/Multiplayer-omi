@@ -14,12 +14,14 @@ import (
 
 type higRoom struct {
 	*higanna.Game
+	voiceID        string
 	ids            []string
 	expires, botAt time.Time
 }
 type higRooms struct {
 	sync.Mutex
-	rooms map[string]*higRoom
+	rooms  map[string]*higRoom
+	voices map[string]*higRoom
 }
 
 func (s *Server) higMove(r *http.Request, i identity) (any, error) {
@@ -47,12 +49,13 @@ func (s *Server) higMove(r *http.Request, i identity) (any, error) {
 	defer h.Unlock()
 	if h.rooms == nil {
 		h.rooms = map[string]*higRoom{}
+		h.voices = map[string]*higRoom{}
 	}
 	now := time.Now()
 	if m.Kind == "create" {
 		for code, room := range h.rooms {
 			if now.After(room.expires) {
-				delete(h.rooms, code)
+				s.closeHigRoom(code, room)
 			}
 		}
 		if len(h.rooms) >= 2048 {
@@ -70,7 +73,8 @@ func (s *Server) higMove(r *http.Request, i identity) (any, error) {
 			}
 		}
 		m.Code = g.Code
-		h.rooms[g.Code] = &higRoom{Game: g, ids: []string{i.Player}, expires: now.Add(time.Hour)}
+		h.rooms[g.Code] = &higRoom{voiceID: uuid(), Game: g, ids: []string{i.Player}, expires: now.Add(time.Hour)}
+		h.voices[h.rooms[g.Code].voiceID] = h.rooms[g.Code]
 	}
 	room := h.rooms[m.Code]
 	if room == nil || now.After(room.expires) {
@@ -87,7 +91,7 @@ func (s *Server) higMove(r *http.Request, i identity) (any, error) {
 			if id == "" || id == i.Player {
 				continue
 			}
-			data, err := json.Marshal(room.Snapshot(j))
+			data, err := json.Marshal(room.snapshot(j))
 			if err == nil {
 				s.hub.send(id, newEvent("higanna.snapshot", json.RawMessage(data)))
 			}
@@ -109,13 +113,14 @@ func (s *Server) higMove(r *http.Request, i identity) (any, error) {
 	switch m.Kind {
 	case "leave":
 		if seat == 0 {
-			delete(h.rooms, m.Code)
+			s.closeHigRoom(m.Code, room)
 		} else if room.Phase == "waiting" {
 			room.ids = slices.Delete(room.ids, seat, seat+1)
 			copy(room.Players[seat:], room.Players[seat+1:len(room.ids)+1])
 			room.Players[len(room.ids)] = higanna.Player{}
 			room.Version++
 		} else {
+			s.hub.removeVoice(i.Player, room.voiceID)
 			room.ids[seat] = ""
 			room.Players[seat].Bot = true
 			room.Version++
@@ -137,6 +142,36 @@ func (s *Server) higMove(r *http.Request, i identity) (any, error) {
 	}
 	room.expires = now.Add(time.Hour)
 	// Marshal under the room lock so that a subsequent action cannot mutate this view.
-	data, err := json.Marshal(room.Snapshot(seat))
+	data, err := json.Marshal(room.snapshot(seat))
 	return json.RawMessage(data), err
+}
+
+// Called with the Higanna lock held. Voice seats stay aligned with the game.
+func (r *higRoom) snapshot(seat int) any {
+	return struct {
+		higanna.Snapshot
+		VoiceID    string
+		VoiceSeats []string
+	}{r.Snapshot(seat), r.voiceID, r.ids}
+}
+func (s *Server) closeHigRoom(code string, r *higRoom) {
+	for _, id := range r.ids {
+		if id != "" {
+			s.hub.removeVoice(id, r.voiceID)
+		}
+	}
+	delete(s.hig.voices, r.voiceID)
+	delete(s.hig.rooms, code)
+}
+func (r *higRoom) voiceView(player string, now time.Time) (RoomView, bool) {
+	if r.Phase == "waiting" || !now.Before(r.expires) || player == "" || !slices.Contains(r.ids, player) {
+		return RoomView{}, false
+	}
+	room := RoomView{ID: r.voiceID}
+	for _, id := range r.ids {
+		if id != "" {
+			room.Members = append(room.Members, MemberView{profile: profile{ID: id}})
+		}
+	}
+	return room, true
 }

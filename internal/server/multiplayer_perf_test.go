@@ -15,7 +15,7 @@ func TestHigannaPushPrivateAndImmediate(t *testing.T) {
 	g.Code = "123456"
 	g.Players[1].Name = "B"
 	g.Players[2].Name = "C"
-	s.hig.rooms = map[string]*higRoom{g.Code: {Game: g, ids: []string{"a", "b", "c"}, expires: time.Now().Add(time.Hour)}}
+	s.hig.rooms = map[string]*higRoom{g.Code: {Game: g, voiceID: "test-room", ids: []string{"a", "b", "c"}, expires: time.Now().Add(time.Hour)}}
 	s.hub.peers = map[string]*peer{}
 	for _, id := range []string{"a", "b", "c", "outsider"} {
 		s.hub.peers[id] = &peer{out: make(chan event, 3)}
@@ -44,7 +44,11 @@ func TestHigannaPushPrivateAndImmediate(t *testing.T) {
 		if id == "c" {
 			seat = 2
 		}
-		want, _ := json.Marshal(g.Snapshot(seat))
+		want, _ := json.Marshal(struct {
+			higanna.Snapshot
+			VoiceID    string
+			VoiceSeats []string
+		}{g.Snapshot(seat), "test-room", []string{"a", "b", "c"}})
 		if e.Type != "higanna.snapshot" || string(e.Payload.(json.RawMessage)) != string(want) {
 			t.Fatal("wrong private view")
 		}

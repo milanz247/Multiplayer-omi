@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"omi/internal/config"
+	"omi/internal/higanna"
 )
 
 func TestVoiceRoomIsolationAndSessionRotation(t *testing.T) {
@@ -67,4 +68,17 @@ func TestVoiceSignalAndICE(t *testing.T) {
 	if len(ice) != 2 || ice[1].Username != "8200:"+id || ice[1].Credential == "" || strings.Contains(ice[1].Credential, s.cfg.VoiceTURNSecret) {
 		t.Fatal("missing time-limited TURN credentials")
 	}
+}
+
+func TestHigannaVoiceMembership(t *testing.T) {
+	now := time.Now()
+	r := &higRoom{Game: higanna.New("Host", 5, 1), voiceID: uuid(), ids: []string{"a", "b", "", "d"}, expires: now.Add(time.Hour)}
+	if _, ok := r.voiceView("a", now); ok { t.Fatal("waiting room joined voice") }
+	r.Phase = "playing"
+	for _, id := range []string{"", "outsider"} {
+		if _, ok := r.voiceView(id, now); ok { t.Fatal("non-member joined voice") }
+	}
+	room, ok := r.voiceView("d", now)
+	if !ok || room.ID != r.voiceID || len(room.Members) != 3 { t.Fatal("wrong human voice roster") }
+	if _, ok := r.voiceView("a", r.expires); ok { t.Fatal("expired room joined voice") }
 }
