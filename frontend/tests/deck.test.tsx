@@ -4,9 +4,9 @@ import { Card, cardName, decodeDeckPreferences, faceAsset } from '../src/deck'
 import { decodeSoundPreferences } from '../src/sound'
 
 describe('OMI card faces', () => {
-  it('renders all 32 distinct server IDs with accessible rank and suit names', () => {
-    const deck = [...'SHDC'].flatMap(suit => ['A', 'K', 'Q', 'J', '10', '9', '8', '7'].map(rank => rank + suit))
-    expect(new Set(deck.map(cardName)).size).toBe(32)
+  it('renders all 52 distinct server IDs with accessible rank and suit names', () => {
+    const deck = [...'SHDC'].flatMap(suit => ['A', 'K', 'Q', 'J', '10', '9', '8', '7', '6', '5', '4', '3', '2'].map(rank => rank + suit))
+    expect(new Set(deck.map(cardName)).size).toBe(52)
     for (const id of deck) {
       const html = renderToStaticMarkup(<Card card={id} />)
       expect(html).toContain(`aria-label="${cardName(id)}"`)
