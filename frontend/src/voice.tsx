@@ -33,6 +33,7 @@ export class VoiceMesh {
   private snapshot=initial
   private listeners=new Set<()=>void>()
   private remotes=new Map<string,Remote>()
+  private quiet(id:string){try{return localStorage.getItem("omi.quiet."+this.player+"."+id)==="1"}catch{return false}}
   private stream?:MediaStream
   private local?:AnalyserNode
   private context?:AudioContext
@@ -111,7 +112,7 @@ export class VoiceMesh {
   }
   toggleSpeaker=()=>{
     const deaf=!this.snapshot.deaf
-    this.remotes.forEach(r=>{if(r.audio)r.audio.muted=deaf})
+    this.remotes.forEach((r,id)=>{if(r.audio)r.audio.muted=deaf||this.quiet(id)})
     this.patch({deaf})
   }
   enablePlayback=()=>{
@@ -182,7 +183,7 @@ export class VoiceMesh {
         if(event.track.kind!=='audio'||this.remotes.get(id)!==r)return
         const stream=event.streams[0]??new MediaStream([event.track])
         r.audio?.remove();r.source?.disconnect()
-        const audio=document.createElement('audio');audio.autoplay=true;audio.setAttribute('playsinline','');audio.muted=this.snapshot.deaf;audio.srcObject=stream
+        const audio=document.createElement('audio');audio.autoplay=true;audio.setAttribute('playsinline','');audio.muted=this.snapshot.deaf||this.quiet(id);audio.srcObject=stream
         audio.hidden=true;document.body.append(audio);r.audio=audio
         const meter=this.makeMeter(stream);r.source=meter?.source;r.analyser=meter?.analyser
         void audio.play().catch(()=>this.patch({playback:true}))

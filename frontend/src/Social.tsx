@@ -1,3 +1,4 @@
+import {useStateSlice} from './state'
 import {useEffect,useState} from 'react'
 import {api,service,explain} from './api'
 import {z} from 'zod'
@@ -6,6 +7,7 @@ import {say as t} from './garden'
 import {applyRoom} from './state'
 const schema=z.object({people:z.array(z.object({ID:z.string(),Name:z.string(),Sent:z.boolean(),Incoming:z.boolean(),Online:z.boolean(),Muted:z.boolean(),Blocked:z.boolean()})),notes:z.array(z.object({Mine:z.boolean(),Text:z.string(),Code:z.string()}))})
 export function Social({open}:{open?:()=>void}){
+ const me=useStateSlice(s=>s.player?.player_id)
  const [show,toggle]=useState(false),[peer,pick]=useState(''),[draft,type]=useState(''),[error,fail]=useState('')
  const [data,set]=useState<z.infer<typeof schema>>({people:[],notes:[]})
  const [busy,wait]=useState(false)
@@ -19,7 +21,7 @@ export function Social({open}:{open?:()=>void}){
  },[show,peer,busy])
  async function act(Action:string,Peer:string,Text=''){
   wait(true);fail('')
-  try{set(await api('/social',schema,{method:'POST',body:{Action,Peer,Text}}));if(Action==='send'&&Text===draft)type('')}
+  try{const d=await api('/social',schema,{method:'POST',body:{Action,Peer,Text}});set(d);for(const p of d.people){try{localStorage.setItem('omi.quiet.'+me+'.'+p.ID,p.Blocked||p.Muted?'1':'0')}catch{/* storage disabled */}}if(Action==='send'&&Text===draft)type('')}
   catch(e){fail(explain(e))}finally{wait(false)}
  }
  const chosen=data.people.find(p=>p.ID===peer)
