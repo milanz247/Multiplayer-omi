@@ -35,6 +35,7 @@ function players(name?:string, avatarId?:string):Game['players'] {
   }))
 }
 export function PracticePage({home,name,avatarId}:{home:()=>void;name?:string;avatarId?:string}) {
+  const [level,setLevel]=useState('normal')
   const [settings,setSettings]=useState<Settings>({target_tokens:5,tie_bonus:'accumulate'})
   const [checkpoint]=useState(resumePractice)
   const [match,setMatch]=useState<Practice>()
@@ -56,7 +57,12 @@ export function PracticePage({home,name,avatarId}:{home:()=>void;name?:string;av
     if (state.phase==='trump'&&state.turn!==0) {
       action=()=>selectPracticeTrump(state,state.turn,botTrump(state.hands[state.turn]));sound='deal'
     }else if(state.phase==='playing'&&state.turn!==0&&state.trump){
-      action=()=>playPractice(state,state.turn,botCard(state.hands[state.turn],state.current,state.trump!,state.turn))
+      action=()=>{
+        const hand=state.hands[state.turn],legal=legalCards(hand,state.current)
+        const normal=botCard(hand,state.current,state.trump!,state.turn)
+        const lead=level==='hard'&&!state.current.length?legal.find(c=>c.startsWith('A')&&!c.endsWith(state.trump!)):undefined
+        return playPractice(state,state.turn,level==='easy'?legal[Math.floor(Math.random()*legal.length)]:lead??normal)
+      }
     }else if(state.phase==='collecting'){
       action=()=>collectPractice(state);sound='collect';delay=reduced?850:1150
     }else if(state.phase==='hand-end'){
@@ -65,7 +71,7 @@ export function PracticePage({home,name,avatarId}:{home:()=>void;name?:string;av
     if(!action)return
     const timer=setTimeout(()=>{playSound(sound);setMatch(old=>old===state?action!():old)},delay)
     return ()=>clearTimeout(timer)
-  },[match,menu,reduced])
+  },[match,menu,reduced,level])
   function select(suit:Suit) { if(!match||match.turn!==0||match.phase!=='trump')return;playSound('deal');setMatch(old=>old&&selectPracticeTrump(old,0,suit)) }
   function play(card:string) { if(!match||match.turn!==0||match.phase!=='playing'||!legalCards(match.hands[0],match.current).includes(card))return;playSound('slide');vibrateFeedback('card');setMatch(old=>old&&playPractice(old,0,card)) }
   if(!match)return <main className="shell practice-setup">
@@ -73,6 +79,9 @@ export function PracticePage({home,name,avatarId}:{home:()=>void;name?:string;av
     <div className="practice-setup-heading"><Mark/><h1>{say('Test Play','පුහුණු තරගය')}</h1><p>{say('Play Omi with three computer players. No room or internet connection required once the app is loaded.','බොට් ක්‍රීඩකයන් තිදෙනෙකු සමඟ ඕමි ගහමු. යෙදුම විවෘත වූ පසු කාමරයක් හෝ අන්තර්ජාලය අවශ්‍ය නැහැ.')}</p></div>
     <div className="practice-roster">{people.map((person,i)=><span key={person.player_id}><strong>{person.display_name}</strong><small>{i===0?say('You','ඔබ'):i===2?say('Partner · Bot','හවුල්කරු · බොට්'):say('Opponent · Bot','ප්‍රතිවාදී · බොට්')}</small></span>)}</div>
     {checkpoint&&<button className="button secondary full" onClick={()=>{setSettings(checkpoint.settings);setMatch(checkpoint)}}>{say('Resume practice','පුහුණුව දිගටම කරමු')} · {checkpoint.scores.join(' – ')}</button>}
+    <label>{say('Practice bots','පුහුණු බොට්ලා')} <select value={level} onChange={e=>setLevel(e.target.value)}>
+      <option value="easy">{say('Easy','පහසු')}</option><option value="normal">{say('Normal','සාමාන්‍ය')}</option><option value="hard">{say('Hard','අමාරු')}</option>
+    </select></label>
     <FieldSettings value={settings} change={setSettings}/>
     <button className="button primary full" onClick={start}>{say('Start practice','පුහුණුව අරඹන්න')}</button>
   </main>
