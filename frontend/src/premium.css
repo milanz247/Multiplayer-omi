@@ -204,3 +204,4 @@
   .game-page .trump-picker {width:min(360px,55cqw)}
   .game-page .trump-overlay {z-index:6}
 }
+.sending-card {opacity:.72;filter:drop-shadow(0 0 4px var(--lime))}

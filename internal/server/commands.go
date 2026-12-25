@@ -14,18 +14,20 @@ import (
 )
 
 type command struct {
-	Kind     string         `json:"type"`
-	Mode     string         `json:"mode,omitempty"`
-	Room     string         `json:"room_id,omitempty"`
-	Game     string         `json:"game_id,omitempty"`
-	Version  int64          `json:"state_version,omitempty"`
-	Code     string         `json:"room_code,omitempty"`
-	Ready    *bool          `json:"ready,omitempty"`
-	Settings *game.Settings `json:"settings,omitempty"`
-	Seats    []string       `json:"seats,omitempty"`
-	Player   string         `json:"player_id,omitempty"`
-	Suit     string         `json:"suit,omitempty"`
-	Card     game.Card      `json:"card_id,omitempty"`
+	// Server-only routing hint. Excluded from the idempotency fingerprint.
+	knownRoom string
+	Kind      string         `json:"type"`
+	Mode      string         `json:"mode,omitempty"`
+	Room      string         `json:"room_id,omitempty"`
+	Game      string         `json:"game_id,omitempty"`
+	Version   int64          `json:"state_version,omitempty"`
+	Code      string         `json:"room_code,omitempty"`
+	Ready     *bool          `json:"ready,omitempty"`
+	Settings  *game.Settings `json:"settings,omitempty"`
+	Seats     []string       `json:"seats,omitempty"`
+	Player    string         `json:"player_id,omitempty"`
+	Suit      string         `json:"suit,omitempty"`
+	Card      game.Card      `json:"card_id,omitempty"`
 }
 
 type receipt struct {
@@ -59,6 +61,9 @@ func (s *Server) commandRoom(ctx context.Context, c command) (string, error) {
 			return "", invalid("invalid_room_code")
 		}
 		err = s.db.QueryRowContext(ctx, "SELECT id FROM rooms WHERE active_code=?", c.Code).Scan(&id)
+	case c.Game != "" && c.knownRoom != "":
+		// apply still verifies membership and match ID under the room lock.
+		return c.knownRoom, nil
 	case c.Game != "":
 		step = "games.find_room"
 		err = s.db.QueryRowContext(ctx, "SELECT room_id FROM games WHERE id=?", c.Game).Scan(&id)

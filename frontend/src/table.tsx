@@ -259,13 +259,17 @@ function useBriefEvent(event: p.Packet | undefined, offset: number, duration: nu
   return event?.event_id === visible?.event_id ? visible : undefined
 }
 
+function Latency() {
+  const latency = useStateSlice(s => s.latency)
+  return latency === null ? null : <small className={`game-latency ${latency >= 250 ? "latency-slow" : ""}`} title={say("Server round-trip latency","සේවාදායක ප්‍රතිචාර කාලය")}>{latency} ms{latency >= 250 ? " · "+say("Slow","මන්දගාමී") : ""}</small>
+}
+
 export function Table({ game, room, home, history }: { game: p.Game; room: p.Room; home: () => void; history: () => void }) {
   const player = useStateSlice(s => s.player)
   const effects = useStateSlice(s => s.effects)
   const offset = useStateSlice(s => s.offset)
   const network = useStateSlice(s => s.network)
   const pending = useStateSlice(s => s.pending)
-  const latency = useStateSlice(s => s.latency)
   const reduced = useReducedMotion()
   const [selected, setSelected] = useState<string>()
   const [review, inspect] = useState(false)
@@ -328,13 +332,17 @@ export function Table({ game, room, home, history }: { game: p.Game; room: p.Roo
   const dealDelay = (seat: number) => dealApplies ? ((seat - dealing.data.first_seat + 4) % 4) * .085 : 0
   const previous = p.trickDone.safeParse(trickEvent?.payload)
   const summary = p.handDone.safeParse(summaryEvent?.payload)
-  const visible = showWin ? won.data.plays : current.current_trick
+  const isTurn = currentSeat === local.seat
+  // Preview the tap without committing a move or advancing the turn.
+  const preview = connected && selected && isTurn && game.private.legal_cards.includes(selected)
+    && !current.current_trick.some(play => play.seat === local.seat)
+  const visible = preview ? [...current.current_trick, { seat:local.seat, card_id:selected! }]
+    : showWin ? won.data.plays : current.current_trick
   const lastPlay = p.played.safeParse(playingEvent?.payload)
   const animated = (seat: number, card: string) => playingEvent && Date.now() + offset - Date.parse(playingEvent.server_time) < 750 &&
     lastPlay.success && lastPlay.data.hand_number === (showWin ? won.data.hand_number : current.hand_number) &&
     lastPlay.data.trick_number === (showWin ? won.data.trick_number : current.trick_number) && lastPlay.data.play.seat === seat && lastPlay.data.play.card_id === card
   const active = connected && (current.phase === 'PLAYING' || current.phase === 'SELECTING_TRUMP')
-  const isTurn = currentSeat === local.seat
   const trump = current.phase === 'SELECTING_TRUMP'
   const paused = current.phase === 'PAUSED'
   const pause = p.pauseNotice.safeParse(getEffect('game.paused')?.payload)
@@ -357,7 +365,7 @@ export function Table({ game, room, home, history }: { game: p.Game; room: p.Roo
         <div className="trump-label">{current.trump_suit ?
           <><strong className={'HD'.includes(current.trump_suit) ? 'suit-red' : ''} aria-hidden="true">{suits[current.trump_suit].symbol}</strong>{tr(suits[current.trump_suit].name)}</>
           : tr('Trump pending')}</div>
-        {connected && latency !== null && <small className={`game-latency ${latency >= 250 ? "latency-slow" : ""}`} title={say("Server round-trip latency","සේවාදායක ප්‍රතිචාර කාලය")}>{latency} ms{latency >= 250 ? " · "+say("Slow","මන්දගාමී") : ""}</small>}
+        {connected && <Latency />}
       </div>
       <Score mine={local.team} tokens={current.scores} tricks={current.tricks_won} target={current.settings.target_tokens} carry={current.tie_bonus} />
       <div className="game-right"><SoundButton /><button className="icon-button" aria-label={tr('Table menu')} onClick={() => setMenu('settings')}><Icon name="menu" /></button></div>
@@ -383,7 +391,7 @@ export function Table({ game, room, home, history }: { game: p.Game; room: p.Roo
       <div ref={trickRef} className={`trick ${showWin ? `collect-to-${p.relativeSeat(local.seat, won.data.winning_seat)}` : ''}`} aria-label="Cards in the current trick">
         {visible.map(({ seat, card_id }) => <div key={`${game.game_id}:${showWin ? won.data.hand_number : current.hand_number}:${card_id}`}
           className={`trick-card trick-${p.relativeSeat(local.seat, seat)} ${showWin && won.data.winning_seat === seat ? 'winner-card' : ''}`}>
-          <div className={animated(seat, card_id) ? 'fly-card' : ''}><Card card={card_id} /></div>
+          <div className={preview && seat === local.seat ? 'sending-card' : seat !== local.seat && animated(seat, card_id) ? 'fly-card' : ''}><Card card={card_id} /></div>
         </div>)}
       </div>
       {trump && <div className={`trump-overlay ${showWin ? 'trump-after-trick' : ''}`}>

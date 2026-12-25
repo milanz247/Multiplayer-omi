@@ -847,7 +847,7 @@ dialog::backdrop { background: #09130ec9; }
 .countdown-ring {position:absolute;inset:-5px;display:grid;place-items:center;pointer-events:none;z-index:2;color:#d5f68c}
 .countdown-ring svg {width:100%;height:100%;overflow:visible;fill:none;stroke-width:6;stroke-linecap:round}
 .countdown-track {stroke:#192e22;opacity:.82}
-.countdown-progress {stroke:currentColor;transition:stroke-dasharray .12s linear,stroke .2s}
+.countdown-progress {stroke:currentColor;transition:stroke-dasharray .2s linear,stroke .2s}
 .countdown-warning {color:#ffd46b}
 .countdown-urgent {color:#ff7a76}
 .countdown-number {position:absolute;left:50%;bottom:-6px;translate:-50% 0;min-width:23px;text-align:center;padding:3px 4px;border:1px solid currentColor;border-radius:20px;background:#122c23;font:750 10px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
