@@ -1,3 +1,4 @@
+import { ArrowLeft, ChevronRight, CircleQuestionMark, Download, Info, Menu, Mic, MicOff, PhoneOff, Play, Plus, Settings as Gear, User, UsersRound, Volume2, VolumeX } from 'lucide-react'
 import { HapticSettings } from './gameplay-ux'
 import { Portrait, Appearance } from './garden'
 import { DeckSettings } from './deck'
@@ -74,25 +75,14 @@ export function SeatFrame({ children, seat, className = '' }: { children: ReactN
     transition={{ duration: 0.23 }} className={className} data-seat={seat}>{children}</m.div>
 }
 
-export function Icon({ name }: { name: 'sound' | 'mute' | 'settings' | 'menu' | 'back' | 'plus' | 'users' | 'chevron' | 'play' | 'help' | 'info' | 'user' | 'mic' | 'mic-off' | 'phone-off' }) {
-  const shapes = {
-    sound: 'M3 9v6h4l5 4V5L7 9H3zm13-1a5 5 0 0 1 0 8m2-10a8 8 0 0 1 0 12',
-    mute: 'M3 9v6h4l5 4V5L7 9H3zm13 1 5 5m0-5-5 5',
-    settings: 'M9.5 3 10 1.8h4l.5 2.3 2.7 1.6 2.3-.7 2 3.5-1.8 1.6v3.8l1.8 1.6-2 3.5-2.3-.7-2.7 1.6-.5 2.3h-4l-.5-2.3-2.7-1.6-2.3.7-2-3.5 1.8-1.6v-3.8L2.5 8.5l2-3.5 2.3.7 2.7-1.6Z M12 8a4 4 0 1 0 0 8 4 4 0 1 0 0-8',
-    menu: 'M4 6h16M4 12h16M4 18h16',
-    back: 'M19 12H5m6-6-6 6 6 6',
-    plus: 'M12 5v14M5 12h14',
-    users: 'M14 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-4M8 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8m8-8a4 4 0 0 1 0 8',
-    chevron: 'm9 5 7 7-7 7',
-    play: 'M8 5l12 7-12 7z',
-    help: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M9.2 9a3 3 0 1 1 4.8 2.4c-1.5 1.1-2 1.5-2 3m0 3h.01',
-    info: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M12 11v6m0-10h.01',
-    mic: 'M12 2a3 3 0 0 1 3 3v7a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8',
-    'mic-off': 'M2 2l20 20M9 9v3a3 3 0 0 0 5 2M9 5a3 3 0 0 1 6 0v4M5 10v2a7 7 0 0 0 12 5m2-5v-2M12 19v3m-4 0h8',
-    'phone-off': 'M3 14v-3c5-5 13-5 18 0v3h-5v-3a11 11 0 0 0-8 0v3H3zM3 3l18 18',
-    user: 'M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2M12 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8',
-  }
-  return <svg aria-hidden="true" viewBox="0 0 24 24" className="ui-icon" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"><path d={shapes[name]} /></svg>
+const icons = {
+  sound: Volume2, mute: VolumeX, settings: Gear, menu: Menu, back: ArrowLeft,
+  plus: Plus, users: UsersRound, chevron: ChevronRight, play: Play, help: CircleQuestionMark,
+  info: Info, user: User, mic: Mic, 'mic-off': MicOff, 'phone-off': PhoneOff, download: Download,
+}
+export function Icon({ name }: { name: keyof typeof icons }) {
+  const Glyph = icons[name]
+  return <Glyph aria-hidden="true" className="ui-icon" strokeWidth={1.8} />
 }
 export function SoundButton() {
   const sound = useSoundPreferences()

@@ -16,6 +16,9 @@
     "test:visual": "playwright test visual.spec.ts"
   },
   "dependencies": {
+    "@fontsource-variable/dm-sans": "5.3.1",
+    "@fontsource-variable/noto-sans-sinhala": "5.3.1",
+    "lucide-react": "1.96.0",
     "motion": "15.0.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
