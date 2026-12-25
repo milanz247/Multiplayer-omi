@@ -40,6 +40,13 @@ func (s *Server) club(r *http.Request, i identity) (any, error) {
 		result, err := s.execute(ctx, i, command{Kind:"room.join", Code:code}, "", "")
 		if err != nil { return nil, err }
 		return s.roomView(ctx, i.Player, result.Room)
+	case "progress":
+		rows,err:=s.db.QueryContext(ctx,`SELECT g.winning_team=p.team_number,DATE(g.completed_at)=UTC_DATE(),DATE_FORMAT(g.completed_at,"%Y-%m-%d") FROM games g JOIN game_players p ON p.game_id=g.id WHERE p.player_id=? AND g.winning_team IS NOT NULL AND g.completed_at IS NOT NULL ORDER BY g.completed_at,g.id`,i.Player)
+		if err!=nil{return nil,err};defer rows.Close()
+		var games,wins,streak,best,today int
+		days:=map[string]bool{}
+		for rows.Next(){var won,current bool;var day string;if err:=rows.Scan(&won,&current,&day);err!=nil{return nil,err};games++;if won{wins++;streak++;best=max(best,streak);days[day]=true;if current{today++}}else{streak=0}}
+		return map[string]int{"games":games,"wins":wins,"streak":streak,"best":best,"today":today,"xp":games*10+wins*20+len(days)*25},rows.Err()
 	case "standings":
 		rows, err := s.db.QueryContext(ctx, `SELECT p.display_name, COUNT(*), SUM(g.winning_team=gp.team_number)
  FROM quick_tables q JOIN games g ON g.room_id=q.room_id JOIN game_players gp ON gp.game_id=g.id

@@ -1,3 +1,4 @@
+import {Progress} from './Progress'
 import {useState} from 'react'
 import {z} from 'zod'
 import {api} from './api'
@@ -31,6 +32,7 @@ export function Club({me,open}:{me:string;open:()=>void}){
       {league?.length===0&&<p>{say('No results yet','තවම ප්‍රතිඵල නැහැ')}</p>}
       {league?.map((p,i)=><div key={i} className="club-row"><span>#{i+1} {p.Name}</span><span>{p.Wins}/{p.Games}</span></div>)}
       <ErrorLine error={error}/>
+      <Progress/>
       <strong>{say('Friends & recent players · Wins','මිතුරන් සහ හමුවූ අය · ජයග්‍රහණ')}</strong>
       {rows.slice().sort((a,b)=>b.Wins-a.Wins).map(p=><div className="club-row" key={p.ID}>
         <span>{p.Name} {p.ID===me?say('(you)','(ඔබ)'):''}<small>{p.Wins}/{p.Games} · {Math.round(100*p.Wins/(p.Games||1))}%</small></span>
