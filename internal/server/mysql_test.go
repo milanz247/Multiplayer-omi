@@ -909,6 +909,7 @@ func TestMySQLDuoRoomBots(t *testing.T) {
 			}
 			if botActions == 0 {
 				// First bot move uses the actual production ticker and DB worker.
+				scheduledDeadline := *view.TurnDeadline
 				ctx, cancel := context.WithCancel(context.Background())
 				done := make(chan struct{})
 				go func() { defer close(done); s.app.Run(ctx) }()
@@ -916,7 +917,7 @@ func TestMySQLDuoRoomBots(t *testing.T) {
 				host.snapshot(started.Game, version)
 				cancel()
 				<-done
-				t.Logf("bot move observed %s after its scheduled deadline", time.Since(*view.TurnDeadline))
+				t.Logf("bot move observed %s after its scheduled deadline", time.Since(scheduledDeadline))
 			} else {
 				// Accelerate subsequent clocks while using the identical locked
 				// transaction/scheduler path. No test-only production API.

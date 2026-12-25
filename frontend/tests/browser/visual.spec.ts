@@ -128,7 +128,7 @@ test.describe('deterministic frontend visual fixtures', () => {
     test(`@visual ${scene}`, async ({ page }, info) => {
       await page.setViewportSize({ width: 390, height: 844 })
       await visualFixture(page, scene, 0)
-      if (scene === 'trump') await expect(page.getByRole('button', { name: 'Spades' })).toBeEnabled()
+      if (scene === 'trump') await expect(page.getByRole('button', { name: 'Spades', exact: true })).toBeEnabled()
       if (scene === 'played') await expect(page.locator('.trick .card-face')).toHaveCount(2)
       if (scene === 'paused') await expect(page.locator('.hand-button:enabled')).toHaveCount(0)
       if (scene === 'home') {
