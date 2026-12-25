@@ -8,6 +8,7 @@ test('Higanna offline uses a full deck and plays a legal lead',async({page},info
   await page.getByRole('button',{name:'3',exact:true}).click()
   await page.getByText('Play with bots').click()
   await expect(page.locator('.hg-hand button')).toHaveCount(18,{timeout:12000})
+  await expect(page.locator('.voice-join')).toHaveCount(0)
   const first=page.locator('.hg-hand button').first()
   const label=await first.getAttribute('aria-label')
   await first.click()
@@ -25,7 +26,7 @@ test('Higanna offline uses a full deck and plays a legal lead',async({page},info
 
 for(const mixed of [true,false])test('Higanna private table '+(mixed?'mixed':'online'),async({browser})=>{
   test.skip(process.env.OMI_E2E_DISPOSABLE!=='1','Requires isolated server')
-  const pages=await Promise.all(Array.from({length:mixed?2:3},()=>browser.newPage()))
+  const pages=await Promise.all(Array.from({length:mixed?2:5},()=>browser.newPage()))
   try{
     for(const [i,page] of pages.entries()){
       await page.goto('/')
@@ -35,7 +36,7 @@ for(const mixed of [true,false])test('Higanna private table '+(mixed?'mixed':'on
       await page.getByRole('button',{name:/Higanna/}).click()
       await page.getByText(mixed?'Mixed':'Online',{exact:true}).click()
       if(i===0){
-        await page.getByRole('button',{name:'3',exact:true}).click()
+        await page.getByRole('button',{name:mixed?'3':'5',exact:true}).click()
         await page.getByText('Create table').click()
       }else{
         const code=(await pages[0].locator('.hg h2').innerText()).slice(-6)
@@ -45,10 +46,28 @@ for(const mixed of [true,false])test('Higanna private table '+(mixed?'mixed':'on
       }
     }
     await pages[0].getByText('Start game').click()
+    // Synthetic media source, real signaling and WebRTC peer connections.
+    for(const page of pages){
+      await page.evaluate(()=>{
+        const audio = new AudioContext()
+        const destination = audio.createMediaStreamDestination()
+        navigator.mediaDevices.getUserMedia = async()=>destination.stream
+      })
+      await expect(page.getByText('Connected',{exact:true})).toBeVisible()
+      await page.locator('.voice-join').click()
+    }
+    for(const page of pages){
+      await expect(page.locator('.voice-status')).toHaveText('Voice · '+pages.length+'/'+pages.length,{timeout:30000})
+    }
+    await pages[0].getByLabel('Mute microphone',{exact:true}).click()
+    await expect(pages[0].getByLabel('Unmute microphone',{exact:true})).toBeVisible()
     await pages[0].locator('.hg-hand button').first().click()
     await pages[0].getByRole('button',{name:/^Play [1-9]/}).click()
     await expect(pages[1].getByText('Your turn')).toBeVisible()
     await pages[1].getByText('Pass',{exact:true}).click()
     await expect(pages[mixed?0:2].getByText('Your turn')).toBeVisible({timeout:10000})
+    await pages[0].getByLabel('Leave voice chat').click()
+    await expect(pages[0].locator('.voice-join')).toBeVisible()
+    await expect(pages[1].locator('.voice-status')).toHaveText('Voice · '+(pages.length-1)+'/'+pages.length)
   }finally{await Promise.all(pages.map(page=>page.close()))}
 })

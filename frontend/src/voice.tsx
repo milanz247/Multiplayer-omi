@@ -49,7 +49,7 @@ export class VoiceMesh {
   subscribe=(fn:()=>void)=>{this.listeners.add(fn);return()=>{this.listeners.delete(fn)}}
   get=()=>this.snapshot
   private patch(patch:Partial<VoiceSnapshot>){this.snapshot={...this.snapshot,...patch};this.listeners.forEach(fn=>fn())}
-  listen=()=>{this.unsub=onVoice(this.receive)}
+  listen=()=>{this.unsub=onVoice(this.room,this.receive)}
   setOnline=(online:boolean)=>{
     if(this.online===online)return
     this.online=online
@@ -172,7 +172,7 @@ export class VoiceMesh {
     }
   }
   private createPeer(id:string,session:string){
-    if(!this.stream||!this.ice||this.remotes.size>=3)return
+    if(!this.stream||!this.ice||this.remotes.size>=4)return
     try{
       const pc=new RTCPeerConnection({iceServers:this.ice})
       const r:Remote={pc,session,connected:false}

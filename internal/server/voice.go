@@ -101,10 +101,22 @@ func (s *Server) voiceCommand(ctx context.Context, p *peer, req wsRequest) {
 		return
 	}
 	if !s.limits.allow("voice:"+p.identity.Player, 4, 12) {fail("voice_rate_limited");return}
-	unlock := s.roomLocks.lock(req.Room)
-	defer unlock()
-	room,err:=s.roomView(ctx,p.identity.Player,req.Room)
-	if err!=nil || (room.Status!=inProgress && room.Status!=waiting && room.Status!=ready) {fail("voice_room_unavailable");return}
+	// Keep the relevant membership lock through delivery so a leave cannot race a join.
+	var room RoomView
+	s.hig.Lock()
+	if r := s.hig.voices[req.Room]; r != nil {
+		defer s.hig.Unlock()
+		var ok bool
+		room, ok = r.voiceView(p.identity.Player, time.Now())
+		if !ok {fail("voice_room_unavailable");return}
+	} else {
+		s.hig.Unlock()
+		unlock := s.roomLocks.lock(req.Room)
+		defer unlock()
+		var err error
+		room,err=s.roomView(ctx,p.identity.Player,req.Room)
+		if err!=nil || (room.Status!=inProgress && room.Status!=waiting && room.Status!=ready) {fail("voice_room_unavailable");return}
+	}
 	if req.Type=="voice.join" {
 		var v struct{ Session string `json:"session"` }
 		if decode(req.Payload,&v)!=nil || !idPattern.MatchString(v.Session) {fail("invalid_voice_session");return}
