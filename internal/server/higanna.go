@@ -22,6 +22,7 @@ type higRoom struct {
 }
 type higRooms struct {
 	sync.Mutex
+	pending map[string]chan struct{}
 	rooms  map[string]*higRoom
 	voices map[string]*higRoom
 }
@@ -60,6 +61,20 @@ func (s *Server) applyHiganna(r *http.Request, i identity, save func(context.Con
 	h := &s.hig
 	h.Lock()
 	defer h.Unlock()
+	if h.pending == nil {
+		h.pending = make(map[string]chan struct{})
+	}
+	for m.Kind != "create" && h.pending[m.Code] != nil {
+		done := h.pending[m.Code]
+		h.Unlock()
+		select {
+		case <-done:
+		case <-r.Context().Done():
+			h.Lock()
+			return nil, r.Context().Err()
+		}
+		h.Lock()
+	}
 	if h.rooms == nil {
 		h.rooms = map[string]*higRoom{}
 		h.voices = map[string]*higRoom{}
@@ -68,7 +83,7 @@ func (s *Server) applyHiganna(r *http.Request, i identity, save func(context.Con
 	var room *higRoom
 	old := h.rooms[m.Code]
 	if m.Kind == "create" {
-		if len(h.rooms) >= 2048 {
+		if len(h.rooms)+len(h.pending) >= 2048 {
 			return nil, limited
 		}
 		g := higanna.NewTable(name, m.Size, m.Bots, m.Packs)
@@ -81,7 +96,7 @@ func (s *Server) applyHiganna(r *http.Request, i identity, save func(context.Con
 				return nil, err
 			}
 			g.Code = fmt.Sprintf("%06d", v)
-			if h.rooms[g.Code] == nil {
+			if h.rooms[g.Code] == nil && h.pending[g.Code] == nil {
 				break
 			}
 		}
@@ -167,7 +182,14 @@ func (s *Server) applyHiganna(r *http.Request, i identity, save func(context.Con
 		room.botAt = now.Add(750 * time.Millisecond)
 	}
 	room.expires = now.Add(time.Hour)
-	if err := save(r.Context(), room); err != nil {
+	// Reserve only this code while MySQL commits the private copy.
+	h.pending[m.Code] = make(chan struct{})
+	h.Unlock()
+	err = save(r.Context(), room)
+	h.Lock()
+	close(h.pending[m.Code])
+	delete(h.pending, m.Code)
+	if err != nil {
 		return nil, err
 	}
 	h.rooms[m.Code] = room

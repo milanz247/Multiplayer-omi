@@ -4,7 +4,7 @@ An installable React PWA and Go/MySQL backend for four-player private Sri Lankan
 
 ## Local Test Play
 
-From the home screen choose **Test Play · Play with 3 bots** (no guest login or online room required). Select a 5 or 10 token match. You play seat 0, with seat 2 as your bot partner and seats 1 and 3 as bot opponents. Practice uses the same two-stage deal, follow-suit, scoring and table components as the online rules; the local engine does not send game actions to the server or add records to match history. Opening settings pauses bot turns; leaving or refreshing ends the local practice session. Finish or leave any online room before starting practice. The traditional SVG deck is bundled locally under CC0 — see [asset source and license](frontend/src/assets/classic/SOURCE.md).
+From the home screen choose **Test Play · Play with 3 bots** (no guest login or online room required). Select a 5 or 10 token match. You play seat 0, with seat 2 as your bot partner and seats 1 and 3 as bot opponents. Practice uses the same two-stage deal, follow-suit, scoring and table components as the online rules; the local engine does not send game actions to the server or add records to match history. Opening settings pauses bot turns; leaving or refreshing keeps the latest unfinished practice on this device. Finish or leave any online room before starting practice. The traditional SVG deck is bundled locally under CC0 — see [asset source and license](frontend/src/assets/classic/SOURCE.md).
 
 ## Start locally
 
@@ -67,3 +67,5 @@ Higanna online/mixed tables now persist the full authoritative game and seat ros
 Online Omi preserves the existing human turn timer and reconnect grace. After the reconnect grace expires, a disconnected human's seat can be played by a server-controlled substitute while another human remains online. Reconnecting restores the seat and its normal turn duration. The original player's identity is unchanged. Matches with no remaining connected humans still follow the abandonment policy.
 
 Protected Prometheus metrics include `omi_higanna_request_seconds` and `omi_higanna_move_seconds` histograms, failure counts, and active rooms. Higanna displays measured WebSocket ping and the latest play request elapsed time when online. Use histogram_quantile over bucket rates for p50/p95/p99; these are backend request timings, not network RTT.
+
+Import docs/monitoring.json into Grafana with the default Prometheus datasource scraping the protected /metrics endpoint. Server command latency excludes network travel. The 32-room concurrent write regression uses blocked persistence callbacks. Run go test -race ./internal/server -run TestIndependentHigannaWrites -count=10 alongside the disposable MySQL suite.

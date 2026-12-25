@@ -40,7 +40,7 @@ func (s *Server) checkHigannaPresence(ctx context.Context, now time.Time) {
 	h.Lock()
 	defer h.Unlock()
 	for code, r := range h.rooms {
-		if r.Phase == "waiting" || !now.Before(r.expires) {
+		if h.pending[code] != nil || r.Phase == "waiting" || !now.Before(r.expires) {
 			continue
 		}
 		var next *higRoom

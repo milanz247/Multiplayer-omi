@@ -69,7 +69,7 @@ func (s *Server) pruneHiganna(ctx context.Context) error {
 		return err
 	}
 	for code, r := range h.rooms {
-		if !now.Before(r.expires) {
+		if h.pending[code] == nil && !now.Before(r.expires) {
 			s.closeHigRoom(code, r)
 		}
 	}

@@ -1,3 +1,4 @@
+import {saved,save} from './offline'
 import {HigannaHand} from './HigannaHand'
 import {Crown, Medal, ArrowDownCircle} from 'lucide-react'
 import {Maximize2, Minimize2, Lightbulb, Layers, EllipsisVertical, Bot, Globe, UsersRound, Plus, Play, ChevronDown, BookOpen} from 'lucide-react'
@@ -21,6 +22,12 @@ const view=z.object({
   VoiceID:z.uuid().optional(), VoiceSeats:z.array(z.union([z.uuid(),z.literal('')])).optional(),
   Hand:cards, Played:cards.optional(), Pile:cards, Hint:cards, Order:cards, Previous:cards,
 })
+function localMove(raw:string){
+  const data=JSON.parse(raw)
+  const next=view.parse(data)
+  if(data.State)save('higanna',next.Phase==='done'?null:data.State)
+  return next
+}
 type Game=z.infer<typeof view>
 declare global {
   interface Window {
@@ -92,6 +99,7 @@ function TableSeats({game:g,speaking}:{game:Game;speaking:string[]}){
 function invalid(){return t('Check the rank, suit and number of cards. Try Hint.','අංකය, වංශය සහ කාඩ් ගණන බලන්න. ඉඟිය බලන්න.')}
 export function Higanna({name,close}:{name?:string;close:()=>void}){
   const online=useStateSlice(s=>s.network==='online')
+  const [checkpoint]=useState(()=>saved('higanna'))
   const [expanded,expand]=useState(false)
   const [settings,showSettings]=useState(false)
   const [bySuit,sortBySuit]=useState(false)
@@ -137,11 +145,12 @@ export function Higanna({name,close}:{name?:string;close:()=>void}){
         body.As=result.Options[0]
       }
       let next:Game
-      if(mode===0){
+      if(mode===0||kind==="restore"){
         await (engine??=load())
-        const raw=window.higannaMove(JSON.stringify(body))
+        const raw=window.higannaMove(JSON.stringify(kind==='restore'?{Kind:'restore',State:checkpoint}:body))
+        if(kind==='restore')setMode(0)
         if(!raw){report(invalid());return}
-        next=view.parse(JSON.parse(raw))
+        next=localMove(raw)
       }else{
         if(kind==='leave'){await api('/higanna',z.unknown(),{method:'POST',body});finish();return}
         next=await api('/higanna',view,{method:'POST',body})
@@ -173,7 +182,7 @@ export function Higanna({name,close}:{name?:string;close:()=>void}){
       if(pending)return
       pending=true
       try{
-        const next=game.Code?await api('/higanna',view,{method:'POST',body:{Kind:'poll',Code:game.Code},signal:controller.signal}):view.parse(JSON.parse(window.higannaMove('{"Kind":"poll"}')))
+        const next=game.Code?await api('/higanna',view,{method:'POST',body:{Kind:'poll',Code:game.Code},signal:controller.signal}):localMove(window.higannaMove('{"Kind":"poll"}'))
         if(!controller.signal.aborted&&next.Version>game.Version){setGame(old=>old && old.Version>=next.Version?old:next);select([]);setOptions([]);report('')}
       }catch(e){
         if(controller.signal.aborted)return
@@ -181,7 +190,7 @@ export function Higanna({name,close}:{name?:string;close:()=>void}){
         else report(explain(e))
       }finally{pending=false}
     // Bots advance on poll. Human turns normally arrive over WebSocket.
-    },!game.Code?720:game.Players[game.Turn]?.Bot?780:online?4000:1000)
+    },!game.Code?720:game.Players[game.Turn]?.Bot?780:online?8000:1500)
     return ()=>{clearInterval(interval);controller.abort()}
   },[game,busy,lost,leaving,online])
   useEffect(()=>{setHigannaActive(!!game?.Code&&!lost);return()=>setHigannaActive(false)},[game?.Code,lost])
@@ -224,6 +233,7 @@ export function Higanna({name,close}:{name?:string;close:()=>void}){
     </div>}
     {restoring?<p role="status">{t('Restoring your table…','මේසය නැවත ලබා ගනිමින්…')}</p>:!g?<section className="hg-setup">
       {screen==='menu'?<div className="hg-menu">
+        {!!checkpoint&&<button disabled={busy} onClick={()=>act('restore')}><Play/><span>{t('Resume offline match','නැවත තරගයට')}<small>{t('On this device','මේ උපාංගයේ')}</small></span></button>}
         <button onClick={()=>{setMode(name?1:0);setScreen('create')}}>
           <Plus/><span>{t('New match','අලුත් තරගයක්')}<small>{t('Online, mixed or offline','ඔන්ලයින්, මිශ්‍ර හෝ තනිව')}</small></span>
         </button>
