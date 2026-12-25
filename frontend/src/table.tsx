@@ -166,16 +166,34 @@ export const PlayerSeat = memo(function PlayerSeat({ player, place, count, turn,
 export const Score = memo(function Score({ tokens, tricks, target, carry, mine, final = false }: {
   tokens: p.Game['public']['scores']; tricks: p.Game['public']['tricks_won']; target: number; carry: number; mine?: number; final?: boolean
 }) {
-  return <div className="scoreboard" aria-label={final ? 'Final score in tokens' : 'Match score'}>
-    {(mine===1 ? [1,0] : [0,1]).map(team => <div key={team} className={`score-side team-${team}`}>
-      <span className="team-score-label" aria-label={`Team ${team === 0 ? 'A' : 'B'}`}>{final ? `Team ${team === 0 ? 'A' : 'B'}` : team === mine ? (sinhala ? 'අපි' : 'Us') : (sinhala ? 'එයාලා' : 'Them')}</span>
-      <div className="score-number"><AnimatePresence mode="popLayout" initial={false}>
-        <m.strong data-testid={`score-${team}`} key={tokens[team]} initial={{ y: 7, opacity: 0 }} animate={{ y: 0, opacity: 1 }}
-          exit={{ y: -5, opacity: 0 }} transition={{ duration: .23 }}>{tokens[team]}</m.strong>
-      </AnimatePresence></div>
-      {!final && <small>{tricks[team]} {tricks[team] === 1 ? tr('trick') : tr('tricks')}</small>}
-    </div>)}
-    <small className="score-target">{final ? tr('Tokens') : sinhala ? `ලකුණු ${target}` : `To ${target} tokens`}{!final && carry > 0 && <span> · +{carry} carry</span>}</small>
+  const teams = mine === 1 ? [1, 0] : [0, 1]
+  const label = (team: number) => final ? `${tr('Team')} ${team === 0 ? 'A' : 'B'}`
+    : team === mine ? say('Us', 'අපි') : say('Them', 'එයාලා')
+  return <div className="scoreboard" aria-live="polite" aria-atomic="true">
+    <table aria-label={final ? say('Final score', 'අවසන් ලකුණු') : say('Match score', 'තරග ලකුණු')}>
+      <thead><tr>
+        <td />
+        {teams.map(team => <th key={team} scope="col">{label(team)}</th>)}
+      </tr></thead>
+      <tbody>
+        {!final && <tr className="live-tricks">
+          <th scope="row">{say('Tricks', 'වට')}</th>
+          {teams.map(team => <td key={team} data-testid={`tricks-${team}`}>
+            <strong key={tricks[team]}>{tricks[team]}</strong>
+          </td>)}
+        </tr>}
+        <tr>
+          <th scope="row">{say('Tokens', 'ලකුණු')}</th>
+          {teams.map(team => <td key={team} data-testid={`score-${team}`}>
+            <strong key={tokens[team]}>{tokens[team]}</strong>
+          </td>)}
+        </tr>
+      </tbody>
+    </table>
+    {!final && <small className="score-target">
+      {say(`First to ${target}`, `ඉලක්කය ${target}`)}
+      {carry > 0 && say(` · +${carry} carry`, ` · +${carry} ඉතිරි`)}
+    </small>}
   </div>
 })
 

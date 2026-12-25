@@ -11,6 +11,8 @@ import { begin, notify, recent, restart, synchronize, useStateSlice } from './st
 import { Avatar, Dialog, ErrorLine, Icon, SoundButton, SoundSettings, useAction } from './ui'
 import { listenForSoundGesture } from './sound'
 import { ProfileEditor } from './profile'
+import '@fontsource-variable/dm-sans'
+import '@fontsource-variable/noto-sans-sinhala'
 import './style.css'
 import './premium.css'
 
@@ -147,7 +149,8 @@ function App() {
   return <LazyMotion features={motionFeatures}><MotionConfig reducedMotion="user">
     <div className={`app ${tableScene && playing ? 'has-game' : ''}`}>
       {!tableScene && <header className="site-header"><div className="shell header-inner">
-        <button className="logo-button" onClick={home} aria-label="Omi home"><img className="home-icon" src="/icons/omi-192.png" alt="" />{sinhala ? "මුල් පිටුව" : "Home"}</button>
+        {onHome ? <img className="home-icon" src="/icons/omi-192.png" alt="OMI" /> :
+        <button className="logo-button" onClick={home} aria-label="Omi home"><img className="home-icon" src="/icons/omi-192.png" alt="" />{sinhala ? "මුල් පිටුව" : "Home"}</button>}
         <div className="header-actions">
           {!table && <button className="language-switch" onClick={switchLanguage} lang={sinhala ? 'en' : 'si'}>{sinhala ? 'English' : 'සිංහල'}</button>}
           {player && <>

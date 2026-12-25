@@ -38,26 +38,22 @@ export function Home({ invite, openTable, openPractice, installApp, openProfile,
           </div>
           <m.div className="menu-deck" aria-hidden="true" initial={false} animate={{ rotate: 0, scale: 1 }}
             transition={{ type: 'spring', stiffness: 190, damping: 22 }}>
-            <Card card="KH" /><Card card="QD" /><span className="card signature-ace">
-              <b>A</b><img src="/icons/omi.svg" alt="" /><b>A</b>
-            </span>
+            <Card card="JC" /><Card card="KH" /><Card card="AS" />
           </m.div>
         </div>
         {player ? <div className="home-actions">
           {current && <button className="button primary full" onClick={openTable}>{current.game_id ? tr('Resume game') : tr('Return to room')} <span aria-hidden="true">→</span></button>}
           {!current && <div className="home-online-menu">
-            <button className="button primary full menu-action" aria-label={tr('Create room')} disabled={disabled} onClick={() => setModal('create')}><Icon name="plus"/><span>{tr('Create room')}<small>{say('Play online with friends','යහළුවන් සමඟ ඔන්ලයින්')}</small></span><Icon name="chevron"/></button>
+            <button className="button primary full menu-action" aria-label={tr('Create room')} disabled={disabled} onClick={() => setModal('create')}><Icon name="plus"/><span>{tr('Create room')}<small>{say('Invite friends to your table','යහළුවන් සමඟ ඔන්ලයින්')}</small></span><Icon name="chevron"/></button>
             <button className="button secondary full menu-action" aria-label={tr('Join room')} disabled={disabled} onClick={() => setModal('join')}><Icon name="users"/><span>{tr('Join room')}<small>{say('Enter a room code','කාමර කේතය ඇතුළත් කරන්න')}</small></span><Icon name="chevron"/></button>
           </div>}
         </div> : <div className="home-signin">
           {invite && <p className="invite-note">You’re invited to room <strong>{invite}</strong>.</p>}
           {disabled ? <p>{tr('Reconnect to the internet to take a seat.')}</p> : <NameForm action={guest} label={tr('Enter the card room')} />}
         </div>}
-        {openPractice && !current && <button className="button practice-entry full menu-action" aria-label={say("Test Play · Practice with bots","පුහුණු තරගය · බොට්ලා 3ක් සමඟ")} onClick={openPractice}><Icon name="play"/><span>{say('Practice with bots','පුහුණු තරගය')}<small>{say('Play offline with 3 bots','බොට්ලා 3ක් සමඟ')}</small></span><Icon name="chevron"/></button>}
+        {openPractice && !current && <button className="button practice-entry full menu-action" aria-label={say("Test Play · Practice with bots","පුහුණු තරගය · බොට්ලා 3ක් සමඟ")} onClick={openPractice}><Icon name="play"/><span>{say('Practice with bots','පුහුණු තරගය')}<small>{say('Play a hand offline','අන්තර්ජාලය නැතිවත් සෙල්ලම් කරන්න')}</small></span><Icon name="chevron"/></button>}
         {installApp && <button type="button" className="phone-install" onClick={installApp}>
-          <img src="/icons/omi-192.png" width="38" height="38" alt=""/>
-          <span>{say('Install OMI','ඕමි ස්ථාපනය කරන්න')}<small>{say('Add to your home screen','මුල් තිරයට එක් කරන්න')}</small></span>
-          <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" fill="none" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+          <Icon name="download" />{say('Install OMI','ඕමි ස්ථාපනය කරන්න')}
         </button>}
         <nav className="garden-links">{[say('Settings','සැකසුම්'),say('Help','උදව්'),say('Credits','නිර්මාණය')].map((label,i)=><button className="button secondary" key={label} onClick={()=>i === 0 && openSettings ? openSettings() : panel(String(i))}><Icon name={(['settings','help','info'] as const)[i]}/>{label}</button>)}</nav>
         {info && <Dialog title={[say('Settings','සැකසුම්'),say('How to play','සෙල්ලම් කරන හැටි'),say('Credits','නිර්මාණය')][Number(info)]} close={()=>panel('')}>

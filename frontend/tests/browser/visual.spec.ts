@@ -295,3 +295,33 @@ test('Sinhala guest menu remains usable on a narrow phone and after rotation', a
   await page.locator('.garden-links button').first().click()
   await expect(page.getByRole('dialog')).toBeVisible()
 })
+
+test('Team B sees its own live tricks first and keeps tokens across deals', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 })
+  let dealNext!: () => void
+  await visualFixture(page, 'hand', 1, (msg, ws, game) => {
+    if (msg.type !== 'game.card.play') return
+    const next = (changes: Partial<Game['public']>) => {
+      game.state_version++
+      Object.assign(game.public, changes)
+      ws.send(JSON.stringify({
+        protocol_version: 1, type: 'game.state.snapshot', event_id: uid(500 + game.state_version),
+        server_time: new Date().toISOString(), game_id: game.game_id, room_id: game.room_id,
+        state_version: game.state_version, payload: game,
+      }))
+    }
+    next({ tricks_won: [2, 2], trick_number: 5 })
+    dealNext = () => next({ scores: [4, 5], hand_number: 3, trick_number: 1, tricks_won: [0, 0], tie_bonus: 0 })
+    return true
+  })
+  const board = page.getByRole('table', { name:'Match score' })
+  await expect(board.getByRole('columnheader')).toHaveText(['Us', 'Them'])
+  await expect(board.getByRole('row', { name:/Tricks/ }).getByRole('cell')).toHaveText(['1','2'])
+  await page.getByRole('button', { name: 'Jack of Clubs', exact: true }).click()
+  await expect(page.getByTestId('tricks-1')).toHaveText('2')
+  await expect(page.getByTestId('score-1')).toHaveText('3')
+  dealNext()
+  await expect(page.getByTestId('score-1')).toHaveText('5')
+  await expect(page.getByTestId('tricks-1')).toHaveText('0')
+  await expect(page.getByTestId('score-0')).toHaveText('4')
+})
