@@ -6,7 +6,7 @@ import { m } from 'motion/react'
 import { guest, service } from './api'
 import { roomCode, type Settings } from './protocol'
 import { applyRoom, synchronize, useStateSlice } from './state'
-import { Avatar, Card, Dialog, ErrorLine, FieldSettings, NameForm, useAction } from './ui'
+import { Avatar, Card, Dialog, ErrorLine, FieldSettings, Icon, NameForm, useAction } from './ui'
 
 const defaults: Settings = { target_tokens: 10, tie_bonus: 'accumulate' }
 
@@ -41,7 +41,8 @@ export function Home({ invite, openTable, openPractice, installApp }: { invite: 
       <section className="home-panel">
         <div className="home-heading">
           <div>
-            <h1>{player ? tr('Play Omi') : tr('Welcome to Omi')}</h1>
+            <h1>OMI<span lang="si">ඕමි</span></h1>
+            <p className="home-subtitle">{say('Sri Lankan card game','ශ්‍රී ලාංකික කාඩ් ක්‍රීඩාව')}</p>
             {player && <div className="home-player"><Avatar name={player.display_name} /><strong>{player.display_name}</strong></div>}
           </div>
           <m.div className="menu-deck" aria-hidden="true" initial={{ rotate: 8, scale: .91 }} animate={{ rotate: 0, scale: 1 }}
@@ -51,21 +52,21 @@ export function Home({ invite, openTable, openPractice, installApp }: { invite: 
         </div>
         {player ? <div className="home-actions">
           {current && <button className="button primary full" onClick={openTable}>{current.game_id ? tr('Resume game') : tr('Return to room')} <span aria-hidden="true">→</span></button>}
-          <div className="action-row">
-            <button className={`button ${current ? 'secondary' : 'primary'}`} disabled={disabled || !!current} onClick={() => setModal('create')}>{tr('Create room')}</button>
-            <button className="button secondary" disabled={disabled || !!current} onClick={() => setModal('join')}>{tr('Join room')}</button>
-          </div>
+          {!current && <div className="home-online-menu">
+            <button className="button primary full menu-action" aria-label={tr('Create room')} disabled={disabled} onClick={() => setModal('create')}><Icon name="plus"/><span>{tr('Create room')}<small>{say('Play online with friends','යහළුවන් සමඟ ඔන්ලයින්')}</small></span><Icon name="chevron"/></button>
+            <button className="button secondary full menu-action" aria-label={tr('Join room')} disabled={disabled} onClick={() => setModal('join')}><Icon name="users"/><span>{tr('Join room')}<small>{say('Enter a room code','කාමර කේතය ඇතුළත් කරන්න')}</small></span><Icon name="chevron"/></button>
+          </div>}
         </div> : <div className="home-signin">
           {invite && <p className="invite-note">You’re invited to room <strong>{invite}</strong>.</p>}
           {disabled ? <p>{tr('Reconnect to the internet to take a seat.')}</p> : <NameForm action={guest} label={tr('Enter the card room')} />}
         </div>}
-        {openPractice && !current && <button className="button practice-entry full" onClick={openPractice}>{say("Test Play · Play with 3 bots","පුහුණු තරගය · බොට්ලා 3ක් සමඟ")}</button>}
+        {openPractice && !current && <button className="button practice-entry full menu-action" aria-label={say("Test Play · Practice with bots","පුහුණු තරගය · බොට්ලා 3ක් සමඟ")} onClick={openPractice}><Icon name="play"/><span>{say('Practice with bots','පුහුණු තරගය')}<small>{say('Play offline with 3 bots','බොට්ලා 3ක් සමඟ')}</small></span><Icon name="chevron"/></button>}
         {installApp && <button type="button" className="phone-install" onClick={installApp}>
           <img src="/icons/omi-192.png" width="38" height="38" alt=""/>
           <span>{say('Install OMI','ඕමි ස්ථාපනය කරන්න')}<small>{say('Add to your home screen','මුල් තිරයට එක් කරන්න')}</small></span>
           <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" fill="none" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
         </button>}
-        <nav className="garden-links">{[say('Settings','සැකසුම්'),say('Help','උදව්'),say('Credits','නිර්මාණය')].map((label,i)=><button className="button secondary" key={label} onClick={()=>panel(String(i))}>{label}</button>)}</nav>
+        <nav className="garden-links">{[say('Settings','සැකසුම්'),say('Help','උදව්'),say('Credits','නිර්මාණය')].map((label,i)=><button className="button secondary" key={label} onClick={()=>panel(String(i))}><Icon name={(['settings','help','info'] as const)[i]}/>{label}</button>)}</nav>
         {info && <Dialog title={[say('Settings','සැකසුම්'),say('How to play','සෙල්ලම් කරන හැටි'),say('Credits','නිර්මාණය')][Number(info)]} close={()=>panel('')}>
           {info==='0'? <SoundSettings /> : info==='1'? <>
             <p>{say('Share the six-digit code with three friends. Sit opposite your partner. Everyone taps Ready, then the host starts.','යහළුවන් තිදෙනාට අංක හයේ කේතය යවන්න. හවුල්කරු ඉදිරිපස අසුනේ ඉඳිය යුතුයි. සැම දෙනා සූදානම් වූ පසු හිමිකරු තරගය අරඹයි.')}</p>
@@ -93,7 +94,7 @@ export function RoomDialog({ mode, invite, close, joined }: { mode: 'create' | '
   const { busy, error, run } = useAction()
   const valid = roomCode.safeParse(code).success
   return <Dialog title={mode === 'join' ? tr('Join a room') : tr('Create a room')} close={close}>
-    <form className="form" onSubmit={e => {
+    <form className="form room-setup-form" onSubmit={e => {
       e.preventDefault()
       void run(async () => {
         const result = mode === 'join' ? await service.join(code) : await service.create(settings)
@@ -103,7 +104,13 @@ export function RoomDialog({ mode, invite, close, joined }: { mode: 'create' | '
         joined()
       })
     }}>
-      {mode === 'create' ? <FieldSettings value={settings} change={setSettings} /> :
+      {mode === 'create' ? <>
+        <div className="room-mode" aria-label={say('Classic four-player room','ක්‍රීඩකයන් හතර දෙනාගේ කාමරය')}>
+          <div className="room-mode-heading"><Icon name="users"/><div><strong>{say('4 Players','ක්‍රීඩකයන් 4ක්')}</strong><small>{say('Two teams · Private room','පිල් දෙකක් · පෞද්ගලික කාමරයක්')}</small></div><span className="room-mode-check" aria-hidden="true">✓</span></div>
+          <div className="room-teams" aria-hidden="true">{[0,1].map(team=><div key={team} className="room-team"><span>{tr('Team')} {team===0?'A':'B'}</span><div><span><Icon name="user"/></span><span><Icon name="user"/></span></div></div>)}</div>
+        </div>
+        <FieldSettings value={settings} change={setSettings} />
+      </> :
         <label className="field">{tr('Six-digit room code')}<input className="code-input" inputMode="numeric"
           autoComplete="off" required pattern="[0-9]{6}" value={code} placeholder="000000"
           onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} /></label>}

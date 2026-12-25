@@ -4,7 +4,7 @@ import { say } from './garden'
 import { tr } from './lang'
 import { botCard, botTrump, collectPractice, dealPractice, legalCards, playPractice, selectPracticeTrump, type Practice } from './practice-engine'
 import { relativeSeat, type Game, type Settings, type Suit } from './protocol'
-import { Hand, PlayerSeat, Score, TrumpPicker } from './table'
+import { Hand, PlayerSeat, PlayFeedback, Score, TrumpPicker, useTrickCollection } from './table'
 import { Card, Dialog, FieldSettings, Icon, Mark, SoundButton, SoundSettings, suits } from './ui'
 import { playSound, stopSounds } from './sound'
 
@@ -19,6 +19,7 @@ export function PracticePage({home,name}:{home:()=>void;name?:string}) {
   const [menu,setMenu]=useState<'settings'|'leave'|'last'>()
   const reduced=useReducedMotion()
   const people=players(name)
+  const trickRef=useTrickCollection(match?.phase==='collecting'?match.winner??undefined:undefined)
   const start=()=>{playSound('deal');setMatch(dealPractice(settings))}
   useEffect(()=>()=>stopSounds(),[])
   useEffect(()=>{
@@ -62,7 +63,7 @@ export function PracticePage({home,name}:{home:()=>void;name?:string}) {
   const collecting=match.phase==='collecting'
   const legal=myTurn?legalCards(match.hands[0],match.current):[]
   const turnActive=match.phase==='playing'||choosing
-  const status=choosing?(match.turn===0?tr('Choose trump'):tr('Waiting for trump')):collecting?say('Collecting trick','වටය එකතු කරමින්'):match.phase==='hand-end'?say('Next hand…','ඊළඟ අත…'):myTurn?tr('Your turn'):say(`${people[match.turn].display_name} is playing`,`${people[match.turn].display_name} ගහනවා`)
+  const status=choosing?(match.turn===0?tr('Choose trump'):tr('Waiting for trump')):collecting?match.winner===0?say('You won the trick','ඔබ වටය දිනුවා'):say(`${people[match.winner!].display_name} won the trick`,`${people[match.winner!].display_name} වටය දිනුවා`):match.phase==='hand-end'?say('Next hand…','ඊළඟ අත…'):myTurn?tr('Your turn'):say(`${people[match.turn].display_name} is playing`,`${people[match.turn].display_name} ගහනවා`)
   return <m.main className="shell game-page practice-page" data-phase={choosing?'SELECTING_TRUMP':'PLAYING'} initial={{opacity:0}} animate={{opacity:1}}>
     <div className="game-top">
       <div className="game-info"><span className="practice-tag">{say('Practice','පුහුණුව')}</span><span>{tr('Hand')} {match.handNumber} · {tr('trick')} {match.trickNumber}/8</span>
@@ -77,15 +78,15 @@ export function PracticePage({home,name}:{home:()=>void;name?:string}) {
       <button className="board-tool board-eye" aria-label={say('Last trick','පසුගිය වටය')} disabled={!match.last.length} onClick={()=>setMenu('last')}>
         <svg viewBox="0 0 32 24" width="26" fill="none" stroke="currentColor" strokeWidth="2.3"><path d="M2 12Q16 -7 30 12Q16 31 2 12Z"/><circle cx="16" cy="12" r="4"/></svg>
       </button>
-      {people.slice(1).map(person=><PlayerSeat key={person.player_id} player={person} bot place={relativeSeat(0,person.seat)} count={match.hands[person.seat].length} turn={turnActive&&match.turn===person.seat} dealer={match.dealer===person.seat} deal={String(match.handNumber)}/>)}
-      <div className={`trick ${collecting?`collect-to-${relativeSeat(0,match.winner!)}`:''}`} aria-label={say('Current trick','වත්මන් වටය')}>
+      {people.slice(1).map(person=><PlayerSeat key={person.player_id} player={person} bot place={relativeSeat(0,person.seat)} count={match.hands[person.seat].length} turn={turnActive&&match.turn===person.seat} dealer={match.dealer===person.seat} winner={collecting&&match.winner===person.seat} deal={String(match.handNumber)}/>)}
+      <div ref={trickRef} className={`trick ${collecting?`collect-to-${relativeSeat(0,match.winner!)}`:''}`} aria-label={say('Current trick','වත්මන් වටය')}>
         {match.current.map(({seat,card_id},i)=><div key={`${match.handNumber}:${card_id}`} className={`trick-card trick-${relativeSeat(0,seat)} ${collecting&&seat===match.winner?'winner-card':''}`}><div className={i===match.current.length-1?'fly-card':''}><Card card={card_id}/></div></div>)}
       </div>
       {choosing&&<div className="trump-overlay">{match.turn===0?<TrumpPicker key={match.handNumber} disabled={!!menu} select={select}/>:<div className="table-message"><strong>{tr('Choosing trump')}</strong><small>{people[match.turn].display_name}</small></div>}</div>}
       {match.phase==='hand-end'&&match.summary&&<div className="hand-summary" role="status">{match.summary.winner===null?tr('Hand tied · 4–4'):`${match.summary.winner===0?say('We win','අපි දිනුවා'):say('They win','එයාලා දිනුවා')} · +${match.summary.tokens}`}</div>}
     </div>
     <div className="hand-area">
-      <div className="local-rail"><PlayerSeat player={people[0]} place="bottom" me count={0} turn={turnActive&&match.turn===0} dealer={match.dealer===0}/><div className="hand-label" role="status">{status}</div></div>
+      <div className="local-rail"><PlayerSeat player={people[0]} place="bottom" me count={0} turn={turnActive&&match.turn===0} dealer={match.dealer===0} winner={collecting&&match.winner===0}/><PlayFeedback tone={collecting?'winner':myTurn||choosing&&match.turn===0?'turn':'waiting'}>{status}</PlayFeedback></div>
       <Hand key={match.handNumber} hand={match.hands[0]} legal={legal} disabled={!!menu||!myTurn} choose={play} dealKey={String(match.handNumber)}/>
     </div>
     {menu&&<Dialog title={menu==='settings'?tr('Settings'):menu==='last'?say('Last trick','පසුගිය වටය'):say('Leave practice?','පුහුණුවෙන් යන්නද?')} close={()=>setMenu(undefined)}>

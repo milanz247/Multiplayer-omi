@@ -4,7 +4,7 @@ import { game, packet, relativeSeat, roomCode, secondsLeft, type Game, type Room
 import { canStart, Lobby } from '../src/lobby'
 import { Home, RoomDialog } from '../src/home'
 import { isAppleMobile } from '../src/pwa'
-import { Hand, Pause, Results, TrumpPicker } from '../src/table'
+import { Hand, Pause, PlayerSeat, PlayFeedback, Results, TrumpPicker } from '../src/table'
 import { applyGame, applyRoom, ingest, setTestIdentity, state } from '../src/state'
 
 const roomId = '10000000-0000-4000-8000-000000000000'
@@ -88,6 +88,14 @@ describe('table controls rendered by React', () => {
     expect(html).toContain('aria-label="Spades"')
     expect(html).toContain('aria-label="Diamonds"')
   })
+  it('exposes the winner seat and announces the trick result', () => {
+    const html = renderToStaticMarkup(<PlayerSeat player={members[0]} place="bottom" count={0} turn={false} dealer={false} me winner />)
+    expect(html).toContain('is-winner')
+    expect(html).toContain('winner-star')
+    const feedback = renderToStaticMarkup(<PlayFeedback tone="winner">You won the trick</PlayFeedback>)
+    expect(feedback).toContain('role="status"')
+    expect(feedback).toContain('You won the trick')
+  })
   it('enables only the legal cards and labels all ranks and suits', () => {
     const html = renderToStaticMarkup(<Hand hand={['AS', '10D']} legal={['AS']} disabled={false} choose={vi.fn()} />)
     expect(html.match(/disabled=""/g)).toHaveLength(1)
@@ -108,6 +116,8 @@ describe('lobby and results rendered by React', () => {
     const join = renderToStaticMarkup(<RoomDialog mode="join" invite="034921" close={vi.fn()} joined={vi.fn()} />)
     expect(join).toContain('value="034921"')
     const create = renderToStaticMarkup(<RoomDialog mode="create" invite="" close={vi.fn()} joined={vi.fn()} />)
+    expect(create).toContain('4 Players')
+    expect(create.match(/class="room-team"/g)).toHaveLength(2)
     expect(create).toContain('5 tokens')
     expect(create).toContain('10 tokens')
   })

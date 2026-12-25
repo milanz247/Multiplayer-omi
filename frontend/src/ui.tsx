@@ -73,13 +73,20 @@ export function SeatFrame({ children, seat, className = '' }: { children: ReactN
     transition={{ duration: 0.23 }} className={className} data-seat={seat}>{children}</m.div>
 }
 
-export function Icon({ name }: { name: 'sound' | 'mute' | 'settings' | 'menu' | 'back' }) {
+export function Icon({ name }: { name: 'sound' | 'mute' | 'settings' | 'menu' | 'back' | 'plus' | 'users' | 'chevron' | 'play' | 'help' | 'info' | 'user' }) {
   const shapes = {
     sound: 'M3 9v6h4l5 4V5L7 9H3zm13-1a5 5 0 0 1 0 8m2-10a8 8 0 0 1 0 12',
     mute: 'M3 9v6h4l5 4V5L7 9H3zm13 1 5 5m0-5-5 5',
     settings: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M12 2v3m0 14v3m10-10h-3M5 12H2m3-7 2 2m10 10 2 2M19 5l-2 2M7 17l-2 2',
     menu: 'M4 6h16M4 12h16M4 18h16',
     back: 'M19 12H5m6-6-6 6 6 6',
+    plus: 'M12 5v14M5 12h14',
+    users: 'M14 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-4M8 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8m8-8a4 4 0 0 1 0 8',
+    chevron: 'm9 5 7 7-7 7',
+    play: 'M8 5l12 7-12 7z',
+    help: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M9.2 9a3 3 0 1 1 4.8 2.4c-1.5 1.1-2 1.5-2 3m0 3h.01',
+    info: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M12 11v6m0-10h.01',
+    user: 'M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2M12 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8',
   }
   return <svg aria-hidden="true" viewBox="0 0 24 24" className="ui-icon" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"><path d={shapes[name]} /></svg>
 }
