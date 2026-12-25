@@ -13,21 +13,12 @@ const defaults: Settings = { target_tokens: 10, tie_bonus: 'accumulate' }
 export function Splash() {
   return <div className="splash" role="status" aria-label={say('Loading OMI','ඕමි විවෘත වෙමින්')}>
     <div className="splash-content">
-      <svg className="intro-art" viewBox="0 0 240 208" aria-hidden="true">
-        {[-26,26,0].map((angle,i)=><g key={angle} transform={`rotate(${angle} 120 172)`}>
-          <g className="intro-leaf" style={{animationDelay:i*100+'ms'}}>
-            <rect x="65" y="22" width="110" height="154" rx="11" fill={i===0?'#982d3c':'#fff9e9'} stroke="#ddb76d" strokeWidth="2"/>
-            <path transform="translate(76 32)" fill={i===0?'#ffe0ac':i===1?'#ba2236':'#093b30'} d="M8 0 16 11 8 22 0 11Z"/>
-            <path fill={i===1?'#ba2236':'#093b30'} d="M120 54C109 74 81 83 81 105c0 20 24 27 35 11q0 15-13 24h34q-13-9-13-24c11 16 35 9 35-11 0-22-28-31-39-51"/>
-            <path fill="#edbf6c" d="M120 79q-12 16 0 31 12-15 0-31m-22 12q1 17 18 20-2-16-18-20m44 0q-1 17-18 20 2-16 18-20"/>
-          </g>
-        </g>)}
-      </svg>
+      <img className="brand-seal" src="/icons/omi.svg" alt="" width="100" height="100" />
       <strong>OMI</strong><span className="intro-line"/>
     </div>
   </div>
 }
-export function Home({ invite, openTable, openPractice, installApp, openProfile }: { invite: string; openTable: () => void; openPractice?: () => void; installApp?: () => void; openProfile?: () => void }) {
+export function Home({ invite, openTable, openPractice, installApp, openProfile, openSettings }: { openSettings?: () => void; invite: string; openTable: () => void; openPractice?: () => void; installApp?: () => void; openProfile?: () => void }) {
   const [info, panel] = useState('')
   const [message, report] = useState('')
   const [rating, rate] = useState(() => { try { return Number(localStorage.getItem('omi.rating')) || 0 } catch { return 0 } })
@@ -37,17 +28,19 @@ export function Home({ invite, openTable, openPractice, installApp, openProfile 
   const [modal, setModal] = useState<'create' | 'join' | null>(player && invite && !current ? 'join' : null)
   const disabled = network === 'offline' || network === 'replaced'
   return <>
-    <m.main className="home shell" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .23 }}>
+    <m.main className="home shell" initial={false} animate={{ opacity: 1, y: 0 }} transition={{ duration: .23 }}>
       <section className="home-panel">
         <div className="home-heading">
           <div>
-            <h1>OMI<span lang="si">ඕමි</span></h1>
-            <p className="home-subtitle">{say('Sri Lankan card game','ශ්‍රී ලාංකික කාඩ් ක්‍රීඩාව')}</p>
+            <h1>OMI</h1>
+            <p className="home-subtitle"><span lang="si">ඕමි</span> · {say('Sri Lankan card game','ශ්‍රී ලාංකික කාඩ් ක්‍රීඩාව')}</p>
             {player && (openProfile ? <button type="button" className="home-player profile-trigger" aria-label={tr("Edit profile")} onClick={openProfile}><Avatar name={player.display_name} avatarId={player.avatar_id} /><strong>{player.display_name}</strong><Icon name="chevron"/></button> : <div className="home-player"><Avatar name={player.display_name} avatarId={player.avatar_id} /><strong>{player.display_name}</strong></div>)}
           </div>
-          <m.div className="menu-deck" aria-hidden="true" initial={{ rotate: 8, scale: .91 }} animate={{ rotate: 0, scale: 1 }}
+          <m.div className="menu-deck" aria-hidden="true" initial={false} animate={{ rotate: 0, scale: 1 }}
             transition={{ type: 'spring', stiffness: 190, damping: 22 }}>
-            <Card card="KH" /><Card card="QD" /><Card card="AS" />
+            <Card card="KH" /><Card card="QD" /><span className="card signature-ace">
+              <b>A</b><img src="/icons/omi.svg" alt="" /><b>A</b>
+            </span>
           </m.div>
         </div>
         {player ? <div className="home-actions">
@@ -66,7 +59,7 @@ export function Home({ invite, openTable, openPractice, installApp, openProfile 
           <span>{say('Install OMI','ඕමි ස්ථාපනය කරන්න')}<small>{say('Add to your home screen','මුල් තිරයට එක් කරන්න')}</small></span>
           <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" fill="none" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
         </button>}
-        <nav className="garden-links">{[say('Settings','සැකසුම්'),say('Help','උදව්'),say('Credits','නිර්මාණය')].map((label,i)=><button className="button secondary" key={label} onClick={()=>panel(String(i))}><Icon name={(['settings','help','info'] as const)[i]}/>{label}</button>)}</nav>
+        <nav className="garden-links">{[say('Settings','සැකසුම්'),say('Help','උදව්'),say('Credits','නිර්මාණය')].map((label,i)=><button className="button secondary" key={label} onClick={()=>i === 0 && openSettings ? openSettings() : panel(String(i))}><Icon name={(['settings','help','info'] as const)[i]}/>{label}</button>)}</nav>
         {info && <Dialog title={[say('Settings','සැකසුම්'),say('How to play','සෙල්ලම් කරන හැටි'),say('Credits','නිර්මාණය')][Number(info)]} close={()=>panel('')}>
           {info==='0'? <SoundSettings /> : info==='1'? <>
             <p>{say('Share the six-digit code with three friends. Sit opposite your partner. Everyone taps Ready, then the host starts.','යහළුවන් තිදෙනාට අංක හයේ කේතය යවන්න. හවුල්කරු ඉදිරිපස අසුනේ ඉඳිය යුතුයි. සැම දෙනා සූදානම් වූ පසු හිමිකරු තරගය අරඹයි.')}</p>

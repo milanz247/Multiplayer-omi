@@ -15,6 +15,7 @@ test('guest practice deals and plays a hand with three bots at mobile dimensions
     const card=page.locator('.hand-button.legal').first()
     await expect(card).toBeEnabled({timeout:15_000})
     await card.click({position:{x:8,y:18}})
+    await expect(page.locator('.hand-button')).toHaveCount(7-i)
   }
   await expect(page.locator('.game-info')).toContainText('Hand 2',{timeout:15_000})
 })

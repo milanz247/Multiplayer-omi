@@ -49,7 +49,7 @@ export function Lobby({ room, home }: { room: Room; home: () => void }) {
   async function copy(value: string, label: string) {
     try { await navigator.clipboard.writeText(value); setCopied(label) } catch { setCopied(value) }
   }
-  return <m.main className="shell lobby" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .23 }}>
+  return <m.main className="shell lobby" initial={false} animate={{ opacity: 1, y: 0 }} transition={{ duration: .23 }}>
     <div className="lobby-heading"><h1>{tr('Waiting room')}</h1>
       <p className="muted">{duo ? say(`2 + 2 Bots · ${humans.length}/2 players`, `බොට්ලා 2ක් · ක්‍රීඩකයන් ${humans.length}/2`) : `${room.members.length} of 4 seated`} · {room.settings.target_tokens} {say('tokens to win','ලකුණු')}</p>
     </div>
