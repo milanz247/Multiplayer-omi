@@ -74,8 +74,10 @@ func (l *limiters) allow(key string, r rate.Limit, burst int) bool {
 
 type Server struct {
 	hig                    higRooms
+	quick                  sync.Mutex
 	higMetrics             higannaMetrics
 	higMoveMetrics         higannaMetrics
+	actionLatency          higannaMetrics
 	cfg                    config.Config
 	db                     *sql.DB
 	log                    *slog.Logger
@@ -144,6 +146,7 @@ func (s *Server) ping(ctx context.Context) error {
 }
 
 func (s *Server) observeAction(start time.Time, err error) {
+	s.actionLatency.observe(start, err)
 	s.metrics.actionCount.Add(1)
 	s.metrics.actionNanos.Add(uint64(time.Since(start)))
 	if err == nil {
@@ -180,6 +183,9 @@ func (s *Server) operational(w http.ResponseWriter, r *http.Request) {
 		m.dbCount.Load(), float64(m.dbNanos.Load())/1e9, m.actionCount.Load(), float64(m.actionNanos.Load())/1e9)
 	fmt.Fprintf(w, "omi_websocket_message_seconds_count %d\nomi_websocket_message_seconds_sum %.9f\nomi_uptime_seconds %.3f\n",
 		m.wsCount.Load(), float64(m.wsNanos.Load())/1e9, time.Since(s.started).Seconds())
+	s.actionLatency.write(w, "omi_command")
+	stats := s.db.Stats()
+	fmt.Fprintf(w, "omi_db_in_use %d\nomi_db_wait_total %d\nomi_db_wait_seconds_total %f\n", stats.InUse, stats.WaitCount, stats.WaitDuration.Seconds())
 	s.writeHigannaMetrics(w)
 }
 

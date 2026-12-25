@@ -63,3 +63,16 @@ test('long press previews an unplayable and a playable card without playing it',
   await page.locator('.hand-button.legal').last().click()
   await expect(page.locator('.hand-button')).toHaveCount(7)
 })
+
+test('practice restores a dealt hand',async({page})=>{
+  await page.goto('/practice')
+  await page.getByText('Start practice').click()
+  const hand=page.locator('.hand-slot')
+  await expect(hand).toHaveCount(4)
+  const ids=()=>hand.evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-card-id')))
+  const before=await ids()
+  await page.reload()
+  await page.getByText(/Resume practice/).click()
+  await expect(hand).toHaveCount(4)
+  expect(await ids()).toEqual(before)
+})

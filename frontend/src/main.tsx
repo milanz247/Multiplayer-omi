@@ -58,6 +58,31 @@ function usePage() {
   }
   return { path, go }
 }
+import {Card} from './deck'
+
+function Replay({events}:{events:p.Packet[]}){
+  const [index,seek]=useState(0)
+  const [running,play]=useState(false)
+  const tricks=events.flatMap(event=>{
+    if(event.type!=='game.trick.completed')return []
+    const result=p.trickDone.safeParse(event.payload)
+    return result.success?[result.data]:[]
+  })
+  const total=tricks.length*4
+  useEffect(()=>{
+    if(!running||index>=total-1)return
+    const timer=setTimeout(()=>seek(index+1),850)
+    return ()=>clearTimeout(timer)
+  },[running,index,total])
+  const trick=tricks[Math.floor(index/4)]
+  if(!trick)return null
+  return <section className="omi-replay">
+    <strong>{tr('Hand')} {trick.hand_number} · {tr('trick')} {trick.trick_number}</strong>
+    <div>{trick.plays.slice(0,index%4+1).map(move=><span key={move.seat}><Card card={move.card_id}/>{move.seat+1}{index%4===3&&move.seat===trick.winning_seat?' ★':''}</span>)}</div>
+    <input aria-label="Replay position" type="range" min={0} max={total-1} value={index} onChange={e=>{play(false);seek(Number(e.target.value))}}/>
+    <button className="button secondary" onClick={()=>{if(index===total-1){seek(0);play(true)}else play(!running)}}>{running&&index<total-1?(sinhala?'නවත්වන්න':'Pause'):(sinhala?'නැවත බලන්න':'Replay')}</button>
+  </section>
+}
 function MatchHistory({ id, back, open }: { id?: string; back: () => void; open: (id: string) => void }) {
   const [item, setItem] = useState<p.Game>()
   const [events, setEvents] = useState<p.Packet[]>([])
@@ -83,6 +108,7 @@ function MatchHistory({ id, back, open }: { id?: string; back: () => void; open:
     <ErrorLine error={error || pageError} />
     {id ? item && <>
       <p className="lede">Team A {item.public.scores[0]} · Team B {item.public.scores[1]} tokens</p>
+      <Replay events={events}/>
       <ol className="history-list">
         {events.flatMap(event => {
           if (event.type === 'game.hand.completed') {

@@ -1,3 +1,5 @@
+import {playSound} from './sound'
+import {saved,save} from './offline'
 import {HigannaHand} from './HigannaHand'
 import {Crown, Medal, ArrowDownCircle} from 'lucide-react'
 import {Maximize2, Minimize2, Lightbulb, Layers, EllipsisVertical, Bot, Globe, UsersRound, Plus, Play, ChevronDown, BookOpen} from 'lucide-react'
@@ -21,6 +23,12 @@ const view=z.object({
   VoiceID:z.uuid().optional(), VoiceSeats:z.array(z.union([z.uuid(),z.literal('')])).optional(),
   Hand:cards, Played:cards.optional(), Pile:cards, Hint:cards, Order:cards, Previous:cards,
 })
+function localMove(raw:string){
+  const data=JSON.parse(raw)
+  const next=view.parse(data)
+  if(data.State)save('higanna',next.Phase==='done'?null:data.State)
+  return next
+}
 type Game=z.infer<typeof view>
 declare global {
   interface Window {
@@ -89,9 +97,23 @@ function TableSeats({game:g,speaking}:{game:Game;speaking:string[]}){
     <div className="hg-south">{seat(0)}</div>
   </div>
 }
+function extend(hand:number[],anchor:number,limit:number,run:boolean){
+  const rank=Math.floor(face(anchor)/4)
+  const pool=hand.filter(c=>c!==anchor)
+  const group=[anchor]
+  const wild=pool.filter(isWild)
+  if(!run)return group.concat(pool.filter(c=>Math.floor(face(c)/4)===rank),limit?wild:[]).slice(0,limit||hand.length)
+  for(let i=rank+1;i<13&&(!limit||group.length<limit);i++){
+    const id=pool.find(c=>face(c)===4*i+face(anchor)%4)??wild.shift()
+    if(id===undefined)break
+    group.push(id)
+  }
+  return group
+}
 function invalid(){return t('Check the rank, suit and number of cards. Try Hint.','අංකය, වංශය සහ කාඩ් ගණන බලන්න. ඉඟිය බලන්න.')}
 export function Higanna({name,close}:{name?:string;close:()=>void}){
   const online=useStateSlice(s=>s.network==='online')
+  const [checkpoint]=useState(()=>saved('higanna'))
   const [expanded,expand]=useState(false)
   const [settings,showSettings]=useState(false)
   const [bySuit,sortBySuit]=useState(false)
@@ -137,11 +159,12 @@ export function Higanna({name,close}:{name?:string;close:()=>void}){
         body.As=result.Options[0]
       }
       let next:Game
-      if(mode===0){
+      if(mode===0||kind==="restore"){
         await (engine??=load())
-        const raw=window.higannaMove(JSON.stringify(body))
+        const raw=window.higannaMove(JSON.stringify(kind==='restore'?{Kind:'restore',State:checkpoint}:body))
+        if(kind==='restore')setMode(0)
         if(!raw){report(invalid());return}
-        next=view.parse(JSON.parse(raw))
+        next=localMove(raw)
       }else{
         if(kind==='leave'){await api('/higanna',z.unknown(),{method:'POST',body});finish();return}
         next=await api('/higanna',view,{method:'POST',body})
@@ -173,7 +196,7 @@ export function Higanna({name,close}:{name?:string;close:()=>void}){
       if(pending)return
       pending=true
       try{
-        const next=game.Code?await api('/higanna',view,{method:'POST',body:{Kind:'poll',Code:game.Code},signal:controller.signal}):view.parse(JSON.parse(window.higannaMove('{"Kind":"poll"}')))
+        const next=game.Code?await api('/higanna',view,{method:'POST',body:{Kind:'poll',Code:game.Code},signal:controller.signal}):localMove(window.higannaMove('{"Kind":"poll"}'))
         if(!controller.signal.aborted&&next.Version>game.Version){setGame(old=>old && old.Version>=next.Version?old:next);select([]);setOptions([]);report('')}
       }catch(e){
         if(controller.signal.aborted)return
@@ -181,7 +204,7 @@ export function Higanna({name,close}:{name?:string;close:()=>void}){
         else report(explain(e))
       }finally{pending=false}
     // Bots advance on poll. Human turns normally arrive over WebSocket.
-    },!game.Code?720:game.Players[game.Turn]?.Bot?780:online?4000:1000)
+    },!game.Code?720:game.Players[game.Turn]?.Bot?780:online?8000:1500)
     return ()=>{clearInterval(interval);controller.abort()}
   },[game,busy,lost,leaving,online])
   useEffect(()=>{setHigannaActive(!!game?.Code&&!lost);return()=>setHigannaActive(false)},[game?.Code,lost])
@@ -190,6 +213,8 @@ export function Higanna({name,close}:{name?:string;close:()=>void}){
   const exchange=g?.Phase==='exchange'
   const waiting=g?.Phase==='waiting'
   const done=g?.Phase==='done'
+  useEffect(()=>{if(done)playSound('finish')},[done])
+  const anchor=selected[0]
   const playing=!!g&&!waiting&&!done
   const seats=g?.VoiceSeats??[]
   const humans=seats.filter(Boolean)
@@ -224,6 +249,7 @@ export function Higanna({name,close}:{name?:string;close:()=>void}){
     </div>}
     {restoring?<p role="status">{t('Restoring your table…','මේසය නැවත ලබා ගනිමින්…')}</p>:!g?<section className="hg-setup">
       {screen==='menu'?<div className="hg-menu">
+        {!!checkpoint&&<button disabled={busy} onClick={()=>act('restore')}><Play/><span>{t('Resume offline match','නැවත තරගයට')}<small>{t('On this device','මේ උපාංගයේ')}</small></span></button>}
         <button onClick={()=>{setMode(name?1:0);setScreen('create')}}>
           <Plus/><span>{t('New match','අලුත් තරගයක්')}<small>{t('Online, mixed or offline','ඔන්ලයින්, මිශ්‍ර හෝ තනිව')}</small></span>
         </button>
@@ -291,6 +317,7 @@ export function Higanna({name,close}:{name?:string;close:()=>void}){
       })}</div>}
       {waiting||done?<section>
         <h2>{waiting?t('Room code','කාමර කේතය')+' '+g.Code:t('Round complete','අත අවසන්')}</h2>
+        {done&&<p>{t('Your place','ඔබේ ස්ථානය')} {g.Order.indexOf(g.Me)+1}/{g.Order.length} · {t('Cards left','ඉතිරි කොළ')} {g.Hand.length}</p>}
         {waiting&&<>
           <small>{t('Ready','සූදානම්')} {readyCount}/{g.Players.length} · {t('Cards','කොළ')} {(g.Packs||1)*54}</small>
           <button className="button secondary" disabled={busy||lost} aria-pressed={!!g.Players[g.Me].Ready} onClick={()=>act(g.Players[g.Me].Ready?'unready':'ready')}>
@@ -327,11 +354,17 @@ export function Higanna({name,close}:{name?:string;close:()=>void}){
           </div>
           <button className="hg-expand" hidden={exchange} aria-pressed={expanded} aria-label={expanded?t('Show table','මේසය බලන්න'):t('Expand hand','අත විශාල කරන්න')} onClick={()=>expand(!expanded)}>{expanded?<Minimize2 size={18}/>:<Maximize2 size={18}/>}</button>
         </div>
+        {myTurn&&!exchange&&selected.length===1&&!isWild(anchor)&&g.Pile.length!==1&&<div className="hg-chosen">{[false,true].map(run=>{
+          if(g.Pile.length&&run!==(Math.floor(g.Pile[0]/4)!==Math.floor(g.Pile[1]/4)))return null
+          const group=extend(g.Hand,anchor,g.Pile.length,run)
+          if(group.length<2||g.Pile.length&&group.length!==g.Pile.length)return null
+          return <button key={String(run)} onClick={()=>{select(group);playSound('select')}}>{run?t('Run','පෙළ'):t('Set','ගොඩ')} × {group.length}</button>
+        })}</div>}
         {selected.length>0&&<div className="hg-chosen">{selected.map(id=><button key={id} onClick={()=>{select(selected.filter(x=>x!==id));report('')}} aria-label={t('Remove ','ඉවත් කරන්න ')+(isWild(id)?jokerName(face(id)):cardName(cardId(face(id))))}>{isWild(id)?'JK':ranks[Math.floor(face(id)/4)]+'♣♦♥♠'[face(id)%4]} ×</button>)}</div>}
         <HigannaHand key={g.Round+'-'+bySuit} hand={g.Hand} pile={g.Pile} streak={g.Streak} selected={selected} suit={bySuit}
           enabled={!!myTurn} exchange={exchange} tribute={g.Me!==g.Previous[0]}
           label={c=>isWild(c)?jokerName(face(c)):cardName(cardId(face(c)))} render={c=><Paper id={c}/>}
-          choose={c=>{report('');select(selected.includes(c)?selected.filter(x=>x!==c):exchange?[c]:[...selected,c])}}/>
+          choose={c=>{playSound('select');report('');select(selected.includes(c)?selected.filter(x=>x!==c):exchange?[c]:[...selected,c])}}/>
         </div>
         <div className="hg-actions">
           <button className="button secondary" disabled={!myTurn||!g.Pile.length} onClick={()=>{expand(false);void act('pass')}}>{t('Pass','පාස්')}</button>

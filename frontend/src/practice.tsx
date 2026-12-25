@@ -1,3 +1,6 @@
+import {save,saved} from './offline'
+import {z} from 'zod'
+import {practiceDeck} from './practice-engine'
 import { useEffect, useState } from 'react'
 import { m, useReducedMotion } from 'motion/react'
 import { say } from './garden'
@@ -9,15 +12,35 @@ import { Card, Dialog, FieldSettings, Icon, Mark, SoundButton, SoundSettings, su
 import { playSound, stopSounds } from './sound'
 import { KapothiCelebration, isKapothi, useTurnHaptic, vibrateFeedback } from './gameplay-ux'
 
+function resumePractice():Practice|undefined {
+  const seat=z.int().min(0).max(3), card=z.enum(practiceDeck)
+  const plays=z.array(z.object({seat,card_id:card})).max(4)
+  const hands=z.array(z.array(card).max(8)).length(4)
+  const pair=z.tuple([z.int(),z.int()])
+  const result=z.object({phase:z.enum(['playing','trump','collecting','hand-end']),turn:seat,dealer:seat,
+    handNumber:z.int(),trickNumber:z.int(),hands,reserve:hands,current:plays,last:plays,
+    scores:pair,tricks:pair,carry:z.int(),winner:seat.optional(),trump:z.enum(['S','H','D','C']).optional(),
+    trumpTeam:seat.optional(),summary:z.object({winner:seat.nullable(),tokens:z.int()}).optional(),
+    settings:z.object({target_tokens:z.union([z.literal(5),z.literal(10)]),tie_bonus:z.enum(['single','accumulate'])})}).safeParse(saved('practice'))
+  if(!result.success)return
+  const s=result.data
+  if(s.phase==='collecting'&&(s.winner===undefined||s.current.length!==4))return
+  if(s.phase==='playing'&&(!s.trump||!s.hands[s.turn].length))return
+  if(s.phase==='trump'&&s.hands.some(h=>h.length!==4))return
+  return s
+}
 function players(name?:string, avatarId?:string):Game['players'] {
   return [name || tr('You'), say('Nimal','නිමල්'), say('Amali','අමාලි'), say('Kasun','කසුන්')].map((display_name,seat)=>({
     player_id:'practice-'+seat,display_name,avatar_id:seat===0?avatarId:undefined,seat,team:seat%2 as 0|1,ready:true,connected:true,rematch_accepted:false,
   }))
 }
 export function PracticePage({home,name,avatarId}:{home:()=>void;name?:string;avatarId?:string}) {
+  const [level,setLevel]=useState('normal')
   const [settings,setSettings]=useState<Settings>({target_tokens:5,tie_bonus:'accumulate'})
+  const [checkpoint]=useState(resumePractice)
   const [match,setMatch]=useState<Practice>()
   const [menu,setMenu]=useState<'settings'|'leave'|'last'>()
+  useEffect(()=>{if(match)save('practice',match.phase==='complete'?null:match)},[match])
   const reduced=useReducedMotion()
   const people=players(name,avatarId)
   const trickRef=useTrickCollection(match?.phase==='collecting'?match.winner??undefined:undefined)
@@ -34,7 +57,12 @@ export function PracticePage({home,name,avatarId}:{home:()=>void;name?:string;av
     if (state.phase==='trump'&&state.turn!==0) {
       action=()=>selectPracticeTrump(state,state.turn,botTrump(state.hands[state.turn]));sound='deal'
     }else if(state.phase==='playing'&&state.turn!==0&&state.trump){
-      action=()=>playPractice(state,state.turn,botCard(state.hands[state.turn],state.current,state.trump!,state.turn))
+      action=()=>{
+        const hand=state.hands[state.turn],legal=legalCards(hand,state.current)
+        const normal=botCard(hand,state.current,state.trump!,state.turn)
+        const lead=level==='hard'&&!state.current.length?legal.find(c=>c.startsWith('A')&&!c.endsWith(state.trump!)):undefined
+        return playPractice(state,state.turn,level==='easy'?legal[Math.floor(Math.random()*legal.length)]:lead??normal)
+      }
     }else if(state.phase==='collecting'){
       action=()=>collectPractice(state);sound='collect';delay=reduced?850:1150
     }else if(state.phase==='hand-end'){
@@ -43,13 +71,17 @@ export function PracticePage({home,name,avatarId}:{home:()=>void;name?:string;av
     if(!action)return
     const timer=setTimeout(()=>{playSound(sound);setMatch(old=>old===state?action!():old)},delay)
     return ()=>clearTimeout(timer)
-  },[match,menu,reduced])
+  },[match,menu,reduced,level])
   function select(suit:Suit) { if(!match||match.turn!==0||match.phase!=='trump')return;playSound('deal');setMatch(old=>old&&selectPracticeTrump(old,0,suit)) }
   function play(card:string) { if(!match||match.turn!==0||match.phase!=='playing'||!legalCards(match.hands[0],match.current).includes(card))return;playSound('slide');vibrateFeedback('card');setMatch(old=>old&&playPractice(old,0,card)) }
   if(!match)return <main className="shell practice-setup">
     <button className="icon-button" aria-label={tr('Return home')} onClick={home}><Icon name="back"/></button>
     <div className="practice-setup-heading"><Mark/><h1>{say('Test Play','පුහුණු තරගය')}</h1><p>{say('Play Omi with three computer players. No room or internet connection required once the app is loaded.','බොට් ක්‍රීඩකයන් තිදෙනෙකු සමඟ ඕමි ගහමු. යෙදුම විවෘත වූ පසු කාමරයක් හෝ අන්තර්ජාලය අවශ්‍ය නැහැ.')}</p></div>
     <div className="practice-roster">{people.map((person,i)=><span key={person.player_id}><strong>{person.display_name}</strong><small>{i===0?say('You','ඔබ'):i===2?say('Partner · Bot','හවුල්කරු · බොට්'):say('Opponent · Bot','ප්‍රතිවාදී · බොට්')}</small></span>)}</div>
+    {checkpoint&&<button className="button secondary full" onClick={()=>{setSettings(checkpoint.settings);setMatch(checkpoint)}}>{say('Resume practice','පුහුණුව දිගටම කරමු')} · {checkpoint.scores.join(' – ')}</button>}
+    <label>{say('Practice bots','පුහුණු බොට්ලා')} <select value={level} onChange={e=>setLevel(e.target.value)}>
+      <option value="easy">{say('Easy','පහසු')}</option><option value="normal">{say('Normal','සාමාන්‍ය')}</option><option value="hard">{say('Hard','අමාරු')}</option>
+    </select></label>
     <FieldSettings value={settings} change={setSettings}/>
     <button className="button primary full" onClick={start}>{say('Start practice','පුහුණුව අරඹන්න')}</button>
   </main>
@@ -95,7 +127,7 @@ export function PracticePage({home,name,avatarId}:{home:()=>void;name?:string;av
       <Hand key={match.handNumber} hand={match.hands[0]} legal={legal} disabled={!!menu||!myTurn} choose={play} dealKey={String(match.handNumber)}/>
     </div>
     {menu&&<Dialog title={menu==='settings'?tr('Settings'):menu==='last'?say('Last trick','පසුගිය වටය'):say('Leave practice?','පුහුණුවෙන් යන්නද?')} close={()=>setMenu(undefined)}>
-      {menu==='settings'?<><SoundSettings/><button className="button secondary" onClick={()=>setMenu('leave')}>{tr('Return home')}</button></>:menu==='last'?<div className="last-cards">{match.last.map(move=><div key={move.seat}><Card card={move.card_id}/><small>{people[move.seat].display_name}</small></div>)}</div>:<><p>{say('This local practice match will end.','මෙම පුහුණු තරගය අවසන් වේ.')}</p><button className="button primary" onClick={home}>{tr('Return home')}</button><button className="button secondary" onClick={()=>setMenu(undefined)}>{say('Keep playing','දිගටම ගහමු')}</button></>}
+      {menu==='settings'?<><SoundSettings/><button className="button secondary" onClick={()=>setMenu('leave')}>{tr('Return home')}</button></>:menu==='last'?<div className="last-cards">{match.last.map(move=><div key={move.seat}><Card card={move.card_id}/><small>{people[move.seat].display_name}</small></div>)}</div>:<><p>{say('Resume on this device from Practice.','මේ උපාංගයෙන් නැවත පුහුණුවට එන්න.')}</p><button className="button primary" onClick={home}>{tr('Return home')}</button><button className="button secondary" onClick={()=>setMenu(undefined)}>{say('Keep playing','දිගටම ගහමු')}</button></>}
     </Dialog>}
   </m.main>
 }

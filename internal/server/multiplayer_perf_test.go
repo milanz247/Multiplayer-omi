@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http/httptest"
 	"omi/internal/higanna"
 	"strings"
@@ -78,4 +79,47 @@ func TestHigannaFailedWriteDoesNotPublish(t *testing.T) {
 	if err == nil || g.Phase != "waiting" || g.Version != 0 || len(p.out) > 0 || s.hig.rooms[g.Code].Game != g {
 		t.Fatal("uncommitted state visible")
 	}
+}
+
+func TestIndependentHigannaWrites(t *testing.T) {
+	s := &Server{}
+	s.hig.rooms = map[string]*higRoom{}
+	const count = 32
+	started := make(chan bool, count)
+	release := make(chan struct{})
+	done := make(chan error, count)
+	defer func() { if release != nil { close(release) } }()
+	for i := range count {
+		code := fmt.Sprintf("%06d", i)
+		g := higanna.New("host", 3, 2)
+		g.Code = code
+		s.hig.rooms[code] = &higRoom{Game:g, ids:[]string{"a"}, voiceID:code, expires:time.Now().Add(time.Hour)}
+	}
+	for i := range count {
+		code := fmt.Sprintf("%06d", i)
+		go func() {
+			r := httptest.NewRequest("POST", "/", strings.NewReader(`{"Kind":"ready","Code":"`+code+`"}`))
+			r.Header.Set("Content-Type","application/json")
+			_, err := s.applyHiganna(r, identity{Player:"a"}, func(context.Context,*higRoom) error {
+				started <- true
+				<-release
+				return nil
+			})
+			done <- err
+		}()
+	}
+	for range count {
+		select {
+		case <-started:
+		case err := <-done:
+			t.Fatalf("unexpected early return: %v",err)
+		case <-time.After(3*time.Second):
+			t.Fatal("unrelated rooms blocked")
+		}
+	}
+	close(release)
+	for range count {
+		if err := <-done; err != nil { t.Error(err) }
+	}
+	release = nil
 }
