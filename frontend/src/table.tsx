@@ -154,10 +154,10 @@ export const PlayerSeat = memo(function PlayerSeat({ player, place, count, turn,
       </div><span className="card-count" aria-hidden="true">{count}</span>
     </div>}
     <div className={`table-person team-person-${player.team}`} title={`${player.display_name} · ${tr('Team')} ${player.team ? 'B' : 'A'}`}>
-      <span className="seat-portrait"><Avatar name={player.display_name} avatarId={player.avatar_id}/>{turn && timing && <CountdownRing {...timing} />}{winner && <span className="winner-star" aria-hidden="true">★</span>}</span>
+      <span className="seat-portrait"><Avatar seat={player.seat} name={player.display_name} avatarId={player.avatar_id}/>{turn && timing && <CountdownRing {...timing} />}{winner && <span className="winner-star" aria-hidden="true">★</span>}</span>
       <span className="person-copy">
         <strong title={player.display_name}>{player.display_name}</strong>
-        <small><span className="team-dot" aria-hidden="true"/>{tr('Team')} {player.team ? 'B' : 'A'}{bot ? (sinhala ? ' · බොට්' : ' · Bot') : ''}{bot && turn && <span className="bot-thinking" aria-label={say('Thinking','සිතමින්')}>•••</span>}</small>{!player.connected && <small className="seat-offline">{player.substitute ? say(' · Bot substitute',' · බොට් ආදේශකය') : tr(' · Offline')}</small>}
+        <small><span className="team-dot" aria-hidden="true"/>{tr('Team')} {player.team ? 'B' : 'A'}{bot&&<span className="omi-bot" title={say('Bot','බොට්')}> · {say('Bot','බොට්')}</span>}{bot && turn && <span className="bot-thinking" aria-label={say('Thinking','සිතමින්')}>•••</span>}</small>{!player.connected && <small className="seat-offline">{player.substitute ? say(' · Bot substitute',' · බොට් ආදේශකය') : tr(' · Offline')}</small>}
       </span>
       {dealer && <span className="dealer" aria-label="Dealer" title="Dealer">D</span>}
       {clock}
