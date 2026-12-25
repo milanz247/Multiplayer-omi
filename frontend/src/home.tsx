@@ -27,7 +27,7 @@ export function Splash() {
     </div>
   </div>
 }
-export function Home({ invite, openTable, openPractice, installApp }: { invite: string; openTable: () => void; openPractice?: () => void; installApp?: () => void }) {
+export function Home({ invite, openTable, openPractice, installApp, openProfile }: { invite: string; openTable: () => void; openPractice?: () => void; installApp?: () => void; openProfile?: () => void }) {
   const [info, panel] = useState('')
   const [message, report] = useState('')
   const [rating, rate] = useState(() => { try { return Number(localStorage.getItem('omi.rating')) || 0 } catch { return 0 } })
@@ -43,7 +43,7 @@ export function Home({ invite, openTable, openPractice, installApp }: { invite: 
           <div>
             <h1>OMI<span lang="si">ඕමි</span></h1>
             <p className="home-subtitle">{say('Sri Lankan card game','ශ්‍රී ලාංකික කාඩ් ක්‍රීඩාව')}</p>
-            {player && <div className="home-player"><Avatar name={player.display_name} /><strong>{player.display_name}</strong></div>}
+            {player && (openProfile ? <button type="button" className="home-player profile-trigger" aria-label={tr("Edit profile")} onClick={openProfile}><Avatar name={player.display_name} avatarId={player.avatar_id} /><strong>{player.display_name}</strong><Icon name="chevron"/></button> : <div className="home-player"><Avatar name={player.display_name} avatarId={player.avatar_id} /><strong>{player.display_name}</strong></div>)}
           </div>
           <m.div className="menu-deck" aria-hidden="true" initial={{ rotate: 8, scale: .91 }} animate={{ rotate: 0, scale: 1 }}
             transition={{ type: 'spring', stiffness: 190, damping: 22 }}>

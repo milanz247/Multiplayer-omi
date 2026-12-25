@@ -169,8 +169,8 @@ func loadRoom(ctx context.Context, q queryer, id string, lock bool) (*room, erro
 	if err = json.Unmarshal(settings, &r.Settings); err != nil {
 		return nil, err
 	}
-	rows, err := q.QueryContext(ctx, `SELECT p.id,p.display_name,m.seat_number,m.team_number,m.is_ready,m.connection_id,m.reconnect_by,m.rematch,m.joined_at,b.player_id IS NOT NULL
-  FROM room_members m JOIN players p ON p.id=m.player_id LEFT JOIN bot_players b ON b.player_id=p.id WHERE m.room_id=? ORDER BY m.seat_number`, id)
+	rows, err := q.QueryContext(ctx, `SELECT p.id,p.display_name,m.seat_number,m.team_number,m.is_ready,m.connection_id,m.reconnect_by,m.rematch,m.joined_at,b.player_id IS NOT NULL,COALESCE(a.avatar_id,'auto')
+  FROM room_members m JOIN players p ON p.id=m.player_id LEFT JOIN bot_players b ON b.player_id=p.id LEFT JOIN player_avatars a ON a.player_id=p.id WHERE m.room_id=? ORDER BY m.seat_number`, id)
 	if err != nil {
 		return nil, err
 	}
@@ -178,7 +178,7 @@ func loadRoom(ctx context.Context, q queryer, id string, lock bool) (*room, erro
 	for rows.Next() {
 		var m member
 		var conn sql.NullString
-		if err = rows.Scan(&m.ID, &m.Name, &m.Seat, &m.Team, &m.Ready, &conn, &m.ReconnectBy, &m.Rematch, &m.Joined, &m.Bot); err != nil {
+		if err = rows.Scan(&m.ID, &m.Name, &m.Seat, &m.Team, &m.Ready, &conn, &m.ReconnectBy, &m.Rematch, &m.Joined, &m.Bot, &m.Avatar); err != nil {
 			return nil, err
 		}
 		m.Connection, m.Connected = conn.String, conn.Valid || m.Bot
@@ -363,9 +363,9 @@ func saveMatch(ctx context.Context, tx *sql.Tx, r *room, created bool, events []
 
 func matchPlayers(ctx context.Context, q queryer, id string, live bool, roomID string) ([]MemberView, error) {
 	rows, err := q.QueryContext(ctx, `SELECT gp.player_id,gp.display_name,gp.seat_number,gp.team_number,
-  COALESCE(m.is_ready,0),m.player_id IS NOT NULL AND (m.connection_id IS NOT NULL OR b.player_id IS NOT NULL),COALESCE(m.rematch,0),b.player_id IS NOT NULL
+  COALESCE(m.is_ready,0),m.player_id IS NOT NULL AND (m.connection_id IS NOT NULL OR b.player_id IS NOT NULL),COALESCE(m.rematch,0),b.player_id IS NOT NULL,COALESCE(a.avatar_id,'auto')
   FROM game_players gp LEFT JOIN room_members m ON m.player_id=gp.player_id AND m.room_id=? AND ?
-  LEFT JOIN bot_players b ON b.player_id=gp.player_id
+  LEFT JOIN bot_players b ON b.player_id=gp.player_id LEFT JOIN player_avatars a ON a.player_id=gp.player_id
   WHERE gp.game_id=? ORDER BY gp.seat_number`, roomID, live, id)
 	if err != nil {
 		return nil, err
@@ -374,7 +374,7 @@ func matchPlayers(ctx context.Context, q queryer, id string, live bool, roomID s
 	out := []MemberView{}
 	for rows.Next() {
 		var p MemberView
-		if err = rows.Scan(&p.ID, &p.Name, &p.Seat, &p.Team, &p.Ready, &p.Connected, &p.Rematch, &p.Bot); err != nil {
+		if err = rows.Scan(&p.ID, &p.Name, &p.Seat, &p.Team, &p.Ready, &p.Connected, &p.Rematch, &p.Bot, &p.Avatar); err != nil {
 			return nil, err
 		}
 		out = append(out, p)

@@ -67,7 +67,7 @@ export function Lobby({ room, home }: { room: Room; home: () => void }) {
         const place = relativeSeat(self?.seat ?? 0, seat)
         return <m.div key={member?.player_id ?? seat} layout="position" initial={{ opacity: 0, scale: .92 }} animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: .24 }} data-seat={seat} className={`lobby-seat lobby-${place} ${member ? '' : 'is-empty'} ${member?.bot ? 'lobby-bot' : ''}`}>
-          <Avatar name={member?.display_name ?? '·'} />
+          <Avatar name={member?.display_name ?? '·'} avatarId={member?.avatar_id} />
           <div className="seat-details">
             <strong title={member?.display_name}>{member?.display_name ?? tr('Open seat')}{member?.bot && <span className="bot-tag">BOT</span>}</strong>
             <small>{tr('Team')} {seat % 2 === 0 ? 'A' : 'B'}{member?.player_id === room.host_player_id ? tr(' · Host') : ''}</small>

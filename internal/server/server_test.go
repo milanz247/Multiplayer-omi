@@ -56,7 +56,7 @@ func fixture(t *testing.T) (*Server, *room, time.Time) {
 	now := time.Now().UTC()
 	r := &room{ID: uuid(), Host: "A", Status: ready, Settings: game.Settings{Target: 5, TieBonus: "accumulate"}, Expires: now.Add(time.Minute)}
 	for i, id := range []string{"A", "B", "C", "D"} {
-		r.Members = append(r.Members, member{MemberView: MemberView{profile: profile{id, id}, Seat: i, Team: i % 2, Connected: true, Ready: true}, Connection: id})
+		r.Members = append(r.Members, member{MemberView: MemberView{profile: profile{ID: id, Name: id}, Seat: i, Team: i % 2, Connected: true, Ready: true}, Connection: id})
 	}
 	if _, err := s.start(r, now); err != nil {
 		t.Fatal(err)
@@ -173,5 +173,18 @@ func TestLobbyPermissionsAndSeatInvariants(t *testing.T) {
 	}
 	if s.remove(r, r.index("A"), now) == nil || r.Host == "A" {
 		t.Fatal("host was not transferred")
+	}
+}
+
+func TestAvatarValidation(t *testing.T) {
+	for _, id := range []string{"auto", "portrait-01", "portrait-09", "portrait-10", "portrait-16"} {
+		if !validAvatar(id) {
+			t.Errorf("rejected valid avatar %q", id)
+		}
+	}
+	for _, id := range []string{"", "portrait-00", "portrait-17", "portrait-1", "portrait-+1", "https://example.com/a.svg", "data:image/svg+xml"} {
+		if validAvatar(id) {
+			t.Errorf("accepted invalid avatar %q", id)
+		}
 	}
 }

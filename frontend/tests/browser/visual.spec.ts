@@ -218,3 +218,26 @@ test('silent socket is replaced without an operating-system offline event', asyn
   await expect(page.locator('.hand-button:enabled')).toHaveCount(8)
   expect(await page.evaluate(() => navigator.onLine)).toBe(true)
 })
+
+test('mobile profile allows name and avatar selection and saves both', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  await visualFixture(page, 'home', 0)
+  let submitted: unknown
+  await page.route('**/api/v1/players/me', async route => {
+    submitted = route.request().postDataJSON()
+    return route.fulfill({ json: { data: { ...players[0], display_name: 'Milan', avatar_id: 'portrait-08' } } })
+  })
+  await page.locator('.profile-trigger').click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('button', { name: 'Portrait 08' })).toBeVisible()
+  await dialog.getByLabel('Display name').fill('Milan')
+  await dialog.getByRole('button', { name: 'Portrait 08' }).click()
+  await expect(dialog.getByRole('button', { name: 'Portrait 08' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(dialog.locator('.profile-preview .avatar')).toHaveAttribute('data-avatar-id', 'portrait-08')
+  await dialog.getByRole('button', { name: 'Save profile' }).click()
+  await expect(dialog).not.toBeVisible()
+  expect(submitted).toEqual({ display_name: 'Milan', avatar_id: 'portrait-08' })
+  await expect(page.locator('.profile-trigger')).toContainText('Milan')
+  await expect(page.locator('.profile-trigger .avatar')).toHaveAttribute('data-avatar-id', 'portrait-08')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy()
+})

@@ -13,8 +13,8 @@ export { Card, cardName, suits } from './deck'
 export function Mark({ alone = false }: { alone?: boolean }) {
   return <span className="wordmark"><span className="brand-icon" aria-hidden="true">♠</span>{!alone && 'OMI'}</span>
 }
-export function Avatar({ name }: { name: string }) {
-  return <span className="avatar" aria-hidden="true">{name === '·' ? '+' : <Portrait name={name} />}</span>
+export function Avatar({ name, avatarId }: { name: string; avatarId?: string }) {
+  return <span className="avatar" data-avatar-id={avatarId ?? "auto"} aria-hidden="true">{name === '·' ? '+' : <Portrait name={name} avatarId={avatarId} />}</span>
 }
 export function Dialog({ title, children, close, dismissOnBackdrop = true }: { title: string; children: ReactNode; close: () => void; dismissOnBackdrop?: boolean }) {
   const node = useRef<HTMLDialogElement>(null)

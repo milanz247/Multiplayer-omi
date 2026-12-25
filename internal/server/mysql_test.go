@@ -968,3 +968,61 @@ func TestMySQLDuoRoomBots(t *testing.T) {
 		t.Fatal("bot roster not preserved")
 	}
 }
+
+func TestMySQLPlayerProfiles(t *testing.T) {
+	s := mysqlTest(t)
+	host, friend := s.player(t), s.player(t)
+	host.connect()
+	friend.connect()
+	var made struct {
+		Room RoomView `json:"room"`
+	}
+	host.http("POST", "/rooms", map[string]string{"mode": "duo"}, 201, &made)
+	friend.http("POST", "/rooms/join", joinBody{Code: made.Room.Code}, 200, nil)
+	path := "/rooms/" + made.Room.ID
+	var before RoomView
+	friend.http("GET", path, nil, 200, &before)
+	var updated profile
+	host.http("PATCH", "/players/me", map[string]string{"display_name": "Milan", "avatar_id": "portrait-08"}, 200, &updated)
+	if updated.ID != host.auth.Player.ID || updated.Name != "Milan" || updated.Avatar != "portrait-08" {
+		t.Fatalf("unexpected profile: %+v", updated)
+	}
+	e := friend.wait(func(e event) bool {
+		return e.Type == "room.updated" && e.Room == made.Room.ID && e.RoomVersion > before.Version
+	})
+	var live RoomView
+	data, _ := json.Marshal(e.Payload)
+	if err := json.Unmarshal(data, &live); err != nil {
+		t.Fatal(err)
+	}
+	check := func(room RoomView, name string) {
+		t.Helper()
+		for _, m := range room.Members {
+			if m.ID == host.auth.Player.ID && m.Name == name && m.Avatar == "portrait-08" {
+				return
+			}
+		}
+		t.Fatal("room did not receive saved profile")
+	}
+	check(live, "Milan")
+	host.http("PATCH", "/players/me", map[string]string{"display_name": "Bad", "avatar_id": "https://example.com/image"}, 400, nil)
+	host.http("PATCH", "/players/me", map[string]string{"display_name": "Milan New"}, 200, &updated)
+	if updated.Avatar != "portrait-08" {
+		t.Fatal("name-only update lost avatar")
+	}
+	friend.http("GET", path, nil, 200, &live)
+	check(live, "Milan New")
+	host.http("GET", "/players/me", nil, 200, &updated)
+	if updated.Name != "Milan New" || updated.Avatar != "portrait-08" {
+		t.Fatal("persisted profile mismatch")
+	}
+	for _, p := range []*simulatedPlayer{host, friend} {
+		p.http("POST", path+"/ready", map[string]bool{"ready": true}, 200, nil)
+	}
+	host.http("POST", path+"/start", nil, 200, nil)
+	host.http("PATCH", "/players/me", map[string]string{"display_name": "During match", "avatar_id": "auto"}, 409, nil)
+	host.http("POST", "/auth/refresh", map[string]string{"refresh_token": host.auth.Refresh}, 200, &host.auth)
+	if host.auth.Player.Name != "Milan New" || host.auth.Player.Avatar != "portrait-08" {
+		t.Fatal("refresh did not preserve profile")
+	}
+}

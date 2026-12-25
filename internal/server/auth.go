@@ -51,8 +51,9 @@ type identity struct {
 }
 
 type profile struct {
-	ID   string `json:"player_id"`
-	Name string `json:"display_name"`
+	ID     string `json:"player_id"`
+	Name   string `json:"display_name"`
+	Avatar string `json:"avatar_id,omitempty"`
 }
 
 type credentials struct {
@@ -92,7 +93,7 @@ func (s *Server) guest(ctx context.Context, input string) (credentials, error) {
 	}
 	defer tx.Rollback()
 	now := time.Now().UTC()
-	out := s.newCredentials(profile{uuid(), name}, now)
+	out := s.newCredentials(profile{ID: uuid(), Name: name, Avatar: "auto"}, now)
 	if _, err = tx.ExecContext(ctx, "INSERT INTO players VALUES (?,?,?,?,?)", out.Player.ID, name, now, now, now); err != nil {
 		return credentials{}, err
 	}
@@ -115,8 +116,8 @@ func (s *Server) refresh(ctx context.Context, refresh string) (credentials, erro
 	defer tx.Rollback()
 	var id string
 	var p profile
-	err = tx.QueryRowContext(ctx, `SELECT s.id,p.id,p.display_name FROM sessions s JOIN players p ON p.id=s.player_id
-  WHERE s.refresh_hash=? AND s.revoked_at IS NULL AND s.expires_at>UTC_TIMESTAMP(6) FOR UPDATE`, digest(refresh)).Scan(&id, &p.ID, &p.Name)
+	err = tx.QueryRowContext(ctx, `SELECT s.id,p.id,p.display_name,COALESCE(a.avatar_id,'auto') FROM sessions s JOIN players p ON p.id=s.player_id LEFT JOIN player_avatars a ON a.player_id=p.id
+  WHERE s.refresh_hash=? AND s.revoked_at IS NULL AND s.expires_at>UTC_TIMESTAMP(6) FOR UPDATE`, digest(refresh)).Scan(&id, &p.ID, &p.Name, &p.Avatar)
 	if err != nil {
 		return credentials{}, authError(err)
 	}
@@ -202,15 +203,82 @@ func (s *Server) activeSession(ctx context.Context, i identity) error {
 
 func (s *Server) player(ctx context.Context, id string) (profile, error) {
 	p := profile{ID: id}
-	err := s.db.QueryRowContext(ctx, "SELECT display_name FROM players WHERE id=?", id).Scan(&p.Name)
+	err := s.db.QueryRowContext(ctx, "SELECT p.display_name,COALESCE(a.avatar_id,'auto') FROM players p LEFT JOIN player_avatars a ON a.player_id=p.id WHERE p.id=?", id).Scan(&p.Name, &p.Avatar)
 	return p, err
 }
 
-func (s *Server) updatePlayer(ctx context.Context, id, name string) (profile, error) {
+// Only bundled, predefined portraits are accepted; no remote image URLs or uploads.
+func validAvatar(id string) bool {
+	if id == "auto" {
+		return true
+	}
+	if len(id) != len("portrait-01") || !strings.HasPrefix(id, "portrait-") {
+		return false
+	}
+	return (id[9] == '0' && id[10] >= '1' && id[10] <= '9') ||
+		(id[9] == '1' && id[10] >= '0' && id[10] <= '6')
+}
+
+func (s *Server) updatePlayer(ctx context.Context, id, name string, avatar *string) (profile, error) {
 	name, err := normalizeName(name)
 	if err != nil {
 		return profile{}, err
 	}
-	_, err = s.db.ExecContext(ctx, "UPDATE players SET display_name=?,updated_at=UTC_TIMESTAMP(6),last_seen_at=UTC_TIMESTAMP(6) WHERE id=?", name, id)
-	return profile{id, name}, err
+	if avatar != nil && !validAvatar(*avatar) {
+		return profile{}, invalid("invalid_avatar")
+	}
+	unlock := s.playerLocks.lock(id)
+	defer unlock()
+	roomID, err := s.currentID(ctx, id)
+	if err != nil && !errors.Is(err, missing) {
+		return profile{}, err
+	}
+	if roomID != "" {
+		unlockRoom := s.roomLocks.lock(roomID)
+		defer unlockRoom()
+	}
+	var out profile
+	var changed *room
+	err = s.roomTransaction(ctx, "profile.update", func(tx *sql.Tx) error {
+		changed = nil
+		var r *room
+		if roomID != "" {
+			var loadErr error
+			r, loadErr = loadRoom(ctx, tx, roomID, true)
+			if loadErr != nil {
+				return loadErr
+			}
+			if r.index(id) >= 0 && r.Status == inProgress {
+				return conflict("profile_locked_during_match")
+			}
+		}
+		if _, err := tx.ExecContext(ctx, "UPDATE players SET display_name=?,updated_at=UTC_TIMESTAMP(6),last_seen_at=UTC_TIMESTAMP(6) WHERE id=?", name, id); err != nil {
+			return err
+		}
+		if avatar != nil {
+			if _, err := tx.ExecContext(ctx, "INSERT INTO player_avatars (player_id,avatar_id) VALUES (?,?) ON DUPLICATE KEY UPDATE avatar_id=?", id, *avatar, *avatar); err != nil {
+				return err
+			}
+		}
+		out = profile{ID: id, Name: name}
+		if err := tx.QueryRowContext(ctx, "SELECT COALESCE(a.avatar_id,'auto') FROM players p LEFT JOIN player_avatars a ON a.player_id=p.id WHERE p.id=?", id).Scan(&out.Avatar); err != nil {
+			return err
+		}
+		if r != nil {
+			if index := r.index(id); index >= 0 {
+				r.Members[index].profile = out
+				r.Version++
+				r.Updated = time.Now().UTC()
+				if err := saveRoom(ctx, tx, r, false); err != nil {
+					return err
+				}
+				changed = r
+			}
+		}
+		return nil
+	})
+	if err == nil && changed != nil {
+		s.publish(changed, nil, nil)
+	}
+	return out, err
 }

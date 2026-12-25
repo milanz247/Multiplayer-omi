@@ -47,9 +47,11 @@ export function Appearance() {
   </fieldset>
 }
 
-export function Portrait({name}: {name:string}) {
+export function Portrait({name, avatarId}: {name:string; avatarId?:string}) {
   let n = 7
   for (const c of name) n = (n*31 + c.charCodeAt(0)) >>> 0
+  const preset = /^portrait-(0[1-9]|1[0-6])$/.exec(avatarId ?? '')
+  if (preset) n = Math.imul(Number(preset[1]), 0x9e3779b1) >>> 0
   const skin = ['#f3bb84','#cf8959','#a75e42','#e6a06d'][n%4]
   const hair = ['#241c27','#422432','#201c19'][(n>>3&15)%3]
   const shirt = ['#ffb04e','#77c9f7','#fa8197','#69e2bf'][(n>>5)&3]

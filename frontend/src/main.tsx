@@ -2,14 +2,15 @@ import { tr, sinhala, switchLanguage } from './lang'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { LazyMotion, MotionConfig } from 'motion/react'
-import { ApiError, explain, logout, rename, service } from './api'
+import { ApiError, explain, logout, service } from './api'
 import { Home, Splash } from './home'
 import { Lobby } from './lobby'
 import * as p from './protocol'
 import { usePwa } from './pwa'
 import { begin, notify, recent, restart, synchronize, useStateSlice } from './state'
-import { Avatar, Dialog, ErrorLine, Icon, NameForm, SoundButton, SoundSettings, useAction } from './ui'
+import { Avatar, Dialog, ErrorLine, Icon, SoundButton, SoundSettings, useAction } from './ui'
 import { listenForSoundGesture } from './sound'
+import { ProfileEditor } from './profile'
 import './style.css'
 
 const motionFeatures = () => import('motion/react').then(mod => mod.domMax)
@@ -120,6 +121,7 @@ function App() {
   const game = useStateSlice(s => s.game)
   const notice = useStateSlice(s => s.notice)
   const [settings, showSettings] = useState(false)
+  const [profileOpen, showProfile] = useState(false)
   const [install, showInstall] = useState(false)
   const [update, showUpdate] = useState(false)
   const [invite] = useState(() => {
@@ -149,7 +151,8 @@ function App() {
           {player && <>
             <span className={`connection connection-${network}`} role="status"><i />{network === 'online' ? tr('Connected') : network === 'offline' ? tr('Offline') : network === 'replaced' ? tr('Session moved') : tr('Connecting')}</span>
             {(!table || !playing) && <button className="text-button history-nav" onClick={() => openHistory()}>{tr('History')}</button>}
-            <button className="settings-button" onClick={() => showSettings(true)} aria-label={tr('Settings')}><Avatar name={player.display_name} /><Icon name="settings" /></button>
+            <button className="settings-button profile-header" onClick={() => showProfile(true)} aria-label={tr('Edit profile')}><Avatar name={player.display_name} avatarId={player.avatar_id}/></button>
+            <button className="settings-button" onClick={() => showSettings(true)} aria-label={tr('Settings')}><Icon name="settings" /></button>
           </>}
           <SoundButton />
           {!pwa.installed && !playing && (table || historyPath) && <button className="text-button install-nav" onClick={() => showInstall(true)}>{tr('Install app')}</button>}
@@ -161,14 +164,14 @@ function App() {
       {pwa.update && <div className="update-banner">
         <button className="text-button" onClick={() => playing ? showUpdate(true) : pwa.activate()}>{tr('Update available')}</button>
       </div>}
-      {practice ? <Suspense fallback={<main className="shell loading" role="status">{tr('Loading table…')}</main>}><PracticePage home={home} name={player?.display_name} /></Suspense> : table && room ? room.game_id ?
+      {practice ? <Suspense fallback={<main className="shell loading" role="status">{tr('Loading table…')}</main>}><PracticePage home={home} name={player?.display_name} avatarId={player?.avatar_id} /></Suspense> : table && room ? room.game_id ?
         game ? <Suspense fallback={<main className="shell loading" role="status">{tr('Loading table…')}</main>}><Table key={game.game_id} room={room} game={game} home={home} history={() => openHistory(game.game_id)} /></Suspense> :
           <main className="shell loading"><p role="status">{tr('Restoring the table…')}</p><button className="button secondary" onClick={() => void action.run(synchronize)}>{tr('Retry')}</button><ErrorLine error={action.error} /></main>
         : <Lobby key={room.room_id} room={room} home={home} />
         : historyPath && player ? <MatchHistory key={path} id={historyPath[1]} back={room ? openTable : home} open={openHistory} />
-          : <Home key={player?.player_id ?? 'guest'} invite={invite} openTable={openTable} openPractice={()=>go('/practice')} installApp={pwa.installed ? undefined : () => showInstall(true)} />}
+          : <Home key={player?.player_id ?? 'guest'} invite={invite} openTable={openTable} openPractice={()=>go('/practice')} openProfile={()=>showProfile(true)} installApp={pwa.installed ? undefined : () => showInstall(true)} />}
       {settings && player && <Dialog title={tr('Player settings')} close={() => showSettings(false)}>
-        <NameForm initial={player.display_name} action={async name => { await rename(name); showSettings(false) }} label={tr('Save display name')} />
+        <button className="button secondary full" onClick={() => { showSettings(false); showProfile(true) }}>{tr('Edit profile')}</button>
         <SoundSettings />
         <div className="settings-links"><button className="text-button" onClick={() => { showSettings(false); openHistory() }}>{tr('Match history')}</button>
           {!pwa.installed && <button className="text-button" onClick={() => { showSettings(false); showInstall(true) }}>{tr('Install app')}</button>}
@@ -177,6 +180,7 @@ function App() {
             showSettings(false); home()
           })}>{tr('Sign out')}</button></div>
       </Dialog>}
+      {profileOpen && player && <Dialog title={tr('Edit profile')} close={() => showProfile(false)} dismissOnBackdrop={false}><ProfileEditor player={player} locked={room?.status === 'IN_PROGRESS'} close={() => showProfile(false)}/></Dialog>}
       {install && <Dialog title={tr('Install OMI')} close={() => showInstall(false)}>
         {pwa.canPrompt && !pwa.appleMobile ? <button className="button primary" onClick={() => void pwa.install().then(() => showInstall(false)).catch(() => notify(sinhala ? "ස්ථාපනය සඳහා බ්‍රවුසර මෙනුව භාවිත කරන්න." : "Use your browser menu to install OMI."))}>{tr('Install on this device')}</button> :
           <InstallGuide appleMobile={pwa.appleMobile}/>}

@@ -11,7 +11,7 @@ const messages: Record<string, string> = {
   unauthorized: 'Your session has expired. Enter a name to play again.', forbidden: 'You do not have permission to perform that action.',
   origin_not_allowed: 'The server does not allow this web address. Check the address you opened.',
   stale_state: 'The table changed. Your hand has been refreshed.', deadline_elapsed: 'The turn deadline has passed.',
-  network: 'The server could not be reached.', invalid_display_name: 'Enter a name between 1 and 40 characters.',
+  network: 'The server could not be reached.', invalid_display_name: 'Enter a name between 1 and 40 characters.', invalid_avatar: 'Choose an available avatar.', profile_locked_during_match: 'Finish the current match before editing your profile.',
   rate_limited: 'Too many requests. Try again shortly.', unavailable: 'The server is temporarily unavailable.',
   uncertain: 'The result is unknown. The table has been refreshed before you can act again.',
   wrong_phase: 'That action is unavailable at this stage.', out_of_turn: 'Wait for your turn.',
@@ -126,8 +126,8 @@ export async function logout() {
     if (auth && navigator.onLine) await api('/auth/logout', z.object({}), { method: 'POST' })
   } finally { forgetSession() }
 }
-export async function rename(display_name: string) {
-  const result = await api('/players/me', p.profile, { method: 'PATCH', body: { display_name } })
+export async function updateProfile(display_name: string, avatar_id: string) {
+  const result = await api('/players/me', p.profile, { method: 'PATCH', body: { display_name, avatar_id } })
   if (auth?.player.player_id === result.player_id) setAuth({ ...auth, player: result })
 }
 async function mutation<T>(path: string, schema: z.ZodType<T>, options: Options) {

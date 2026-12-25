@@ -909,3 +909,24 @@ dialog::backdrop { background: #09130ec9; }
 
 .game-latency { display: block; font-size: .65rem; line-height: 1.2; color: #c9e2b6; font-variant-numeric: tabular-nums; }
 .game-latency.latency-slow { color: #ffd28a; }
+
+/* Profile preferences: compact editor, accessible portraits, stable mobile layout. */
+.app .profile-trigger { background:transparent; border:0; color:inherit; padding:4px 6px; min-height:44px; max-width:100%; border-radius:12px; text-align:left; cursor:pointer }
+.profile-trigger strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width: 30vw }
+.profile-trigger .ui-icon { width:15px; height:15px; flex-shrink:0 }
+.app .profile-header { min-width:36px; justify-content:center }
+.profile-editor { display:grid; gap:14px; min-width:0 }
+.profile-preview { display:grid; justify-items:center; gap:7px; text-align:center; overflow-wrap:anywhere }
+.app .profile-preview .avatar { width:86px; height:86px; border:2px solid var(--lime); box-shadow:0 4px 24px #0003 }
+.profile-editor fieldset { min-width:0; display:grid; gap:10px; border:0; padding:0; margin:0 }
+.profile-auto,.avatar-choice { color:inherit; background:#ffffff0a; border:1px solid #ffffff28; border-radius:12px; cursor:pointer; min-height:44px }
+.profile-auto { display:flex; align-items:center; gap:10px; padding:6px 10px; text-align:left }
+.profile-auto span:last-child:not(:first-child) { margin-left:auto }
+.app .profile-auto .avatar { width:34px; height:34px; flex-shrink:0 }
+.avatar-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px }
+.avatar-choice { position:relative; padding:7px; display:grid; place-items:center; aspect-ratio:1.15 }
+.app .avatar-choice .avatar { width:min(100%,57px); height:auto; aspect-ratio:1 }
+.avatar-choice[aria-pressed=true],.profile-auto[aria-pressed=true] { border-color:var(--lime); box-shadow:inset 0 0 0 1px var(--lime); background:#ffffff16 }
+.avatar-check { position:absolute; bottom:4px; right:4px; width:18px; height:18px; border-radius:50%; display:grid; place-items:center; font-size:12px; font-weight:800; background:var(--lime); color:#102218 }
+.profile-editor button:focus-visible,.profile-trigger:focus-visible { outline:2px solid var(--lime); outline-offset:2px }
+@media(max-height:650px){.app .profile-preview .avatar{width:60px;height:60px}.avatar-choice{aspect-ratio:1.4;padding:5px}.app .avatar-choice .avatar{max-width:44px}}

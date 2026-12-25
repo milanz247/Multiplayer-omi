@@ -8,7 +8,7 @@ Base URL `https://omi.example.com/api/v1`. Use `http://127.0.0.1:8080/api/v1` lo
 | POST | `/auth/refresh` | `{"refresh_token":"<refresh_token>"}`, returns rotated credentials |
 | POST | `/auth/logout` | Revoke session |
 | GET | `/players/me` | Get own player profile |
-| PATCH | `/players/me` | `{"display_name":"Nimali"}` |
+| PATCH | `/players/me` | `{"display_name":"Nimali","avatar_id":"portrait-08"}` |
 | POST | `/rooms` | Optional `{"mode":"duo","settings":{"target_tokens":5,"tie_bonus":"single"}}`, returns action and room, 201 |
 | POST | `/rooms/join` | `{"room_code":"034921"}`, returns action and room |
 | GET | `/rooms/current` | Current room |
@@ -46,3 +46,5 @@ A conflict response contains a stable code and a server correlation identifier:
 Handle 400 (invalid input), 401 (authentication), 403 (permissions or `origin_not_allowed`), 404 (missing or inaccessible resource), 409 (state conflict), 413 (oversized), 415 (wrong media type), 429 (rate limited), 500 (unexpected failure) and 503 (unavailable). See the [OpenAPI contract](openapi.yaml) for schemas. The [curl collection](../scripts/api-collection.sh) exercises guest login, room creation, views, ticket issuance and cleanup.
 
 In a `duo` room two bot seats are reserved automatically. The room mode is immutable; `classic` is the default. Each member has a `bot` flag. Bots have no client credentials, no socket and no voice channel; only two humans vote for a rematch.
+
+Profile avatars are bundled presets (`auto` or `portrait-01` through `portrait-16`). Omitting `avatar_id` preserves the previous choice. Changes are persisted and broadcast to the waiting room. Profile editing returns 409 during an active match; completed-match names remain historical.

@@ -130,7 +130,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Name'
+              $ref: '#/components/schemas/ProfileUpdate'
   /api/v1/rooms:
     post:
       operationId: createRoom
@@ -776,6 +776,20 @@ components:
       in: query
       name: ticket
   schemas:
+    AvatarID:
+      type: string
+      pattern: '^(auto|portrait-(0[1-9]|1[0-6]))$'
+    ProfileUpdate:
+      type: object
+      properties:
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 40
+        avatar_id:
+          $ref: '#/components/schemas/AvatarID'
+      required:
+      - display_name
     Profile:
       type: object
       properties:
@@ -784,6 +798,8 @@ components:
           type: string
           minLength: 1
           maxLength: 40
+        avatar_id:
+          $ref: '#/components/schemas/AvatarID'
       required:
       - player_id
       - display_name
@@ -904,6 +920,8 @@ components:
         bot:
           type: boolean
           description: Server-controlled seat; never has a client session.
+        avatar_id:
+          $ref: '#/components/schemas/AvatarID'
       required:
       - player_id
       - display_name

@@ -9,17 +9,17 @@ import { Card, Dialog, FieldSettings, Icon, Mark, SoundButton, SoundSettings, su
 import { playSound, stopSounds } from './sound'
 import { KapothiCelebration, isKapothi, useTurnHaptic, vibrateFeedback } from './gameplay-ux'
 
-function players(name?:string):Game['players'] {
+function players(name?:string, avatarId?:string):Game['players'] {
   return [name || tr('You'), say('Nimal','නිමල්'), say('Amali','අමාලි'), say('Kasun','කසුන්')].map((display_name,seat)=>({
-    player_id:'practice-'+seat,display_name,seat,team:seat%2 as 0|1,ready:true,connected:true,rematch_accepted:false,
+    player_id:'practice-'+seat,display_name,avatar_id:seat===0?avatarId:undefined,seat,team:seat%2 as 0|1,ready:true,connected:true,rematch_accepted:false,
   }))
 }
-export function PracticePage({home,name}:{home:()=>void;name?:string}) {
+export function PracticePage({home,name,avatarId}:{home:()=>void;name?:string;avatarId?:string}) {
   const [settings,setSettings]=useState<Settings>({target_tokens:5,tie_bonus:'accumulate'})
   const [match,setMatch]=useState<Practice>()
   const [menu,setMenu]=useState<'settings'|'leave'|'last'>()
   const reduced=useReducedMotion()
-  const people=players(name)
+  const people=players(name,avatarId)
   const trickRef=useTrickCollection(match?.phase==='collecting'?match.winner??undefined:undefined)
   const kapothi=match?.summary && isKapothi(match.tricks,match.summary.winner) ? {won:match.summary.winner===0,tokens:match.summary.tokens} : undefined
   useTurnHaptic(match && match.turn===0 && ['trump','playing'].includes(match.phase) ? `practice:${match.handNumber}:${match.trickNumber}:${match.current.length}:${match.phase}` : undefined)

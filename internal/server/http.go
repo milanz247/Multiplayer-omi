@@ -53,11 +53,11 @@ func (s *Server) Handler() http.Handler {
 			r.Post("/auth/logout", s.respond(func(r *http.Request, i identity) (any, error) { return struct{}{}, s.logout(r.Context(), i) }))
 			r.Get("/players/me", s.respond(func(r *http.Request, i identity) (any, error) { return s.player(r.Context(), i.Player) }))
 			r.Patch("/players/me", s.respond(func(r *http.Request, i identity) (any, error) {
-				var body nameBody
+				var body profileBody
 				if err := readBody(r, &body, false); err != nil {
 					return nil, err
 				}
-				return s.updatePlayer(r.Context(), i.Player, body.Name)
+				return s.updatePlayer(r.Context(), i.Player, body.Name, body.Avatar)
 			}))
 			r.Post("/ws/ticket", s.respond(func(r *http.Request, i identity) (any, error) {
 				if !s.limits.allow("ticket:"+i.Player, 1, 10) {
@@ -296,6 +296,10 @@ func readBody(r *http.Request, dest any, optional bool) error {
 
 type nameBody struct {
 	Name string `json:"display_name"`
+}
+type profileBody struct {
+	Name   string  `json:"display_name"`
+	Avatar *string `json:"avatar_id,omitempty"`
 }
 type refreshBody struct {
 	Token string `json:"refresh_token"`
