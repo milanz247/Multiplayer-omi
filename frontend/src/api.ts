@@ -46,9 +46,9 @@ function setAuth(next: p.Credentials | null) {
   listeners.forEach(fn => fn(next))
 }
 
-type Options = { method?: 'POST' | 'PATCH' | 'DELETE'; body?: unknown; signal?: AbortSignal; key?: string }
+type Options = { method?: 'POST' | 'PATCH' | 'DELETE'; body?: unknown; signal?: AbortSignal; key?: string; timeoutMs?: number }
 async function call<T>(path: string, schema: z.ZodType<T>, options: Options = {}, bearer?: string): Promise<T> {
-  const timeout = AbortSignal.timeout(8500)
+  const timeout = AbortSignal.timeout(options.timeoutMs ?? 8500)
   const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout
   const headers = new Headers({ Accept: 'application/json' })
   if (bearer) headers.set('Authorization', `Bearer ${bearer}`)
@@ -145,7 +145,7 @@ export const service = {
   room: (id: string, signal?: AbortSignal) => api(roomPath(id), p.room, { signal }),
   snapshot: (id: string, signal?: AbortSignal) => api(gamePath(id) + '/state', p.game, { signal }),
   history: (id: string, since: number, signal?: AbortSignal) => api(gamePath(id) + `/history?since_version=${since}`, p.historyPage, { signal }),
-  ticket: (signal?: AbortSignal) => api('/ws/ticket', p.ticket, { method: 'POST', signal }),
+  ticket: (signal?: AbortSignal) => api('/ws/ticket', p.ticket, { method: 'POST', signal, timeoutMs: 3500 }),
   create: (settings: p.Settings, mode: p.RoomMode = 'classic') => mutation('/rooms', p.roomAction, { method: 'POST', body: { settings, mode } }),
   join: (room_code: string) => mutation('/rooms/join', p.roomAction, { method: 'POST', body: { room_code: p.roomCode.parse(room_code) } }),
   roomCommand: (id: string, path: '' | '/ready' | '/start' | '/leave' | '/teams/shuffle' | '/teams/assign' | '/kick', body?: unknown, method: Options['method'] = 'POST') =>

@@ -10,9 +10,9 @@ import { CountdownRing, KapothiCelebration, isKapothi, sortHand, useTurnHaptic, 
 import { say } from './garden'
 import { Avatar, Card, Dialog, ErrorLine, Icon, Mark, SoundButton, SoundSettings, cardName, suits, useAction } from './ui'
 
-const slideTime = 300
-const collectionDelay = 760
-const collectionTime = 310
+const slideTime = 190
+const collectionDelay = 360
+const collectionTime = 190
 const dealOrigins: Record<string, readonly [number, number]> = { left: [-62, 0], right: [62, 0], top: [0, -48], bottom: [0, 48] }
 const tableEase = [.2, .65, .26, 1] as const
 
@@ -110,7 +110,7 @@ export const Hand = memo(function Hand({ hand, legal, selected, disabled, choose
             <m.div className="hand-deal"
               initial={dealKey ? { x: dealFrom[0], y: dealFrom[1], scale: .68, rotate: -18 } : false}
               animate={{ y: 0, x: 0, scale: 1, rotate: 0 }}
-              transition={{ duration: .235, ease: tableEase, delay: dealKey ? dealDelay + (i % 4) * .052 : 0 }}>
+              transition={{ duration: .17, ease: tableEase, delay: dealKey ? dealDelay + (i % 4) * .03 : 0 }}>
               <div className="card-gesture" onPointerDown={event => begin(event, card)} onPointerMove={move}
                 onPointerUp={clearHold} onPointerCancel={clearHold} onPointerLeave={clearHold}
                 onContextMenu={event => { event.preventDefault(); clearHold(); swallowed.current = true; setPreview(card) }}
@@ -146,7 +146,7 @@ export const PlayerSeat = memo(function PlayerSeat({ player, place, count, turn,
           style={{ '--back-angle': `${(i - (count - 1) / 2) * 2}deg` } as CSSProperties}
           initial={deal ? { x: dealFrom[0], y: dealFrom[1], scale: .85 } : false}
           animate={{ x: 0, y: 0, scale: 1, rotate: 0 }}
-          transition={{ delay: deal ? (dealDelay ?? 0) + (i % 4) * .052 : 0, duration: .23, ease: tableEase }}>
+          transition={{ delay: deal ? (dealDelay ?? 0) + (i % 4) * .03 : 0, duration: .17, ease: tableEase }}>
           <Card />
         </m.span>)}
       </div><span className="card-count" aria-hidden="true">{count}</span>
@@ -247,6 +247,7 @@ export function Table({ game, room, home, history }: { game: p.Game; room: p.Roo
   const offset = useStateSlice(s => s.offset)
   const network = useStateSlice(s => s.network)
   const pending = useStateSlice(s => s.pending)
+  const latency = useStateSlice(s => s.latency)
   const reduced = useReducedMotion()
   const [selected, setSelected] = useState<string>()
   const [review, inspect] = useState(false)
@@ -271,7 +272,7 @@ export function Table({ game, room, home, history }: { game: p.Game; room: p.Roo
   const handOutcome = p.handDone.safeParse(summaryEvent?.payload)
   const kapothi = handOutcome.success && isKapothi(handOutcome.data.tricks_won, handOutcome.data.winning_team) ? { won: handOutcome.data.winning_team === local?.team, tokens: handOutcome.data.tokens_earned } : undefined
   useTurnHaptic(connected && local?.seat === currentSeat && ['PLAYING','SELECTING_TRUMP'].includes(current.phase) && game.turn_deadline ? `${game.game_id}:${game.turn_deadline}` : undefined)
-  const liveDeal = useBriefEvent(recentDeal, offset, 850)
+  const liveDeal = useBriefEvent(recentDeal, offset, 520)
   const shuffle = useBriefEvent(matchStart ?? (current.phase === 'SELECTING_TRUMP' ? recentDeal : undefined), offset, 460)
   useEffect(() => stopSounds, [game.game_id, connected])
   useEffect(() => {
@@ -285,7 +286,7 @@ export function Table({ game, room, home, history }: { game: p.Game; room: p.Roo
       playSound('land', playingEvent?.event_id, reduced ? 0 : slideTime - 24)
     }
     if (fresh(trickEvent)) playSound('collect', trickEvent?.event_id, reduced ? 0 : collectionDelay)
-    if (fresh(turnEvent) && local?.seat === currentSeat) playSound('turn', turnEvent?.event_id, playingEvent ? 410 : 0)
+    if (fresh(turnEvent) && local?.seat === currentSeat) playSound('turn', turnEvent?.event_id, playingEvent ? 200 : 0)
     if (fresh(trumpEvent)) playSound('select', trumpEvent?.event_id)
     if (fresh(matchEnd) && current.phase === 'MATCH_COMPLETED') playSound('finish', matchEnd?.event_id)
   }, [connected, current.phase, currentSeat, local?.seat, matchEnd, matchStart, offset, playingEvent, recentDeal, reduced, trickEvent, trumpEvent, turnEvent])
@@ -306,7 +307,7 @@ export function Table({ game, room, home, history }: { game: p.Game; room: p.Roo
     (dealOrigins[dealerPlace][0] - dealOrigins[recipient][0]) * .78,
     (dealOrigins[dealerPlace][1] - dealOrigins[recipient][1]) * .75,
   ]
-  const dealDelay = (seat: number) => dealApplies ? ((seat - dealing.data.first_seat + 4) % 4) * .145 : 0
+  const dealDelay = (seat: number) => dealApplies ? ((seat - dealing.data.first_seat + 4) % 4) * .085 : 0
   const previous = p.trickDone.safeParse(trickEvent?.payload)
   const summary = p.handDone.safeParse(summaryEvent?.payload)
   const visible = showWin ? won.data.plays : current.current_trick
@@ -324,9 +325,10 @@ export function Table({ game, room, home, history }: { game: p.Game; room: p.Roo
   const choose = (card: string) => {
     if (disabled || !game.private.legal_cards.includes(card)) return
     setSelected(card)
+    vibrateFeedback('card')
     const key = `${game.game_id}:${game.state_version}:${card}`
     void run(async () => {
-      try { await gameplay('game.card.play', { card_id: card }); playSound('select', key); vibrateFeedback('card') }
+      try { await gameplay('game.card.play', { card_id: card }); playSound('select', key) }
       finally { setSelected(undefined) }
     })
   }
@@ -337,6 +339,7 @@ export function Table({ game, room, home, history }: { game: p.Game; room: p.Roo
         <div className="trump-label">{current.trump_suit ?
           <><strong className={'HD'.includes(current.trump_suit) ? 'suit-red' : ''} aria-hidden="true">{suits[current.trump_suit].symbol}</strong>{tr(suits[current.trump_suit].name)}</>
           : tr('Trump pending')}</div>
+        {connected && latency !== null && <small className={`game-latency ${latency >= 250 ? "latency-slow" : ""}`} title={say("Server round-trip latency","සේවාදායක ප්‍රතිචාර කාලය")}>{latency} ms{latency >= 250 ? " · "+say("Slow","මන්දගාමී") : ""}</small>}
       </div>
       <Score mine={local.team} tokens={current.scores} tricks={current.tricks_won} target={current.settings.target_tokens} carry={current.tie_bonus} />
       <div className="game-right"><SoundButton /><button className="icon-button" aria-label={tr('Table menu')} onClick={() => setMenu('settings')}><Icon name="menu" /></button></div>
@@ -384,7 +387,7 @@ export function Table({ game, room, home, history }: { game: p.Game; room: p.Roo
         <PlayerSeat player={local} place="bottom" me count={0} turn={active && isTurn} winner={winnerSeat === local.seat} speaking={voice.snapshot.speaking.includes(local.player_id)} dealer={local.seat === current.dealer_seat}
           timing={isTurn ? turnTiming : undefined} />
         <PlayFeedback tone={!connected?'connection':paused?'paused':showWin?'winner':isTurn?'turn':'waiting'}>{network === 'replaced' ? <button className="text-button" onClick={restart}>{tr('Reconnect here')}</button> :
-          !connected ? tr('Reconnecting…') : paused ? tr('Play paused') : showWin ? winnerSeat===local.seat ? (sinhala?'ඔබ වටය දිනුවා':'You won the trick') :
+          !connected ? network === 'offline' ? say('Offline · reconnecting when online','අන්තර්ජාලය නැත · නැවත සම්බන්ධ වේ') : tr('Reconnecting…') : paused ? tr('Play paused') : showWin ? winnerSeat===local.seat ? (sinhala?'ඔබ වටය දිනුවා':'You won the trick') :
             `${game.players.find(ply=>ply.seat===winnerSeat)?.display_name ?? ''} ${sinhala?'වටය දිනුවා':'won the trick'}` :
           selected ? (sinhala?'කාඩ්පත දමමින්…':'Playing card…') : trump ? isTurn ? tr('Choose trump') : tr('Waiting for trump') :
           current.phase === 'PLAYING' && isTurn ? tr('Your turn') : activePlayer ? `${activePlayer.display_name} ${sinhala?'ගහනවා':'is playing'}` : tr('Your hand')}</PlayFeedback>

@@ -63,3 +63,14 @@ Server envelopes include `event_id`, UTC `server_time` and `payload`. Scoped eve
 For mutations, snapshots and public events can arrive before the acknowledgment. Repeat the original request ID and content if its result is uncertain. A duplicate returns the original receipt, while differing content for that ID returns `request_id_reused`. A new card or trump command with an old or future version returns `stale_state` and a snapshot. Apply newer snapshots immediately. Recover from a missing event, version gap, timeout or socket replacement by requesting the latest snapshot over WS or REST.
 
 Common gameplay errors include `out_of_turn`, `wrong_phase`, `must_follow_suit`, `card_not_owned`, `invalid_trump`, `inactive_game`, `deadline_elapsed`, `room_not_ready`, `room_full` and `connection_required`. The request envelope is limited to 8 KiB. Flooding or falling behind the outgoing queue can close the socket.
+
+### Reconnect synchronization barrier
+
+After `connection.established`, the server commits presence, queues the
+current room/game snapshots, then emits `connection.ready` (with the
+current room ID/version if seated; otherwise no room ID). Clients should
+wait for this marker before enabling gameplay controls or replaying an
+unacknowledged action. The marker is additive to protocol v1.
+A foreground client can measure RTT with the existing JSON ping/pong
+request ID and reopen with a fresh ticket if the application is unresponsive.
+Reconnect retries must preserve the original command request ID and payload.

@@ -21,7 +21,7 @@ classic. The unique membership and seat constraints still apply. The room's
 two bot identities are created atomically within its creation transaction and
 persist in match history. Bot seats have no credentials or socket ownership.
 
-The existing indexed deadline worker schedules bot turns (about 0.8 seconds,
+The existing indexed deadline worker schedules bot turns (about 0.3 seconds,
 longer for trick/deal animations) and commits moves through the same room
 lock and transaction used for human commands. Its due time survives a
 restart; overdue bot turns are actions, not human timeouts. Human disconnect
@@ -34,3 +34,23 @@ and a MySQL two-client protocol match with restart recovery, third-player
 rejection, real indexed scheduling, accelerated subsequent bot turns, and
 two-human rematch. Frontend practice mode and four-human matches remain
 available.
+
+## Faster online play and network handover
+
+Bot think time is 300 ms for ordinary moves, 650 ms after a trick, and
+750 ms after a deal. The indexed deadline worker polls every 100 ms (previously
+250 ms). These are server scheduling targets, not guaranteed internet RTTs.
+Card flight and trick collection animations are shortened and don't hold
+the next input. The active game displays measured WebSocket round-trip latency.
+
+The PWA probes its authenticated connection every three seconds during
+visible live gameplay (ten seconds outside a game). A missing pong after
+4.5 seconds triggers reconnect even if the operating system never sends
+an offline event. Network changes, foregrounding and online events also
+trigger a probe or reconnect. Fresh tickets are issued for each socket.
+The server emits connection.ready after durable presence and current
+snapshots have been queued. No repeated REST bootstrap requests are
+necessary in the normal case. Outstanding commands have a bounded
+20-second recovery window and are retransmitted with their original
+request ID; the server returns the existing durable receipt when committed.
+Existing server grace-period rules remain unchanged.

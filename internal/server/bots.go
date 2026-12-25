@@ -10,7 +10,9 @@ import (
 
 const duoMode = "duo"
 const classicMode = "classic"
-const botDelay = 800 * time.Millisecond
+const botDelay = 300 * time.Millisecond
+const botTrickDelay = 650 * time.Millisecond
+const botDealDelay = 750 * time.Millisecond
 
 func (r *room) mode() string {
 	if r.Mode == duoMode {
@@ -81,9 +83,9 @@ func (s *Server) scheduleTurn(r *room, now time.Time, events []game.Event) {
 		for _, e := range events {
 			switch e.Type {
 			case "game.trick.completed":
-				delay = max(delay, 1300*time.Millisecond)
+				delay = max(delay, botTrickDelay)
 			case "game.hand.completed", "game.hand.dealt":
-				delay = max(delay, 1500*time.Millisecond)
+				delay = max(delay, botDealDelay)
 			}
 		}
 	}

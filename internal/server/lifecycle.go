@@ -170,7 +170,7 @@ func (s *Server) ids(ctx context.Context, query string, args ...any) ([]string, 
 // Run handles only indexed due rows and caps work per pass. Availability
 // depends on durable absolute deadlines, with no goroutine or timer per room.
 func (s *Server) Run(ctx context.Context) {
-	ticker := time.NewTicker(250 * time.Millisecond)
+	ticker := time.NewTicker(100 * time.Millisecond)
 	defer ticker.Stop()
 	maintenance := time.NewTicker(time.Minute)
 	defer maintenance.Stop()
@@ -267,29 +267,38 @@ func (s *Server) reconcile(ctx context.Context) {
 }
 
 func (s *Server) roomView(ctx context.Context, player, id string) (RoomView, error) {
+	r, err := s.roomState(ctx, player, id)
+	if err != nil {
+		return RoomView{}, err
+	}
+	return r.view(), nil
+}
+
+// Load membership, room and match in one consistent read transaction.
+func (s *Server) roomState(ctx context.Context, player, id string) (*room, error) {
 	if id == "" {
 		current, err := s.currentID(ctx, player)
 		if err != nil {
-			return RoomView{}, err
+			return nil, err
 		}
 		id = current
 	}
 	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true, Isolation: sql.LevelRepeatableRead})
 	if err != nil {
-		return RoomView{}, databaseStep("room_view.begin", err)
+		return nil, databaseStep("room_view.begin", err)
 	}
 	defer tx.Rollback()
 	r, err := loadRoom(ctx, tx, id, false)
 	if err != nil {
-		return RoomView{}, databaseStep("room_view.load", err)
+		return nil, databaseStep("room_view.load", err)
 	}
 	if r.index(player) < 0 {
-		return RoomView{}, missing
+		return nil, missing
 	}
 	if r.Status != inProgress && !time.Now().Before(r.Expires) {
-		return RoomView{}, missing
+		return nil, missing
 	}
-	return r.view(), nil
+	return r, nil
 }
 
 func (s *Server) gameView(ctx context.Context, player, id string) (GameView, error) {

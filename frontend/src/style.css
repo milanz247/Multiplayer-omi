@@ -190,14 +190,14 @@ dialog::backdrop { background: #09130ec9; }
 .trick-bottom { left: 50%; bottom: 0; translate: -50% 0; rotate: 3deg; --from-x: 0px; --from-y: var(--reach-y); }
 .trick-right { right: 0; top: 50%; translate: 0 -50%; rotate: 6deg; --from-x: var(--reach-x); --from-y: 0px; }
 .trick-left { left: 0; top: 50%; translate: 0 -50%; rotate: -6deg; --from-x: calc(-1 * var(--reach-x)); --from-y: 0px; }
-.fly-card { animation: card-flight .3s cubic-bezier(.18,.64,.25,1) both; }
+.fly-card { animation: card-flight .19s cubic-bezier(.18,.64,.25,1) both; }
 @keyframes card-flight { from { transform: translate(var(--from-x), var(--from-y)) scale(.82); } to { transform: translate(0,0) scale(1); } }
 .winner-card .card { outline: 2px solid #f4d58e; outline-offset: 1px; }
 .collect-to-top { --to-x: 0px; --to-y: calc(-1 * var(--reach-y)); }
 .collect-to-bottom { --to-x: 0px; --to-y: var(--reach-y); }
 .collect-to-left { --to-x: calc(-1 * var(--reach-x)); --to-y: 0px; }
 .collect-to-right { --to-x: var(--reach-x); --to-y: 0px; }
-[class*="collect-to-"] .trick-card .card { animation: collect-trick .31s cubic-bezier(.49,.08,.6,.91) .76s both; }
+[class*="collect-to-"] .trick-card .card { animation: collect-trick .19s cubic-bezier(.49,.08,.6,.91) .36s both; }
 @keyframes collect-trick { 0% { transform: translate(0,0); opacity: 1; } 65% { transform: translate(calc(var(--from-x) * -.21), calc(var(--from-y) * -.26)) scale(.91); opacity: 1; } 100% { transform: translate(var(--to-x), var(--to-y)) scale(.60); opacity: 0; } }
 .trump-overlay { position: absolute; z-index: 3; top: 57%; left: 50%; translate: -50% -50%; }
 .trump-after-trick { top: 78%; }
@@ -906,3 +906,6 @@ dialog::backdrop { background: #09130ec9; }
 .bot-thinking {margin-inline-start:4px;color:var(--lime);letter-spacing:1px;animation:bot-thinking 1s ease-in-out infinite}
 @keyframes bot-thinking {50% {opacity:.38}}
 @media(prefers-reduced-motion:reduce) {.bot-thinking {animation:none}}
+
+.game-latency { display: block; font-size: .65rem; line-height: 1.2; color: #c9e2b6; font-variant-numeric: tabular-nums; }
+.game-latency.latency-slow { color: #ffd28a; }

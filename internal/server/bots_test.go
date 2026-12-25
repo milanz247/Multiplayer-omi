@@ -44,3 +44,28 @@ func TestDuoBotTurnsAndHumanHost(t *testing.T) {
 		t.Fatal("bot-only room left active")
 	}
 }
+
+func TestBotPacingKeepsHumanTurnDuration(t *testing.T) {
+	s, r, now := fixture(t)
+	r.Mode = duoMode
+	r.Members[2].Bot = true
+	r.Match.State.Turn = 2
+	for _, tc := range []struct {
+		kind string
+		want time.Duration
+	}{
+		{"game.card.played", botDelay},
+		{"game.trick.completed", botTrickDelay},
+		{"game.hand.dealt", botDealDelay},
+	} {
+		s.scheduleTurn(r, now, []game.Event{{Type: tc.kind}})
+		if got := r.Match.TurnDeadline.Sub(now); got != tc.want || got > 750*time.Millisecond {
+			t.Fatalf("%s: delay %v, want %v", tc.kind, got, tc.want)
+		}
+	}
+	r.Match.State.Turn = 0
+	s.scheduleTurn(r, now, nil)
+	if got := r.Match.TurnDeadline.Sub(now); got != s.cfg.Turn {
+		t.Fatalf("human turn duration changed: %v", got)
+	}
+}

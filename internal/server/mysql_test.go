@@ -170,6 +170,7 @@ func (p *simulatedPlayer) connect() string {
 	}
 	p.ws = conn
 	p.wait(func(e event) bool { return e.Type == "connection.established" })
+	p.wait(func(e event) bool { return e.Type == "connection.ready" })
 	return ticket.Ticket
 }
 
@@ -467,7 +468,7 @@ func TestMySQLMultiplayerRecovery(t *testing.T) {
 			p.connect()
 		}
 	}
-	// connection.established is sent before the durable presence update.
+	// connection.ready follows the durable presence update; use the latest committed version.
 	// Wait for all four registrations and use that committed game version.
 	state := waitHTTPPhase(t, players[0], started.Game, game.Playing, 4)
 	var recovered GameView
@@ -907,12 +908,15 @@ func TestMySQLDuoRoomBots(t *testing.T) {
 				t.Fatal("bot has no durable action deadline")
 			}
 			if botActions == 0 {
-				// First action goes through the real indexed deadline scanner.
-				if wait := time.Until(view.TurnDeadline.Add(40*time.Millisecond)); wait > 0 {
-					time.Sleep(wait)
-				}
-				s.app.sweep(context.Background())
+				// First bot move uses the actual production ticker and DB worker.
+				ctx, cancel := context.WithCancel(context.Background())
+				done := make(chan struct{})
+				go func() { defer close(done); s.app.Run(ctx) }()
 				version = view.Version + 1
+				host.snapshot(started.Game, version)
+				cancel()
+				<-done
+				t.Logf("bot move observed %s after its scheduled deadline", time.Since(*view.TurnDeadline))
 			} else {
 				// Accelerate subsequent clocks while using the identical locked
 				// transaction/scheduler path. No test-only production API.

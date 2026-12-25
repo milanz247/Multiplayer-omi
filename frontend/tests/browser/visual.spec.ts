@@ -1,4 +1,4 @@
-import { expect, test, type Page } from 'playwright/test'
+import { expect, test, type Page, type WebSocketRoute } from 'playwright/test'
 import type { Game, Room } from '../../src/protocol'
 
 const url = process.env.OMI_VISUAL_URL
@@ -15,7 +15,9 @@ const players = ['Nimali', 'Kavi', 'Amal', 'Devi'].map((display_name, seat) => (
 }))
 const hand = ['KS', 'QD', 'JC', '10H', '9S', '8D', '7H', 'AS']
 type Scene = 'guest' | 'home' | 'lobby' | 'first-deal' | 'trump' | 'hand' | 'played' | 'paused' | 'result'
-async function visualFixture(page: Page, scene: Scene, local: number) {
+type Wire = { type: string; request_id: string; payload: { card_id?: string } }
+type FixtureAction = (msg: Wire, ws: WebSocketRoute, state: Game, room: Room) => void | boolean
+async function visualFixture(page: Page, scene: Scene, local: number, action?: FixtureAction) {
   const me = players[local]
   const now = Date.now()
   const isMatch = !['guest', 'home', 'lobby'].includes(scene)
@@ -65,10 +67,23 @@ async function visualFixture(page: Page, scene: Scene, local: number) {
     }
     return route.fulfill({ status: 404, json: { error: { code: 'not_found' } } })
   })
+  let serial = 100
   if (scene !== 'guest') await page.routeWebSocket('**/api/v1/ws?ticket=*', ws => {
-    ws.send(JSON.stringify({ protocol_version: 1, type: 'connection.established', event_id: uid(99),
-      server_time: new Date().toISOString(), payload: { player_id: me.player_id,
-        access_expires_at: new Date(Date.now() + 900000).toISOString(), heartbeat_interval_ms: 15000 } }))
+    const emit = (type: string, payload: unknown, fields = {}) => ws.send(JSON.stringify({
+      protocol_version: 1, type, event_id: uid(serial++), server_time: new Date().toISOString(), payload, ...fields,
+    }))
+    emit('connection.established', { player_id: me.player_id,
+      access_expires_at: new Date(Date.now() + 900000).toISOString(), heartbeat_interval_ms: 15000 })
+    if (scene !== 'home') {
+      emit('room.updated', room, { room_id: roomId, room_version: room.room_version })
+      if (isMatch) emit('game.state.snapshot', state, { room_id: roomId, game_id: gameId, state_version: state.state_version })
+    }
+    emit('connection.ready', {}, scene === 'home' ? {} : { room_id: roomId, room_version: room.room_version })
+    ws.onMessage(raw => {
+      const msg = JSON.parse(String(raw)) as Wire
+      if (action?.(msg, ws, state, room)) return
+      if (msg.type === 'ping') emit('pong', {}, { request_id: msg.request_id })
+    })
   })
   await page.goto(scene === 'guest' || scene === 'home' ? '/' : '/table')
   if (isMatch && scene !== 'result') await expect(page.locator('.game-page')).toHaveAttribute('data-phase', phase)
@@ -153,4 +168,53 @@ test('duo room creation and mobile lobby', async ({ page }, info) => {
   await expect(page.getByRole('button', { name: 'Start match' })).toBeDisabled()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await page.screenshot({ path: info.outputPath('duo-lobby.png') })
+})
+
+test('mobile handover restores committed card and retries the same request ID', async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const requests: Wire[] = []
+  let serial = 900
+  await visualFixture(page, 'hand', 0, (msg, ws, game, room) => {
+    if (msg.type !== 'game.card.play') return
+    requests.push(msg)
+    if (requests.length === 1) {
+      // Commit the first request but lose its acknowledgement and broadcast.
+      game.state_version++
+      room.room_version++
+      const card = msg.payload.card_id!
+      game.private = { ...game.private, hand: game.private.hand.filter(c => c !== card), legal_cards: [] }
+      game.public = { ...game.public, turn_seat: 1, card_counts: [7,8,8,8], current_trick: [{ seat: 0, card_id: card }] }
+      return
+    }
+    ws.send(JSON.stringify({
+      protocol_version: 1, type: 'action.ack', event_id: uid(serial++), request_id: msg.request_id,
+      server_time: new Date().toISOString(), payload: { room_id: roomId, game_id: gameId,
+        room_version: room.room_version, state_version: game.state_version, duplicate: true },
+    }))
+  })
+  await page.getByRole('button', { name: 'Jack of Clubs', exact: true }).click()
+  await expect.poll(() => requests.length).toBe(1)
+  await context.setOffline(true)
+  await page.evaluate(() => dispatchEvent(new Event('offline')))
+  await expect(page.locator('.hand-button:enabled')).toHaveCount(0)
+  await context.setOffline(false)
+  await page.evaluate(() => dispatchEvent(new Event('online')))
+  await expect.poll(() => requests.length).toBe(2)
+  expect(requests[1]).toEqual(requests[0])
+  await expect(page.locator('.hand-slot[data-card-id="JC"]')).toHaveCount(0)
+  await expect(page.locator('.trick .card-face')).toHaveCount(1)
+  await expect(page.locator('.game-latency')).toBeVisible()
+  await expect(page.locator('.hand-error')).not.toContainText('unknown')
+})
+
+test('silent socket is replaced without an operating-system offline event', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  let pings = 0
+  await visualFixture(page, 'hand', 0, msg => {
+    if (msg.type === 'ping') return ++pings === 1 // First transport silently loses pong.
+  })
+  await expect.poll(() => pings, { timeout: 12000 }).toBeGreaterThanOrEqual(2)
+  await expect(page.locator('.game-latency')).toBeVisible()
+  await expect(page.locator('.hand-button:enabled')).toHaveCount(8)
+  expect(await page.evaluate(() => navigator.onLine)).toBe(true)
 })

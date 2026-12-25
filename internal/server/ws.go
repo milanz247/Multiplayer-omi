@@ -243,7 +243,7 @@ func (s *Server) websocket(w http.ResponseWriter, r *http.Request) {
 		err = s.connectivity(ctx, i.Player, p.id, true)
 	}
 	if err == nil {
-		s.sendCurrent(ctx, p, "")
+		err = s.sendCurrent(ctx, p, "")
 	}
 	cancel()
 	if err != nil {
@@ -333,21 +333,40 @@ func minTime(a, b time.Time) time.Time {
 	return a
 }
 
-func (s *Server) sendCurrent(ctx context.Context, p *peer, request string) {
-	room, err := s.roomView(ctx, p.identity.Player, "")
+func (s *Server) sendCurrent(ctx context.Context, p *peer, request string) error {
+	r, err := s.roomState(ctx, p.identity.Player, "")
 	if errors.Is(err, missing) {
-		return
+		if request == "" {
+			p.enqueue(newEvent("connection.ready", struct{}{}))
+		}
+		return nil
 	}
 	if err != nil {
-		s.sendError(p, request, err)
-		return
+		return err
 	}
+	room := r.view()
 	e := newEvent("room.updated", room)
 	e.Room, e.RoomVersion, e.Request = room.ID, room.Version, request
 	p.enqueue(e)
-	if room.GameID != "" {
-		s.sendGame(ctx, p, room.GameID, request)
+	if r.Match != nil {
+		state := r.Match.view(r.ID, room.Members, r.Members[r.index(p.identity.Player)].Seat, s.cfg.Turn)
+		// Finished games retain historical seats even after lobby team changes.
+		if r.Status == completed {
+			state, err = s.gameView(ctx, p.identity.Player, room.GameID)
+			if err != nil {
+				return err
+			}
+		}
+		snapshot := newEvent("game.state.snapshot", state)
+		snapshot.Game, snapshot.Room, snapshot.Version, snapshot.Request = state.ID, state.RoomID, state.Version, request
+		p.enqueue(snapshot)
 	}
+	if request == "" {
+		ready := newEvent("connection.ready", struct{}{})
+		ready.Room, ready.RoomVersion = room.ID, room.Version
+		p.enqueue(ready)
+	}
+	return nil
 }
 
 func (s *Server) sendGame(ctx context.Context, p *peer, id, request string) {
@@ -429,7 +448,9 @@ func (s *Server) readCommand(ctx context.Context, p *peer, ip string, kind int, 
 				s.sendError(p, req.Request, err)
 				return
 			}
-			s.sendCurrent(ctx, p, req.Request)
+			if err := s.sendCurrent(ctx, p, req.Request); err != nil {
+				s.sendError(p, req.Request, err)
+			}
 			return
 		}
 	case "room.join", "room.leave", "room.ready", "room.start", "room.team.assign", "room.team.shuffle",
