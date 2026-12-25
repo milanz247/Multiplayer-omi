@@ -1026,3 +1026,21 @@ func TestMySQLPlayerProfiles(t *testing.T) {
 		t.Fatal("refresh did not preserve profile")
 	}
 }
+
+func TestMySQLVoluntaryLeave(t *testing.T) {
+	s := mysqlTest(t)
+	players, room := s.lobby(t, false)
+	started := startMatch(players, room)
+	seat := players[0].latest.Public.Turn
+	departing := players[seat]
+	other := players[(seat+1)%4]
+	url := "/games/" + started.Game
+	departing.http("POST", url+"/leave", nil, 200, nil)
+	departing.http("GET", url+"/state", nil, 404, nil)
+	var v GameView
+	other.http("GET", url+"/state", nil, 200, &v)
+	if v.Public.Phase != game.Paused || !v.Players[seat].Bot || v.RecoveryDeadline == nil {
+		t.Fatal("replacement not persisted")
+	}
+	departing.http("POST", "/rooms", map[string]any{"settings": map[string]any{"target_tokens": 5}}, 201, nil)
+}

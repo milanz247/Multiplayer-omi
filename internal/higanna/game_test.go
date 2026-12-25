@@ -60,7 +60,7 @@ func TestRules(t *testing.T) {
 	g.deal()
 	g.Hands = [][]int{{0, 1, 2, 3, 12, 16, 20, 24, 25, 28, 32}, {4, 9}, {8, 13}}
 	g.Pile = []int{1, 5, 9}
-	if !g.legal([]int{12, 16, 20}) || g.legal([]int{16, 20, 24}) || g.legal([]int{12, 16, 20, 24}) || g.legal([]int{12, 16, 25}) {
+	if !g.legal([]int{12, 16, 20}) || !g.legal([]int{16, 20, 24}) || g.legal([]int{12, 16, 20, 24}) || g.legal([]int{12, 16, 25}) {
 		t.Fatal("run")
 	}
 	g.clear()
@@ -172,8 +172,8 @@ func TestShortRunsAndPairs(t *testing.T) {
 		t.Fatal("mixed suits, gaps or pair")
 	}
 	g.Pile = []int{0, 4}
-	if g.legal([]int{8, 9}) || g.legal([]int{12, 16}) || !g.legal([]int{8, 52}) {
-		t.Fatal("run requires exact continuation, including with a joker")
+	if g.legal([]int{8, 9}) || !g.legal([]int{12, 16}) || !g.legal([]int{8, 52}) {
+		t.Fatal("higher suited runs may skip ranks, including with a joker")
 	}
 	g.Pile = []int{0, 1}
 	if g.legal([]int{8, 12}) || !g.legal([]int{8, 9}) || !g.legal([]int{8, 52}) {
@@ -260,5 +260,36 @@ func TestReadyGate(t *testing.T) {
 	}
 	if NewTable("me", 11, 0, 1) != nil || NewTable("me", 3, 0, 5) != nil {
 		t.Fatal("limits")
+	}
+}
+
+func TestHigherSuitedReplies(t *testing.T) {
+	for _, tc := range []struct {
+		name             string
+		pile, hand, want []int
+	}{
+		{"seven eight to ten jack clubs", []int{16, 20}, []int{28, 32, 49}, []int{28, 32}},
+		{"three through five hearts to queen through ace spades", []int{2, 6, 10}, []int{39, 43, 47, 49}, []int{39, 43, 47}},
+		{"ten and queen spades with second pack joker", []int{2, 6, 10}, []int{31, 39, 49, 106}, []int{31, 35, 39}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g := NewTable("me", 3, 2, 2)
+			g.deal()
+			g.Pile = tc.pile
+			g.Hands[0] = tc.hand
+			cards := g.hint()
+			if !g.Apply(0, Move{Kind: "play", Cards: cards, As: tc.want, Version: g.Version}) {
+				t.Fatalf("bad hint or reply %v", cards)
+			}
+		})
+	}
+	g := New("me", 3, 2)
+	g.deal()
+	g.Pile = []int{16, 20}
+	g.Hands[0] = []int{17, 21, 25, 28, 33, 36}
+	for _, cards := range [][]int{{17, 21}, {21, 25}, {28, 33}, {28, 36}, {17, 21, 25}} {
+		if g.legal(cards) {
+			t.Fatalf("invalid run accepted %v", cards)
+		}
 	}
 }

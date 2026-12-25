@@ -63,8 +63,11 @@ func (s *Server) connectionChange(r *room, player, connection string, connected 
 			r.Members[i].Rematch = false
 		}
 		if r.Status == inProgress {
-			deadline := now.Add(s.cfg.Grace)
+			deadline := now.Add(takeoverDelay)
 			m.ReconnectBy = &deadline
+			if r.Match.State.Phase == game.Paused && r.Match.State.Turn == m.Seat {
+				r.Match.RecoveryDeadline = &deadline
+			}
 		}
 		events = append(events, one("room.player.disconnected", m.MemberView)...)
 		events = append(events, s.pauseIfRequired(r, now)...)
@@ -81,7 +84,7 @@ func (s *Server) pauseIfRequired(r *room, now time.Time) []game.Event {
 		if m.Seat == r.Match.State.Turn && !m.Connected && !r.substitute(m) {
 			until := m.ReconnectBy
 			if until == nil {
-				deadline := now.Add(s.cfg.Grace)
+				deadline := now.Add(takeoverDelay)
 				until = &deadline
 			}
 			return s.pause(r, *until, "player_disconnected")
@@ -116,12 +119,17 @@ func (s *Server) expireDue(r *room, now time.Time) []game.Event {
 				return s.abandon(r, now, "reconnect_expired")
 			}
 			m.ReconnectBy = nil
+			if m.Bot {
+				m.Connected = true
+				events = append(events, one("room.updated", r.view())...)
+				continue
+			}
 			events = append(events, one("room.player.disconnected", m.MemberView)...)
 		}
 	}
 	if deadline := r.Match.RecoveryDeadline; deadline != nil && !now.Before(*deadline) {
 		for _, m := range r.Members {
-			if m.Seat == r.Match.State.Turn && r.substitute(m) {
+			if m.Seat == r.Match.State.Turn && (r.substitute(m) || m.Bot && m.ReconnectBy == nil) {
 				if r.Match.State.Resume() == nil {
 					r.Match.RecoveryDeadline = nil
 					s.scheduleTurn(r, now, nil)
@@ -197,6 +205,8 @@ func (s *Server) ids(ctx context.Context, query string, args ...any) ([]string, 
 func (s *Server) Run(ctx context.Context) {
 	ticker := time.NewTicker(100 * time.Millisecond)
 	defer ticker.Stop()
+	presence := time.NewTicker(time.Second)
+	defer presence.Stop()
 	maintenance := time.NewTicker(time.Minute)
 	defer maintenance.Stop()
 	for {
@@ -205,6 +215,8 @@ func (s *Server) Run(ctx context.Context) {
 			return
 		case <-ticker.C:
 			s.sweep(ctx)
+		case <-presence.C:
+			s.checkHigannaPresence(ctx, time.Now())
 		case <-maintenance.C:
 			s.prune(ctx)
 			if err := s.pruneHiganna(ctx); err != nil {

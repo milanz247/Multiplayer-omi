@@ -1,3 +1,4 @@
+import { LeaveMatch } from './LeaveMatch'
 import { Higanna } from "./higanna"
 import { say } from './garden'
 import { SoundSettings } from './ui'
@@ -28,6 +29,7 @@ export function Home({ invite, openTable, openPractice, installApp, openProfile,
   const network = useStateSlice(s => s.network)
   const [modal, setModal] = useState<'create' | 'join' | null>(player && invite && !current ? 'join' : null)
   const disabled = network === 'offline' || network === 'replaced'
+  const [leaveOpen,setLeaveOpen]=useState(false)
   const [higanna, openHiganna] = useState(false)
   if (higanna) return <Higanna name={player?.display_name} close={()=>openHiganna(false)} />
   return <>
@@ -46,6 +48,12 @@ export function Home({ invite, openTable, openPractice, installApp, openProfile,
         </div>
         {player ? <div className="home-actions">
           {current && <button className="button primary full" onClick={openTable}>{current.game_id ? tr('Resume game') : tr('Return to room')} <span aria-hidden="true">→</span></button>}
+          {current?.status==='IN_PROGRESS'&&current.game_id&&<>
+            <button className="text-button" disabled={disabled} onClick={()=>setLeaveOpen(true)}>{tr('Leave match')}</button>
+            {leaveOpen&&<Dialog title={tr('Leave this match?')} close={()=>setLeaveOpen(false)}>
+              <LeaveMatch gameId={current.game_id} roomId={current.room_id} onLeave={()=>setLeaveOpen(false)}/>
+            </Dialog>}
+          </>}
           {!current && <div className="home-online-menu">
             <button className="button primary full menu-action" aria-label={tr('Create room')} disabled={disabled} onClick={() => setModal('create')}><Icon name="plus"/><span>{tr('Create room')}<small>{say('Invite friends to your table','යහළුවන් සමඟ ඔන්ලයින්')}</small></span><Icon name="chevron"/></button>
             <button className="button secondary full menu-action" aria-label={tr('Join room')} disabled={disabled} onClick={() => setModal('join')}><Icon name="users"/><span>{tr('Join room')}<small>{say('Enter a room code','කාමර කේතය ඇතුළත් කරන්න')}</small></span><Icon name="chevron"/></button>

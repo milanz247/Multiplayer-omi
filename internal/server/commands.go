@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"time"
 
 	"omi/internal/game"
@@ -285,6 +286,20 @@ func (s *Server) persistChange(ctx context.Context, tx *sql.Tx, id, player, requ
 		if err = saveRoom(ctx, tx, r, false); err != nil {
 			return roomChange{}, databaseStep("rooms.update", err)
 		}
+		// A voluntary departure releases membership and private hand access atomically.
+		if r.Status == inProgress {
+			for _, m := range r.Members {
+				if !m.Bot || slices.ContainsFunc(oldMembers, func(old member) bool { return old.ID == m.ID }) {
+					continue
+				}
+				if err = registerBot(ctx, tx, m); err != nil {
+					return roomChange{}, err
+				}
+				if _, err = tx.ExecContext(ctx, "UPDATE game_players SET player_id=?,display_name=? WHERE game_id=? AND seat_number=?", m.ID, m.Name, r.Match.ID, m.Seat); err != nil {
+					return roomChange{}, err
+				}
+			}
+		}
 		if err = saveMembers(ctx, tx, r, oldMembers); err != nil {
 			return roomChange{}, err
 		}
@@ -382,6 +397,18 @@ func (s *Server) apply(r *room, player string, c command, now time.Time) ([]game
 		if r.Status == inProgress {
 			if c.Kind != "game.leave" {
 				return nil, conflict("match_in_progress")
+			}
+			if r.humanCount() > 1 {
+				old := r.Members[index]
+				events := s.remove(r, index, now)
+				until := now.Add(takeoverDelay)
+				bot := member{MemberView: MemberView{profile: profile{ID: uuid(), Name: "Bot " + strconv.Itoa(old.Seat+1)}, Seat: old.Seat, Team: old.Team, Bot: true, Ready: true}, Joined: now, ReconnectBy: &until}
+				r.Members = slices.Insert(r.Members, index, bot)
+				events = append(events, one("room.player.joined", bot.MemberView)...)
+				if r.Match.State.Turn == bot.Seat && r.Match.State.Phase == game.Paused {
+					r.Match.RecoveryDeadline = &until
+				}
+				return append(events, s.pauseIfRequired(r, now)...), nil
 			}
 			events := s.abandon(r, now, "player_left")
 			return append(events, s.remove(r, index, now)...), nil

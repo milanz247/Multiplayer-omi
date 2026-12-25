@@ -15,7 +15,7 @@ const cards=z.array(z.number()).nullable().transform(a=>a??[])
 const view=z.object({
   Packs:z.number().optional(),Code:z.string(), Phase:z.string(), Version:z.number(), Me:z.number(), Turn:z.number(),
   Round:z.number(), Last:z.number(), Streak:z.number(), Passes:z.number(),
-  Players:z.array(z.object({Name:z.string(),Bot:z.boolean(),Ready:z.boolean().optional(),Count:z.number()})),
+  Players:z.array(z.object({Name:z.string(),Bot:z.boolean(),AwayUntil:z.number().optional(),Ready:z.boolean().optional(),Count:z.number()})),
   VoiceID:z.uuid().optional(), VoiceSeats:z.array(z.union([z.uuid(),z.literal('')])).optional(),
   Hand:cards, Played:cards.optional(), Pile:cards, Hint:cards, Order:cards, Previous:cards,
 })
@@ -163,6 +163,7 @@ export function Higanna({name,close}:{name?:string;close:()=>void}){
     else if(!g&&screen!=='menu'){setScreen('menu');report('')}
     else close()
   }
+  const host=done&&g?.Code?g.Players.findIndex(p=>!p.Bot&&!p.AwayUntil):0
   const readyCount=g?.Players.filter(p=>p.Name&&(p.Bot||p.Ready)).length??0
   const humansNeeded=mode===0?1:mode===2?size-bots:size
   const labels=[t('Offline','තනිව'),t('Online','ඔන්ලයින්'),t('Mixed','මිශ්‍ර')]
@@ -233,14 +234,14 @@ export function Higanna({name,close}:{name?:string;close:()=>void}){
       </>}
       <details><summary><BookOpen size={19}/>{t('How to play','ගහන විදිහ')}<ChevronDown size={18}/></summary><p>3 4 5 6 7 8 9 10 J Q K A 2</p>
       <p>{t('Each pack has 54 cards including two wild Jokers. Two 3s and a Joker make three 3s. Jokers can fill gaps in suited runs. Alone, a Joker plays as 2 or the required locked rank. Give a Joker first during exchange.', 'හැම කුට්ටමකම ජෝකර් දෙකක් සමඟ කොළ 54ක් තියෙනවා. තුනේ කොළ දෙකකට ජෝකර් එකක් දැම්මොත් තුනේ කොළ තුනයි. එකම වංශයේ පෙළක අඩු කොළත් පුරවන්න පුළුවන්. තනි ජෝකර් එක 2 ලෙස හෝ ලොක් වුණු අංකය ලෙස ගන්නවා. හුවමාරුවේදී මුලින්ම ජෝකර් දෙන්න.')}</p>
-      <p>{t('Play equal ranks or a suited run of 2 or more. Follow with the same count. Runs continue exactly where the last one ended, in any one suit. Three consecutive singles lock the next rank. Passes last one turn.','එකම අංකයේ කාඩ් හෝ එකම වංශයේ අනුපිළිවෙළින් කාඩ් 2ක් හෝ වැඩි ගණනක් දාන්න. ඊළඟ ගොඩත් ඒ ගණනමයි. පෙළක් නම් ඊළඟ අංකයෙන් පටන් ගන්න. තනි කාඩ් තුනක් පිළිවෙළට වැටුණොත් ඊළඟ අංකය පමණයි. පාස් එක වාරයකටයි.')}</p>
+      <p>{t('Play equal ranks or a suited run of 2 or more. Follow with the same count. Start your run above the previous high card. Any one suit works, e.g. 7♣ 8♣ → 10♠ J♠. Three consecutive singles lock the next rank. Passes last one turn.','එකම අංකයේ කාඩ් හෝ එකම වංශයේ අනුපිළිවෙළින් කාඩ් 2ක් හෝ වැඩි ගණනක් දාන්න. ඊළඟ ගොඩත් ඒ ගණනමයි. කලින් පෙළේ අන්තිම කොළයට වඩා ඉහළ ඕනෑම කොළයකින් පටන් ගන්න. ඔබේ පෙළ එකම වංශයකින් දාන්න. උදා. 7♣ 8♣ → 10♠ J♠. තනි කාඩ් තුනක් පිළිවෙළට වැටුණොත් ඊළඟ අංකය පමණයි. පාස් එක වාරයකටයි.')}</p>
       <p>{t('Finish first to become King. The last player gives their highest card to the King next deal. The King returns any card and the runner-up leads.','මුලින්ම කොළ ඉවර කරන කෙනා රජා. ඊළඟ අතේ හිඟන්නා වැඩිම කොළය රජාට දෙනවා. රජා කැමති කොළයක් ආපහු දෙනවා. දෙවැනියා අත පටන් ගන්නවා.')}</p></details>
     </section>:<>
       <div className={waiting?"hg-people hg-wait":"hg-people"}>{(done?g.Order:g.Players.map((_,i)=>i)).map(i=>{
         const p=g.Players[i],place=g.Order.indexOf(i)
         return <div key={i} data-speaking={voice.snapshot.speaking.includes(seats[i])} className={g.Turn===i&&!waiting&&!done?'active':''}>
           <strong>{waiting&&i===0?'★ ':''}{p.Name||'…'} {i===g.Me&&p.Name!=='You'&&p.Name!=='ඔබ'?t(' (you)',' (ඔබ)'):''}</strong>
-          <small>{place===0?t('King','රජා'):place===g.Players.length-1?t('Beggar','හිඟන්නා'):place>=0?'#'+(place+1):waiting?p.Bot?'✓ Bot':p.Ready?t('✓ Ready','✓ සූදානම්'):p.Name?t('Waiting','රැඳී සිටී'):t('Open','හිස්'):p.Count+' ▤'+(p.Bot?' Bot':'')}</small>
+          <small>{place===0?t('King','රජා'):place===g.Players.length-1?t('Beggar','හිඟන්නා'):place>=0?'#'+(place+1):waiting?p.Bot?'✓ Bot':p.Ready?t('✓ Ready','✓ සූදානම්'):p.Name?t('Waiting','රැඳී සිටී'):t('Open','හිස්'):p.Count+' ▤'+(p.Bot?' Bot':p.AwayUntil?t(' Away',' ඉවතට'):'')}</small>
         </div>
       })}</div>
       {waiting||done?<section>
@@ -251,7 +252,7 @@ export function Higanna({name,close}:{name?:string;close:()=>void}){
             {g.Players[g.Me].Ready?t('Cancel ready','සූදානම අවලංගු කරන්න'):t('Ready','සූදානම්')}
           </button>
         </>}
-        {g.Me===0?<button className="button primary" disabled={busy||lost||(waiting&&readyCount!==g.Players.length)} onClick={()=>act('start')}>{done?t('Next deal','ඊළඟ අත'):t('Start game','අරඹන්න')}</button>:<p>{t('Waiting for the host','හිමිකරු එනතුරු රැඳෙන්න')}</p>}
+        {g.Me===host?<button className="button primary" disabled={busy||lost||(waiting&&readyCount!==g.Players.length)} onClick={()=>act('start')}>{done?t('Next deal','ඊළඟ අත'):t('Start game','අරඹන්න')}</button>:<p>{t('Waiting for the host','හිමිකරු එනතුරු රැඳෙන්න')}</p>}
       </section>:<>
         <div className="hg-felt" data-turn={g.Turn===g.Me}>
           <small>{t('Round','අත')} {g.Round} · {g.Last>=0?g.Players[g.Last].Name:t('New pile','අලුත් ගොඩක්')} {g.Passes>0&&' · '+t('Passed','පාස්')+' '+g.Passes}</small>
@@ -284,8 +285,8 @@ export function Higanna({name,close}:{name?:string;close:()=>void}){
         <span>{cards.map(c=>ranks[Math.floor(c/4)]+'♣♦♥♠'[c%4]).join('  ')}</span>
       </button>)}</div>
     </Dialog>}
-    {leaving&&<Dialog title={g?.Code&&g.Me===0?t('Close for everyone?','සියල්ලන්ටම වසන්නද?'):t('Leave game?','ඉවත් වෙන්නද?')} close={()=>leave(false)}>
-      {g?.Code&&g.Me!==0&&!waiting&&<p>{t('Your seat stays reserved. Rejoin with the room code.','ඔබේ අසුන වෙන්ව පවතී. කාමර කේතයෙන් නැවත එක්වන්න.')}</p>}
+    {leaving&&<Dialog title={g?.Code&&waiting&&g.Me===0?t('Close for everyone?','සියල්ලන්ටම වසන්නද?'):t('Leave game?','ඉවත් වෙන්නද?')} close={()=>leave(false)}>
+      {g?.Code&&!waiting&&<p>{t('A bot will play for you after 1 minute 20 seconds. Rejoin with this code to take back your seat.','විනාඩි 1යි තත්පර 20කට පසු බොට් කෙනෙක් ඔබ වෙනුවෙන් ගහනවා. මේ කේතයෙන් නැවත ඇවිත් අසුන ගන්න පුළුවන්.')} <strong>{g.Code}</strong></p>}
       <button className="button primary" disabled={busy} onClick={()=>act('leave')}>{t('Leave','ඉවත් වෙන්න')}</button>
       {error&&<p>{error}</p>}
     </Dialog>}

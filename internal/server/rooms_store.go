@@ -184,7 +184,7 @@ func loadRoom(ctx context.Context, q queryer, id string, lock bool) (*room, erro
 		if err = rows.Scan(&m.ID, &m.Name, &m.Seat, &m.Team, &m.Ready, &conn, &m.ReconnectBy, &m.Rematch, &m.Joined, &m.Bot, &m.Avatar); err != nil {
 			return nil, err
 		}
-		m.Connection, m.Connected = conn.String, conn.Valid || m.Bot
+		m.Connection, m.Connected = conn.String, conn.Valid || m.Bot && m.ReconnectBy == nil
 		r.Members = append(r.Members, m)
 	}
 	if err = rows.Err(); err != nil {
@@ -366,7 +366,7 @@ func saveMatch(ctx context.Context, tx *sql.Tx, r *room, created bool, events []
 
 func matchPlayers(ctx context.Context, q queryer, id string, live bool, roomID string) ([]MemberView, error) {
 	rows, err := q.QueryContext(ctx, `SELECT gp.player_id,gp.display_name,gp.seat_number,gp.team_number,
-  COALESCE(m.is_ready,0),m.player_id IS NOT NULL AND (m.connection_id IS NOT NULL OR b.player_id IS NOT NULL),COALESCE(m.rematch,0),b.player_id IS NOT NULL,COALESCE(a.avatar_id,'auto'),m.player_id IS NOT NULL AND m.connection_id IS NULL AND m.reconnect_by IS NULL AND b.player_id IS NULL
+  COALESCE(m.is_ready,0),m.player_id IS NOT NULL AND (m.connection_id IS NOT NULL OR (b.player_id IS NOT NULL AND m.reconnect_by IS NULL)),COALESCE(m.rematch,0),b.player_id IS NOT NULL,COALESCE(a.avatar_id,'auto'),m.player_id IS NOT NULL AND m.connection_id IS NULL AND m.reconnect_by IS NULL AND b.player_id IS NULL
   FROM game_players gp LEFT JOIN room_members m ON m.player_id=gp.player_id AND m.room_id=? AND ?
   LEFT JOIN bot_players b ON b.player_id=gp.player_id LEFT JOIN player_avatars a ON a.player_id=gp.player_id
   WHERE gp.game_id=? ORDER BY gp.seat_number`, roomID, live, id)
