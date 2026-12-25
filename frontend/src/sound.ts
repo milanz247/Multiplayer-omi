@@ -3,8 +3,9 @@ import { useSyncExternalStore } from 'react'
 export const cues = ['shuffle', 'deal', 'select', 'slide', 'land', 'collect', 'click', 'turn', 'error', 'join', 'finish'] as const
 export type Cue = typeof cues[number]
 const files = import.meta.glob<string>('../audio/*.wav', { query: '?url&no-inline', import: 'default', eager: true })
+const fallback:Partial<Record<Cue,string>>={shuffle:"deal",land:"slide",finish:"collect",turn:"select"}
 const sources = new Map(cues.flatMap(name => {
-  const url = files[`../audio/${name}.wav`]
+  const url = files[`../audio/${fallback[name]??name}.wav`] ?? files[`../audio/${name}.wav`]
   return url ? [[name, url] as const] : []
 }))
 export const availableCues = sources.size
@@ -79,6 +80,7 @@ export function playSound(cue: Cue, key?: string, delay = 0) {
     if (playing.size >= 2 || [...playing.values()].includes(cue) || now - (lastCue.get(cue) ?? -Infinity) < 100) return
     const source = context.createBufferSource()
     source.buffer = decoded
+    source.playbackRate.value=.97+Math.random()*.06
     source.connect(gain)
     playing.set(source, cue)
     lastCue.set(cue, now)
