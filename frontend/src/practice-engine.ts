@@ -83,3 +83,26 @@ export function collectPractice(state:Practice):Practice {
   return {...state,phase:scores.some(score=>score>=state.settings.target_tokens)?'complete':'hand-end',scores,carry,
     current:[],last:state.current,summary:{winner,tokens}}
 }
+
+// Evaluate only public trick cards and the bot's own hand.
+export function strategy(hand:string[],trick:Play[],trump:Suit,seat:number,level:string){
+  const legal=legalCards(hand,trick)
+  if(level==='easy')return legal[Math.floor(Math.random()*legal.length)]
+  if(level==='normal')return botCard(hand,trick,trump,seat)
+  const cost=(c:string)=>strength(c)+(cardSuit(c)===trump?10:0)
+  const cheap=legal.slice().sort((a,b)=>cost(a)-cost(b))
+  if(!trick.length){
+    const ace=legal.find(c=>strength(c)===7&&cardSuit(c)!==trump)
+    if(ace)return ace
+    if(level==='expert'){
+      const singleton=cheap.find(c=>cardSuit(c)!==trump&&legal.filter(x=>cardSuit(c)===cardSuit(x)).length===1)
+      if(singleton)return singleton
+    }
+    return cheap[0]
+  }
+  const lead=winningPlay(trick,trump)
+  if(lead.seat%2===seat%2)return cheap[0]
+  const wins=cheap.filter(card_id=>winningPlay([...trick,{seat,card_id}],trump).seat===seat)
+  if(level==='expert'&&trick.length<3&&wins.length&&cardSuit(wins[0])!==trump)return wins.at(-1)!
+  return wins[0]??cheap[0]
+}

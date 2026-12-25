@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { m, useReducedMotion } from 'motion/react'
 import { say } from './garden'
 import { tr } from './lang'
-import { botCard, botTrump, collectPractice, dealPractice, legalCards, playPractice, selectPracticeTrump, type Practice } from './practice-engine'
+import { strategy, winningPlay, botTrump, collectPractice, dealPractice, legalCards, playPractice, selectPracticeTrump, type Practice } from './practice-engine'
 import { relativeSeat, type Game, type Settings, type Suit } from './protocol'
 import { Hand, PlayerSeat, PlayFeedback, Score, TrumpPicker, useTrickCollection } from './table'
 import { Card, Dialog, FieldSettings, Icon, Mark, SoundButton, SoundSettings, suits } from './ui'
@@ -35,6 +35,7 @@ function players(name?:string, avatarId?:string):Game['players'] {
   }))
 }
 export function PracticePage({home,name,avatarId}:{home:()=>void;name?:string;avatarId?:string}) {
+  const [tips,coach]=useState<string[]>([])
   const [level,setLevel]=useState('normal')
   const [settings,setSettings]=useState<Settings>({target_tokens:5,tie_bonus:'accumulate'})
   const [checkpoint]=useState(resumePractice)
@@ -46,7 +47,7 @@ export function PracticePage({home,name,avatarId}:{home:()=>void;name?:string;av
   const trickRef=useTrickCollection(match?.phase==='collecting'?match.winner??undefined:undefined)
   const kapothi=match?.summary && isKapothi(match.tricks,match.summary.winner) ? {won:match.summary.winner===0,tokens:match.summary.tokens} : undefined
   useTurnHaptic(match && match.turn===0 && ['trump','playing'].includes(match.phase) ? `practice:${match.handNumber}:${match.trickNumber}:${match.current.length}:${match.phase}` : undefined)
-  const start=()=>{playSound('deal');setMatch(dealPractice(settings))}
+  const start=()=>{coach([]);playSound('deal');setMatch(dealPractice(settings))}
   useEffect(()=>()=>stopSounds(),[])
   useEffect(()=>{
     if(!match||menu||match.phase==='complete')return
@@ -58,10 +59,7 @@ export function PracticePage({home,name,avatarId}:{home:()=>void;name?:string;av
       action=()=>selectPracticeTrump(state,state.turn,botTrump(state.hands[state.turn]));sound='deal'
     }else if(state.phase==='playing'&&state.turn!==0&&state.trump){
       action=()=>{
-        const hand=state.hands[state.turn],legal=legalCards(hand,state.current)
-        const normal=botCard(hand,state.current,state.trump!,state.turn)
-        const lead=level==='hard'&&!state.current.length?legal.find(c=>c.startsWith('A')&&!c.endsWith(state.trump!)):undefined
-        return playPractice(state,state.turn,level==='easy'?legal[Math.floor(Math.random()*legal.length)]:lead??normal)
+        return playPractice(state,state.turn,strategy(state.hands[state.turn],state.current,state.trump!,state.turn,level))
       }
     }else if(state.phase==='collecting'){
       action=()=>collectPractice(state);sound='collect';delay=reduced?850:1150
@@ -73,14 +71,19 @@ export function PracticePage({home,name,avatarId}:{home:()=>void;name?:string;av
     return ()=>clearTimeout(timer)
   },[match,menu,reduced,level])
   function select(suit:Suit) { if(!match||match.turn!==0||match.phase!=='trump')return;playSound('deal');setMatch(old=>old&&selectPracticeTrump(old,0,suit)) }
-  function play(card:string) { if(!match||match.turn!==0||match.phase!=='playing'||!legalCards(match.hands[0],match.current).includes(card))return;playSound('slide');vibrateFeedback('card');setMatch(old=>old&&playPractice(old,0,card)) }
+  function play(card:string) { if(!match||match.turn!==0||match.phase!=='playing'||!legalCards(match.hands[0],match.current).includes(card))return;if(match.current.length===3&&match.trump){
+    const best=strategy(match.hands[0],match.current,match.trump,0,'expert')
+    const wins=(card_id:string)=>winningPlay([...match.current,{seat:0,card_id}],match.trump!).seat%2===0
+    if(!wins(card)&&wins(best))coach(old=>[say('Last seat could win with ','අවසන් අසුනේ ජය ගත හැකි කොළය ')+best,...old])
+  }
+  playSound('slide');vibrateFeedback('card');setMatch(old=>old&&playPractice(old,0,card)) }
   if(!match)return <main className="shell practice-setup">
     <button className="icon-button" aria-label={tr('Return home')} onClick={home}><Icon name="back"/></button>
     <div className="practice-setup-heading"><Mark/><h1>{say('Test Play','පුහුණු තරගය')}</h1><p>{say('Play Omi with three computer players. No room or internet connection required once the app is loaded.','බොට් ක්‍රීඩකයන් තිදෙනෙකු සමඟ ඕමි ගහමු. යෙදුම විවෘත වූ පසු කාමරයක් හෝ අන්තර්ජාලය අවශ්‍ය නැහැ.')}</p></div>
     <div className="practice-roster">{people.map((person,i)=><span key={person.player_id}><strong>{person.display_name}</strong><small>{i===0?say('You','ඔබ'):i===2?say('Partner · Bot','හවුල්කරු · බොට්'):say('Opponent · Bot','ප්‍රතිවාදී · බොට්')}</small></span>)}</div>
     {checkpoint&&<button className="button secondary full" onClick={()=>{setSettings(checkpoint.settings);setMatch(checkpoint)}}>{say('Resume practice','පුහුණුව දිගටම කරමු')} · {checkpoint.scores.join(' – ')}</button>}
     <label>{say('Practice bots','පුහුණු බොට්ලා')} <select value={level} onChange={e=>setLevel(e.target.value)}>
-      <option value="easy">{say('Easy','පහසු')}</option><option value="normal">{say('Normal','සාමාන්‍ය')}</option><option value="hard">{say('Hard','අමාරු')}</option>
+      <option value="easy">Beginner</option><option value="normal">Intermediate</option><option value="hard">Advanced</option><option value="expert">Expert</option>
     </select></label>
     <FieldSettings value={settings} change={setSettings}/>
     <button className="button primary full" onClick={start}>{say('Start practice','පුහුණුව අරඹන්න')}</button>
@@ -90,6 +93,8 @@ export function PracticePage({home,name,avatarId}:{home:()=>void;name?:string;av
     {kapothi&&<KapothiCelebration {...kapothi} persistent/>}
     <h1>{match.scores[0]>=match.settings.target_tokens?tr('Victory'):tr('Defeat')}</h1>
     <p>{say('Practice match complete','පුහුණු තරගය අවසන්')}</p>
+    <p>Final hand · {match.tricks[0]}/8 tricks · Missed fourth-seat wins {tips.length}</p>
+    {tips.slice(0,4).map((tip,i)=><small key={i}>{tip}</small>)}
     <Score tokens={match.scores} tricks={match.tricks} target={match.settings.target_tokens} carry={0} final/>
     <button className="button primary full" onClick={start}>{say('Play again','නැවත ගහමු')}</button>
     <button className="button secondary full" onClick={home}>{tr('Return home')}</button>
@@ -127,7 +132,7 @@ export function PracticePage({home,name,avatarId}:{home:()=>void;name?:string;av
       <Hand key={match.handNumber} hand={match.hands[0]} legal={legal} disabled={!!menu||!myTurn} choose={play} dealKey={String(match.handNumber)}/>
     </div>
     {menu&&<Dialog title={menu==='settings'?tr('Settings'):menu==='last'?say('Last trick','පසුගිය වටය'):say('Leave practice?','පුහුණුවෙන් යන්නද?')} close={()=>setMenu(undefined)}>
-      {menu==='settings'?<><SoundSettings/><button className="button secondary" onClick={()=>setMenu('leave')}>{tr('Return home')}</button></>:menu==='last'?<div className="last-cards">{match.last.map(move=><div key={move.seat}><Card card={move.card_id}/><small>{people[move.seat].display_name}</small></div>)}</div>:<><p>{say('Resume on this device from Practice.','මේ උපාංගයෙන් නැවත පුහුණුවට එන්න.')}</p><button className="button primary" onClick={home}>{tr('Return home')}</button><button className="button secondary" onClick={()=>setMenu(undefined)}>{say('Keep playing','දිගටම ගහමු')}</button></>}
+      {menu==='settings'?<><SoundSettings/>{tips.length>0&&<p>{tips[0]}</p>}<button className="button secondary" onClick={()=>setMenu('leave')}>{tr('Return home')}</button></>:menu==='last'?<div className="last-cards">{match.last.map(move=><div key={move.seat}><Card card={move.card_id}/><small>{people[move.seat].display_name}</small></div>)}</div>:<><p>{say('Resume on this device from Practice.','මේ උපාංගයෙන් නැවත පුහුණුවට එන්න.')}</p><button className="button primary" onClick={home}>{tr('Return home')}</button><button className="button secondary" onClick={()=>setMenu(undefined)}>{say('Keep playing','දිගටම ගහමු')}</button></>}
     </Dialog>}
   </m.main>
 }
