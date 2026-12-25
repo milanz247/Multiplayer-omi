@@ -75,6 +75,7 @@ func (l *limiters) allow(key string, r rate.Limit, burst int) bool {
 type Server struct {
 	hig                    higRooms
 	quick                  sync.Mutex
+	extra                  extraTables
 	higMetrics             higannaMetrics
 	higMoveMetrics         higannaMetrics
 	actionLatency          higannaMetrics
