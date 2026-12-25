@@ -14,6 +14,8 @@ type Move struct {
 	As      []int
 }
 type Player struct {
+	AwayUntil  int64 `json:",omitempty"`
+	Left       bool  `json:",omitempty"`
 	Name       string
 	Bot, Ready bool
 	Count      int
@@ -197,9 +199,6 @@ func (g *Game) options(c []int) [][]int {
 				opts = append(opts, out)
 			}
 		}
-		if len(g.Pile) > 0 {
-			break
-		}
 	}
 	return opts
 }
@@ -239,6 +238,20 @@ func (g *Game) exchange(card int) bool {
 	}
 	return true
 }
+
+// The first present human can deal again if the original host left.
+func (g *Game) Host() int {
+	if g.Phase == "done" && g.Code != "" {
+		for i, p := range g.Players {
+			if !p.Bot && p.AwayUntil == 0 {
+				return i
+			}
+		}
+		return -1
+	}
+	return 0
+}
+
 func (g *Game) Apply(i int, m Move) bool {
 	if m.Version != g.Version {
 		return false
@@ -250,7 +263,7 @@ func (g *Game) Apply(i int, m Move) bool {
 		}
 		g.Players[i].Ready = m.Kind == "ready"
 	case "start":
-		if i != 0 || (g.Phase != "waiting" && g.Phase != "done") {
+		if i != g.Host() || (g.Phase != "waiting" && g.Phase != "done") {
 			return false
 		}
 		for _, p := range g.Players {
@@ -375,6 +388,9 @@ func (g *Game) hint() []int {
 	// Prefer natural replies before filling any missing faces with jokers.
 	var fallback []int
 	for rank := start; rank < 13; rank++ {
+		if run(g.Pile) && rank+n > 13 {
+			break
+		}
 		for suit := 0; suit < 4; suit++ {
 			choice := byRank[rank][:min(n, len(byRank[rank]))]
 			if run(g.Pile) {
@@ -402,7 +418,7 @@ func (g *Game) hint() []int {
 				break
 			}
 		}
-		if run(g.Pile) || g.Streak >= 3 {
+		if g.Streak >= 3 {
 			break
 		}
 	}

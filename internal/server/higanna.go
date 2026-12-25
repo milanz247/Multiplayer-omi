@@ -18,6 +18,7 @@ type higRoom struct {
 	voiceID        string
 	ids            []string
 	expires, botAt time.Time
+	offlineSince   [10]time.Time
 }
 type higRooms struct {
 	sync.Mutex
@@ -94,6 +95,10 @@ func (s *Server) applyHiganna(r *http.Request, i identity, save func(context.Con
 		room = old
 	}
 	seat := slices.Index(room.ids, i.Player)
+	if seat >= 0 && room.Players[seat].Left && m.Kind != "join" && m.Kind != "leave" {
+		return nil, missing
+	}
+	returning := seat >= 0 && room.Players[seat].AwayUntil != 0 && (m.Kind == "join" || m.Kind == "poll" && s.hub.connection(i.Player) != "")
 	if m.Kind == "options" {
 		if seat < 0 {
 			return nil, missing
@@ -104,7 +109,7 @@ func (s *Server) applyHiganna(r *http.Request, i identity, save func(context.Con
 		return map[string]any{"Options": room.Options(seat, m.Cards)}, nil
 	}
 	// Read-only polls don't serialize or write a full room on every heartbeat.
-	if m.Kind == "poll" && seat >= 0 && (room.Turn < 0 || !room.Players[room.Turn].Bot || now.Before(room.botAt)) && room.expires.Sub(now) > 59*time.Minute {
+	if !returning && m.Kind == "poll" && seat >= 0 && (room.Turn < 0 || !room.Players[room.Turn].Bot || now.Before(room.botAt)) && room.expires.Sub(now) > 59*time.Minute {
 		data, err := json.Marshal(room.snapshot(seat))
 		return json.RawMessage(data), err
 	}
@@ -123,9 +128,12 @@ func (s *Server) applyHiganna(r *http.Request, i identity, save func(context.Con
 		room.Players[seat].Name = name
 		room.Version++
 	}
+	if returning {
+		room.returnSeat(seat)
+	}
 	switch m.Kind {
 	case "leave":
-		if seat == 0 {
+		if seat == 0 && room.Phase == "waiting" {
 			if _, err := s.db.ExecContext(r.Context(), "DELETE FROM higanna_rooms WHERE room_code=?", m.Code); err != nil {
 				return nil, err
 			}
@@ -137,7 +145,9 @@ func (s *Server) applyHiganna(r *http.Request, i identity, save func(context.Con
 			copy(room.Players[seat:], room.Players[seat+1:len(room.ids)+1])
 			room.Players[len(room.ids)] = higanna.Player{}
 			room.Version++
-		} // During play, preserve the human seat for a later rejoin.
+		} else {
+			room.markAway(seat, now, true)
+		}
 	case "join", "create":
 	case "poll":
 		if now.After(room.botAt) && room.Bot() {
@@ -148,7 +158,7 @@ func (s *Server) applyHiganna(r *http.Request, i identity, save func(context.Con
 		if m.Kind == "ready" || m.Kind == "unready" {
 			m.Version = room.Version
 		}
-		if room.Version != m.Version {
+		if room.Players[seat].Bot || room.Version != m.Version {
 			return nil, conflict("stale_state")
 		}
 		if !room.Apply(seat, m.Move) {
@@ -169,14 +179,7 @@ func (s *Server) applyHiganna(r *http.Request, i identity, save func(context.Con
 		s.hub.removeVoice(i.Player, room.voiceID)
 	}
 	if old != nil && old.Version != room.Version {
-		for j, id := range room.ids {
-			if id == "" || id == i.Player {
-				continue
-			}
-			if data, err := json.Marshal(room.snapshot(j)); err == nil {
-				s.hub.send(id, newEvent("higanna.snapshot", json.RawMessage(data)))
-			}
-		}
+		s.pushHiganna(room, i.Player)
 	}
 	if m.Kind == "leave" {
 		return struct{}{}, nil

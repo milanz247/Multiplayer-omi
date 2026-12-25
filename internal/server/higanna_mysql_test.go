@@ -4,6 +4,7 @@ import (
 	"omi/internal/higanna"
 	"reflect"
 	"testing"
+	"time"
 )
 
 func TestMySQLHigannaRestart(t *testing.T) {
@@ -46,5 +47,25 @@ func TestMySQLHigannaRestart(t *testing.T) {
 	a.http("POST", "/higanna", map[string]any{"Kind": "leave", "Code": code}, 200, nil)
 	s.stop()
 	s.boot(t)
-	b.http("POST", "/higanna", map[string]any{"Kind": "poll", "Code": code}, 404, nil)
+	b.http("POST", "/higanna", map[string]any{"Kind": "poll", "Code": code}, 200, &restored)
+	if !restored.Players[0].Left || restored.Players[0].Bot {
+		t.Fatal("host seat lost")
+	}
+	at := time.UnixMilli(restored.Players[0].AwayUntil)
+	b.connect()
+	c.connect()
+	s.app.checkHigannaPresence(t.Context(), at.Add(-time.Millisecond))
+	b.http("POST", "/higanna", map[string]any{"Kind": "poll", "Code": code}, 200, &restored)
+	if restored.Players[0].Bot {
+		t.Fatal("early bot")
+	}
+	s.app.checkHigannaPresence(t.Context(), at)
+	b.http("POST", "/higanna", map[string]any{"Kind": "poll", "Code": code}, 200, &restored)
+	if !restored.Players[0].Bot {
+		t.Fatal("host not covered")
+	}
+	a.http("POST", "/higanna", map[string]any{"Kind": "join", "Code": code}, 200, &first)
+	if first.Me != 0 || first.Players[0].Bot || first.Players[0].AwayUntil != 0 {
+		t.Fatal("host could not return")
+	}
 }

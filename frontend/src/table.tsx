@@ -1,3 +1,4 @@
+import { LeaveMatch } from './LeaveMatch'
 import { tr, sinhala } from './lang'
 import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type PointerEvent, type KeyboardEvent } from 'react'
 import { AnimatePresence, m, useReducedMotion } from 'motion/react'
@@ -200,7 +201,7 @@ export const Score = memo(function Score({ tokens, tricks, target, carry, mine, 
 export function Pause({ allowed, resume, disabled, who, cause, clock }: {
   allowed: boolean; resume: () => void; disabled: boolean; who?: string; cause?: string; clock?: ReactNode
 }) {
-  const reason = who ? cause === 'turn_timeout' ? (sinhala ? `${who}ගේ වාරය අවසන්` : `${who} ran out of turn time.`) :
+  const reason = cause==='bot_pending'? (sinhala?'කාලය අවසන් වුණාම බොට් කෙනෙක් ගහනවා.':'A bot will take over when the timer ends.') : who ? cause === 'turn_timeout' ? (sinhala ? `${who}ගේ වාරය අවසන්` : `${who} ran out of turn time.`) :
     cause === 'player_disconnected' ? (sinhala ? `${who} යළි සම්බන්ධ වන තුරු රැඳී සිටින්න` : `${who} disconnected. Waiting to reconnect.`) : (sinhala ? `${who} එනතුරු රැඳී සිටින්න` : `Waiting for ${who}.`) : tr('Waiting for the current player')
   return <div className="pause-note">
     <div role="status"><strong>{tr('Play paused')}</strong><span>{reason}</span></div>
@@ -372,7 +373,7 @@ export function Table({ game, room, home, history }: { game: p.Game; room: p.Roo
     </div>
     <div className="felt-table">
       <div className="felt-ring" aria-hidden="true" />
-      <button className="board-tool board-back" aria-label={tr('Return home')} onClick={home}>↶</button>
+      <button className="board-tool board-back" aria-label={tr('Leave match')} onClick={()=>setMenu('leave')}><Icon name="back"/></button>
       <button className="board-tool board-eye" disabled={!previous.success} aria-label={sinhala?'පසුගිය වටය':'Last trick'} onClick={()=>inspect(true)}>
         <svg viewBox="0 0 32 24" width="26" fill="none" stroke="currentColor" strokeWidth="2.3"><path d="M2 12Q16 -7 30 12Q16 31 2 12Z"/><circle cx="16" cy="12" r="4"/></svg>
       </button>
@@ -399,7 +400,7 @@ export function Table({ game, room, home, history }: { game: p.Game; room: p.Roo
           : <div className="table-message" role="status"><strong>{tr('Choosing trump')}</strong><small>{activePlayer?.display_name}</small></div>}
       </div>}
       {paused && <Pause disabled={disabled} allowed={isTurn && connected} who={activePlayer?.display_name}
-        cause={pause.success ? pause.data.reason : undefined}
+        cause={activePlayer?.bot?'bot_pending':pause.success ? pause.data.reason : undefined}
         clock={game.recovery_deadline && <Clock deadline={game.recovery_deadline} offset={offset} recovery />}
         resume={() => void run(() => gameplay('game.reconnect'))} />}
       {!paused && kapothi && <KapothiCelebration key={summaryEvent?.event_id} {...kapothi} />}
@@ -427,12 +428,7 @@ export function Table({ game, room, home, history }: { game: p.Game; room: p.Roo
         <button className="button secondary" onClick={home}>{tr('Return home')}</button>
         <button className="text-button" onClick={() => setMenu('leave')}>{tr('Leave match')}</button>
       </div></> : <>
-        <p>{tr('Leaving will end the match for everyone.')}</p><ErrorLine silent error={error} />
-        <button className="button primary" disabled={busy} onClick={() => void run(async () => {
-          const result = await service.gameLeave(game.game_id)
-          clearRoom(room.room_id, result.room_version)
-          home()
-        })}>{tr('Leave match')}</button>
+        <LeaveMatch gameId={game.game_id} roomId={room.room_id} onLeave={home}/>
       </>}
     </Dialog>}
   </m.main>

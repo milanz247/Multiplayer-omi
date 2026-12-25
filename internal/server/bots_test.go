@@ -78,7 +78,7 @@ func TestDisconnectedHumanBotTakeoverAndReturn(t *testing.T) {
 	if r.Match.State.Phase != game.Paused || r.turnBot() != -1 {
 		t.Fatal("grace lost")
 	}
-	at := now.Add(s.cfg.Grace)
+	at := now.Add(80 * time.Second)
 	if events, err := s.processDue(r, at); err != nil || len(events) == 0 || r.Match.State.Phase != game.SelectingTrump || r.turnBot() != turn {
 		t.Fatal("takeover did not resume", err)
 	}
@@ -94,5 +94,27 @@ func TestDisconnectedHumanBotTakeoverAndReturn(t *testing.T) {
 	s.connectionChange(r, m.ID, "returned", true, at.Add(time.Millisecond))
 	if r.turnBot() != -1 || !m.Connected || !r.Match.TurnDeadline.Equal(at.Add(time.Millisecond+s.cfg.Turn)) {
 		t.Fatal("human did not regain seat and timer")
+	}
+}
+
+func TestVoluntaryLeaveWaitsEightySeconds(t *testing.T) {
+	s, r, now := fixture(t)
+	seat := r.Match.State.Turn
+	old := r.Members[seat]
+	r.Host = old.ID
+	if _, err := s.apply(r, old.ID, command{Kind: "game.leave", Game: r.Match.ID}, now); err != nil {
+		t.Fatal(err)
+	}
+	if r.Host == old.ID || r.index(old.ID) >= 0 || len(r.Members) != 4 || r.Match.State.Phase != game.Paused {
+		t.Fatal("seat or host not replaced")
+	}
+	if ev, err := s.processDue(r, now.Add(79*time.Second)); err != nil || len(ev) > 0 || r.turnBot() != -1 {
+		t.Fatal("early substitute")
+	}
+	if _, err := s.processDue(r, now.Add(80*time.Second)); err != nil || r.turnBot() != seat {
+		t.Fatal("no substitute")
+	}
+	if _, err := s.processDue(r, *r.Match.TurnDeadline); err != nil || r.Match.State.Phase != game.Playing {
+		t.Fatal("bot did not play")
 	}
 }

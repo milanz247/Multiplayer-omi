@@ -8,6 +8,7 @@ import (
 	"omi/internal/game"
 )
 
+const takeoverDelay = 80 * time.Second
 const duoMode = "duo"
 const classicMode = "classic"
 const botDelay = 300 * time.Millisecond
@@ -35,7 +36,7 @@ func (r *room) turnBot() int {
 	if r.Status == inProgress && r.Match != nil &&
 		(r.Match.State.Phase == game.Playing || r.Match.State.Phase == game.SelectingTrump) {
 		for i, m := range r.Members {
-			if (m.Bot || r.substitute(m)) && m.Seat == r.Match.State.Turn {
+			if (m.Bot && m.ReconnectBy == nil || r.substitute(m)) && m.Seat == r.Match.State.Turn {
 				return i
 			}
 		}
@@ -80,12 +81,19 @@ func persistDuoBots(ctx context.Context, tx *sql.Tx, r *room) error {
 		if !m.Bot {
 			continue
 		}
-		if _, err := tx.ExecContext(ctx, "INSERT INTO players (id,display_name,created_at,updated_at,last_seen_at) VALUES (?,?,?,?,?)", m.ID, m.Name, m.Joined, m.Joined, m.Joined); err != nil {
-			return databaseStep("bots.create_player", err)
+		if err := registerBot(ctx, tx, m); err != nil {
+			return err
 		}
-		if _, err := tx.ExecContext(ctx, "INSERT INTO bot_players (player_id) VALUES (?)", m.ID); err != nil {
-			return databaseStep("bots.register", err)
-		}
+	}
+	return nil
+}
+
+func registerBot(ctx context.Context, tx *sql.Tx, m member) error {
+	if _, err := tx.ExecContext(ctx, "INSERT INTO players (id,display_name,created_at,updated_at,last_seen_at) VALUES (?,?,?,?,?)", m.ID, m.Name, m.Joined, m.Joined, m.Joined); err != nil {
+		return databaseStep("bots.create_player", err)
+	}
+	if _, err := tx.ExecContext(ctx, "INSERT INTO bot_players (player_id) VALUES (?)", m.ID); err != nil {
+		return databaseStep("bots.register", err)
 	}
 	return nil
 }
