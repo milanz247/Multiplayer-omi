@@ -241,3 +241,57 @@ test('mobile profile allows name and avatar selection and saves both', async ({ 
   await expect(page.locator('.profile-trigger .avatar')).toHaveAttribute('data-avatar-id', 'portrait-08')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy()
 })
+
+test.describe('phone rotation and inset layouts', () => {
+  test.use({ reducedMotion: 'reduce', serviceWorkers: 'block', hasTouch: true })
+  for (const [width, height, top, bottom] of [
+    [320, 640, 0, 0], [360, 780, 24, 16], [375, 812, 44, 34],
+    [390, 844, 47, 34], [393, 852, 59, 34], [412, 915, 24, 24],
+    [414, 896, 44, 34], [430, 932, 59, 34], [440, 956, 62, 34],
+  ]) {
+    test(`rotate at ${width} × ${height}`, async ({ page }, info) => {
+      await page.setViewportSize({ width, height })
+      await visualFixture(page, 'trump', 0)
+      // Chromium on desktop reports zero device insets. Reserve equivalent space.
+      await page.addStyleTag({ content: `
+        .app {padding:${top}px 0 ${bottom}px}
+        @media (orientation:landscape) {.app {padding:0 ${top}px ${Math.min(21,bottom)}px}}
+      ` })
+      for (const landscape of [false, true]) {
+        if (landscape) await page.setViewportSize({ width:height, height:width })
+        await page.getByRole('button', { name: landscape ? 'Clubs' : 'Spades', exact:true }).tap()
+        const confirm = page.locator('.confirm-suit')
+        await expect(confirm).toBeEnabled()
+        await confirm.tap({trial:true})
+        await page.locator(".voice-join").tap({trial:true})
+        const visible = await page.locator('.hand-button,.trump-picker,.game-right button').evaluateAll(nodes => {
+          const style = getComputedStyle(document.querySelector('.app')!)
+          return nodes.every(node => {
+            const rect = node.getBoundingClientRect()
+            return rect.left >= parseFloat(style.paddingLeft) && rect.right <= innerWidth - parseFloat(style.paddingRight)
+              && rect.top >= parseFloat(style.paddingTop) && rect.bottom <= innerHeight - parseFloat(style.paddingBottom)
+          })
+        })
+        expect(visible).toBe(true)
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+        await page.screenshot({path:info.outputPath(landscape ? 'wide.png' : 'tall.png')})
+      }
+    })
+  }
+})
+
+test('Sinhala guest menu remains usable on a narrow phone and after rotation', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('omi.language', 'si'))
+  await page.setViewportSize({width:320,height:640})
+  await page.goto('/')
+  await expect(page.locator('html')).toHaveAttribute('lang','si')
+  await page.getByRole('textbox').fill('කමල්')
+  await expect(page.locator('.home-signin button')).toBeEnabled()
+  for (const [width,height] of [[320,640],[640,320],[412,915],[915,412]]) {
+    await page.setViewportSize({width,height})
+    await expect(page.locator('.practice-entry')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  }
+  await page.locator('.garden-links button').first().click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+})

@@ -11,7 +11,7 @@ import { availableCues, playSound, setSound, unlockSound, useSoundPreferences } 
 export { Card, cardName, suits } from './deck'
 
 export function Mark({ alone = false }: { alone?: boolean }) {
-  return <span className="wordmark"><span className="brand-icon" aria-hidden="true">♠</span>{!alone && 'OMI'}</span>
+  return <span className="wordmark"><img className="home-icon" src="/icons/omi-192.png" alt="" />{!alone && 'OMI'}</span>
 }
 export function Avatar({ name, avatarId }: { name: string; avatarId?: string }) {
   return <span className="avatar" data-avatar-id={avatarId ?? "auto"} aria-hidden="true">{name === '·' ? '+' : <Portrait name={name} avatarId={avatarId} />}</span>
@@ -78,7 +78,7 @@ export function Icon({ name }: { name: 'sound' | 'mute' | 'settings' | 'menu' | 
   const shapes = {
     sound: 'M3 9v6h4l5 4V5L7 9H3zm13-1a5 5 0 0 1 0 8m2-10a8 8 0 0 1 0 12',
     mute: 'M3 9v6h4l5 4V5L7 9H3zm13 1 5 5m0-5-5 5',
-    settings: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M12 2v3m0 14v3m10-10h-3M5 12H2m3-7 2 2m10 10 2 2M19 5l-2 2M7 17l-2 2',
+    settings: 'M9.5 3 10 1.8h4l.5 2.3 2.7 1.6 2.3-.7 2 3.5-1.8 1.6v3.8l1.8 1.6-2 3.5-2.3-.7-2.7 1.6-.5 2.3h-4l-.5-2.3-2.7-1.6-2.3.7-2-3.5 1.8-1.6v-3.8L2.5 8.5l2-3.5 2.3.7 2.7-1.6Z M12 8a4 4 0 1 0 0 8 4 4 0 1 0 0-8',
     menu: 'M4 6h16M4 12h16M4 18h16',
     back: 'M19 12H5m6-6-6 6 6 6',
     plus: 'M12 5v14M5 12h14',

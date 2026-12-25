@@ -3,7 +3,7 @@ import { createLogger, defineConfig, type Plugin } from 'vite'
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 
-const publicAssets = ['/icons/omi-192.png', '/icons/omi-512.png', '/icons/omi-maskable.png', '/manifest.webmanifest']
+const publicAssets = ['/icons/omi-180.png', '/icons/omi.svg', '/icons/omi-192.png', '/icons/omi-512.png', '/icons/omi-maskable.png', '/manifest.webmanifest']
 function offlineShell(): Plugin {
   return {
     name: 'omi-offline-shell',
