@@ -1,4 +1,5 @@
 import {useEffect,useState} from 'react'
+import {Card,cardName} from './deck'
 import {onHiganna,useStateSlice} from './state'
 import {z} from 'zod'
 import {api,ApiError,explain} from './api'
@@ -29,13 +30,18 @@ async function load(){
   void go.run(mod.instance)
 }
 const ranks='3 4 5 6 7 8 9 10 J Q K A 2'.split(' ')
-const face=(c:number)=>ranks[Math.floor(c/4)]+'♣♦♥♠'[c%4]
+const cardId=(c:number)=>ranks[Math.floor(c/4)]+'CDHS'[c%4]
 function Paper({id}:{id:number}){
-  return <span className={'hg-paper '+([1,2].includes(id%4)?'red':'')}>{face(id).slice(0,-1)}<span>{face(id).slice(-1)}</span></span>
+  const rank=ranks[Math.floor(id/4)], suit='♣♦♥♠'[id%4]
+  return <span className={'hg-paper '+([1,2].includes(id%4)?'red':'')}>
+    <Card card={cardId(id)}/>
+    <span className="hg-index" aria-hidden="true">{rank}<span>{suit}</span></span>
+  </span>
 }
 function invalid(){return t('Check the rank, suit and number of cards. Try Hint.','අංකය, වංශය සහ කාඩ් ගණන බලන්න. ඉඟිය බලන්න.')}
 export function Higanna({name,close}:{name?:string;close:()=>void}){
   const online=useStateSlice(s=>s.network==='online')
+  const [bySuit,sortBySuit]=useState(false)
   const [size,setSize]=useState(4)
   const [bots,setBots]=useState(1)
   const [mode,setMode]=useState(0)
@@ -119,13 +125,13 @@ export function Higanna({name,close}:{name?:string;close:()=>void}){
         {mode!==0&&<><label className="field">{t('Room code','කාමර කේතය')}<input value={code} inputMode="numeric" placeholder="000000" onChange={e=>setCode(e.target.value.replace(/\D/g,'').slice(0,6))}/></label>
         <button className="button secondary" disabled={busy||code.length!==6} onClick={()=>act('join')}>{t('Join or resume','එක්වන්න')}</button></>}
       </>}
-      <p>3 4 5 6 7 8 9 10 J Q K A 2</p>
-      <p>{t('Play equal ranks or a suited run of 3 or more. Follow with the same count. Runs continue exactly where the last one ended, in any one suit. Three consecutive singles lock the next rank. Passes last one turn.','එකම අංකයේ කාඩ් හෝ එකම වංශයේ අනුපිළිවෙළින් කාඩ් 3ක් හෝ වැඩි ගණනක් දාන්න. ඊළඟ ගොඩත් ඒ ගණනමයි. පෙළක් නම් ඊළඟ අංකයෙන් පටන් ගන්න. තනි කාඩ් තුනක් පිළිවෙළට වැටුණොත් ඊළඟ අංකය පමණයි. පාස් එක වාරයකටයි.')}</p>
+      <details><summary>{t('How to play','ගහන විදිහ')}</summary><p>3 4 5 6 7 8 9 10 J Q K A 2</p>
+      <p>{t('Play equal ranks or a suited run of 3 or more. Follow with the same count. Runs continue exactly where the last one ended, in any one suit. Three consecutive singles lock the next rank. Passes last one turn.','එකම අංකයේ කාඩ් හෝ එකම වංශයේ අනුපිළිවෙළින් කාඩ් 3ක් හෝ වැඩි ගණනක් දාන්න. ඊළඟ ගොඩත් ඒ ගණනමයි. පෙළක් නම් ඊළඟ අංකයෙන් පටන් ගන්න. තනි කාඩ් තුනක් පිළිවෙළට වැටුණොත් ඊළඟ අංකය පමණයි. පාස් එක වාරයකටයි.')}</p></details>
     </section>:<>
       <div className="hg-people">{(done?g.Order:g.Players.map((_,i)=>i)).map(i=>{
         const p=g.Players[i],place=g.Order.indexOf(i)
-        return <div key={i} className={g.Turn===i&&!waiting?'active':''}>
-          <strong>{p.Name||'…'} {i===g.Me?' •':''}</strong>
+        return <div key={i} className={g.Turn===i&&!waiting&&!done?'active':''}>
+          <strong>{p.Name||'…'} {i===g.Me&&p.Name!=='You'&&p.Name!=='ඔබ'?t(' (you)',' (ඔබ)'):''}</strong>
           <small>{place===0?t('King','රජා'):place===g.Players.length-1?t('Beggar','හිඟන්නා'):place>=0?'#'+(place+1):waiting?p.Bot?'Bot':i===0?t('Dealer','බෙදන්නා'):t('Seat','අසුන')+' '+(i+1):p.Count+' ▤'+(p.Bot?' Bot':'')}</small>
         </div>
       })}</div>
@@ -133,13 +139,20 @@ export function Higanna({name,close}:{name?:string;close:()=>void}){
         <h2>{waiting?t('Room code','කාමර කේතය')+' '+g.Code:t('Round complete','අත අවසන්')}</h2>
         {g.Me===0?<button className="button primary" disabled={busy||lost||g.Players.some(p=>!p.Name)} onClick={()=>act('start')}>{done?t('Next deal','ඊළඟ අත'):t('Start game','අරඹන්න')}</button>:<p>{t('Waiting for the host','හිමිකරු එනතුරු රැඳෙන්න')}</p>}
       </section>:<>
-        <div className="hg-felt">
+        <div className="hg-felt" data-turn={g.Turn===g.Me}>
           <small>{t('Round','අත')} {g.Round} · {g.Last>=0?g.Players[g.Last].Name:t('New pile','අලුත් ගොඩක්')} {g.Passes>0&&' · '+t('Passed','පාස්')+' '+g.Passes}</small>
           <div className="hg-pile">{g.Pile.map(c=><Paper id={c} key={c}/>)}</div>
-          <strong role="status">{g.Streak>=3?'🔒 '+ranks[Math.floor(g.Pile[0]/4)+1]+' · ':''}{g.Turn===g.Me?t('Your turn','ඔබේ වාරය'):g.Players[g.Turn].Name}</strong>
+          <strong role="status">{g.Streak>=3?t('Locked to ','ලොක් වී ඇත ')+ranks[Math.floor(g.Pile[0]/4)+1]+' · ':''}{g.Turn===g.Me?t('Your turn','ඔබේ වාරය'):g.Players[g.Turn].Name}</strong>
           {exchange&&<p>{g.Turn===g.Previous[0]?t('King gives one card of choice','රජා කැමති කාඩ් එකක් දෙන්න'):t('Give the king your highest card','රජාට වැඩිම කාඩ් එක දෙන්න')}</p>}
         </div>
-        {g.Hand.length?<><div className="hg-hand">{g.Hand.map(c=><button key={c} disabled={!myTurn} aria-label={face(c)} aria-pressed={selected.includes(c)} onClick={()=>{report('');select(selected.includes(c)?selected.filter(x=>x!==c):exchange?[c]:[...selected,c])}}><Paper id={c}/></button>)}</div>
+        {g.Hand.length?<><div className="hg-tools">
+          <button disabled={!selected.length} onClick={()=>{select([]);report('')}}>{selected.length?t('Clear','ඉවත් කරන්න')+' ('+selected.length+')':t('Your hand','ඔබේ අත')+' · '+g.Hand.length}</button>
+          <div role="group" aria-label={t('Sort by','පිළිවෙළ')}>
+            <button aria-pressed={!bySuit} onClick={()=>sortBySuit(false)}>{t('Rank','අංකය')}</button>
+            <button aria-pressed={bySuit} onClick={()=>sortBySuit(true)}>{t('Suit','වංශය')}</button>
+          </div>
+        </div>
+        <div className="hg-hand">{[...g.Hand].sort((a,b)=>bySuit?(a%4-b%4)||a-b:a-b).map(c=><button key={c} disabled={!myTurn} aria-label={cardName(cardId(c))} aria-pressed={selected.includes(c)} onClick={()=>{report('');select(selected.includes(c)?selected.filter(x=>x!==c):exchange?[c]:[...selected,c])}}><Paper id={c}/></button>)}</div>
         <div className="hg-actions">
           <button className="button secondary" disabled={!myTurn||!g.Pile.length} onClick={()=>act('pass')}>{t('Pass','පාස්')}</button>
           <button className="button secondary" disabled={!myTurn} onClick={()=>{select(g.Hint);report(g.Hint.length?'':t('No match. Pass this turn.','ගැළපෙන කාඩ් නැහැ. පාස් කරන්න.'))}}>{t('Hint','ඉඟිය')}</button>
