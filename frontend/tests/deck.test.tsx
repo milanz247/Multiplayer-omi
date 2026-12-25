@@ -45,3 +45,14 @@ describe('sound storage', () => {
     expect(decodeSoundPreferences('{"enabled":true,"volume":-1}')).toEqual({ enabled: true, volume: 0 })
   })
 })
+
+describe('Higanna jokers', () => {
+  it('renders two distinct accessible jokers outside the OMI artwork', async () => {
+    const {HigannaJoker} = await import('../src/HigannaJoker')
+    const black = renderToStaticMarkup(<HigannaJoker id={52}/>)
+    const red = renderToStaticMarkup(<HigannaJoker id={53}/>)
+    expect(black).toContain('Black Joker')
+    expect(red).toContain('Red Joker')
+    expect(black).not.toEqual(red)
+  })
+})

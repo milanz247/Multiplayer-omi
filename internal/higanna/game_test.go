@@ -31,7 +31,7 @@ func TestRounds(t *testing.T) {
 				deck = append(deck, h...)
 			}
 			slices.Sort(deck)
-			if len(deck) != 52 {
+			if len(deck) != 54 {
 				t.Fatal(deck)
 			}
 			for i, c := range deck {
@@ -102,5 +102,40 @@ func TestPassReentryAndSpectator(t *testing.T) {
 	}
 	if !g.Apply(1, Move{"play", []int{4}, 6}) || !slices.Equal(g.Order, []int{0, 1, 2}) {
 		t.Fatal(g.Order)
+	}
+}
+
+func TestWildJokers(t *testing.T) {
+	g := New("me", 3, 2)
+	g.deal()
+	g.Hands = [][]int{{0, 2, 4, 12, 16, 20, 52, 53}, {5, 6, 7}, {8, 9}}
+	if !g.Apply(0, Move{Kind: "play", Cards: []int{53, 2, 0}, Version: g.Version}) || !slices.Equal(g.Pile, []int{0, 2, 1}) || !slices.Equal(g.Played, []int{0, 2, 53}) || slices.Contains(g.Hands[0], 53) {
+		t.Fatal("wild triple", g.Pile)
+	}
+	if !g.legal([]int{5, 6, 7}) {
+		t.Fatal("higher triple")
+	}
+	g.Turn = 0
+	g.Hands[0] = []int{0, 8, 12, 20, 52, 53}
+	g.clear()
+	if !slices.Equal(g.resolve([]int{0, 8, 52}), []int{0, 4, 8}) || g.legal([]int{0, 52, 52}) || g.legal([]int{0, 8, 20, 52}) {
+		t.Fatal("wild run")
+	}
+	g.Pile = []int{1, 5, 9}
+	if !slices.Equal(g.hint(), []int{12, 20, 52}) {
+		t.Fatal("wild hint", g.hint())
+	}
+	g.Pile = []int{4, 5, 6, 7}
+	if g.legal([]int{8, 52, 53, 54}) {
+		t.Fatal("invalid")
+	}
+	g.Pile = []int{4, 5, 6}
+	if !g.legal([]int{8, 52, 53}) {
+		t.Fatal("double wild")
+	}
+	g.Pile = []int{12}
+	g.Streak = 3
+	if g.resolve([]int{52})[0]/4 != 4 {
+		t.Fatal("wild lock")
 	}
 }
