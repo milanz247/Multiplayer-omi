@@ -385,7 +385,7 @@ export function Table({ game, room, home, history }: { game: p.Game; room: p.Roo
       </Dialog>}
       {game.players.filter(ply => ply.seat !== local.seat).map(ply => <PlayerSeat key={ply.player_id} player={ply}
         bot={ply.bot} place={p.relativeSeat(local.seat, ply.seat)} count={current.card_counts[ply.seat]} turn={active && ply.seat === currentSeat}
-        dealer={ply.seat === current.dealer_seat} winner={winnerSeat === ply.seat} speaking={voice.snapshot.speaking.includes(ply.player_id)} deal={dealApplies ? liveDeal?.event_id : undefined}
+        dealer={ply.seat === current.dealer_seat} winner={winnerSeat === ply.seat} speaking={voice.snapshot.speaking.includes(ply.player_id)} deal={!reduced && dealApplies ? liveDeal?.event_id : undefined}
         dealDelay={dealDelay(ply.seat)} dealFrom={travelFromDealer(p.relativeSeat(local.seat, ply.seat))} timing={ply.seat === currentSeat && !ply.bot ? turnTiming : undefined} />)}
       {shuffle && !reduced && <div className={`shuffle-stock stock-${dealerPlace}`} aria-hidden="true">
         <m.div initial={{ x: -9, rotate: -12 }} animate={{ x: [-9, 5, 0], rotate: [-12, 4, 0] }} transition={{ duration: .4, ease: tableEase }}><Card /></m.div>
@@ -423,7 +423,7 @@ export function Table({ game, room, home, history }: { game: p.Game; room: p.Roo
       </div>
       <div className="hand-error"><ErrorLine silent error={error} /></div>
       <Hand hand={game.private.hand} legal={game.private.legal_cards} disabled={disabled} selected={selected} choose={choose}
-        dealKey={dealApplies ? liveDeal?.event_id : undefined} dealDelay={dealDelay(local.seat)} dealFrom={travelFromDealer('bottom')} />
+        dealKey={!reduced && dealApplies ? liveDeal?.event_id : undefined} dealDelay={dealDelay(local.seat)} dealFrom={travelFromDealer('bottom')} />
     </div>
     {menu && <Dialog title={menu === 'settings' ? tr('Table menu') : tr('Leave this match?')} close={() => setMenu(undefined)}>
       {menu === 'settings' ? <><small>{sinhala?"මෙනුව විවෘත කළත් වාරයේ කාලය ගෙවේ.":"The turn timer continues while this menu is open."}</small><SoundSettings /><div className="inline-actions">
