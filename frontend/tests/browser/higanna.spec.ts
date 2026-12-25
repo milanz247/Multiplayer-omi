@@ -5,7 +5,8 @@ test('Higanna offline uses a full deck and plays a legal lead',async({page},info
   await page.setViewportSize({width:360,height:780})
   await page.goto('/')
   await page.getByRole('button',{name:/Higanna/}).click()
-  await page.getByRole('button',{name:'3',exact:true}).click()
+  await page.getByRole('button',{name:/^New match/}).click()
+  await page.getByRole('combobox',{name:'Players',exact:true}).selectOption('3')
   await page.getByText('Play with bots').click()
   await expect(page.locator('.hg-hand button')).toHaveCount(18,{timeout:12000})
   await expect(page.locator('.voice-join')).toHaveCount(0)
@@ -34,9 +35,12 @@ for(const mixed of [true,false])test('Higanna private table '+(mixed?'mixed':'on
       await page.getByText('Enter the card room').click()
       await expect(page.getByRole('button',{name:'Create room'})).toBeVisible()
       await page.getByRole('button',{name:/Higanna/}).click()
-      await page.getByText(mixed?'Mixed':'Online',{exact:true}).click()
+      await page.getByRole('button',{name:i===0?/^New match/:/^Join room/}).click()
       if(i===0){
-        await page.getByRole('button',{name:mixed?'3':'5',exact:true}).click()
+        await page.getByText(mixed?'Mixed':'Online',{exact:true}).click()
+        await page.getByRole('combobox',{name:'Players',exact:true}).selectOption(mixed?'10':'5')
+        await page.getByRole('combobox',{name:'Packs',exact:true}).selectOption('2')
+        if(mixed)await page.getByRole('combobox',{name:'Bots',exact:true}).selectOption('8')
         await page.getByText('Create table').click()
       }else{
         const code=(await pages[0].locator('.hg h2').innerText()).slice(-6)
@@ -45,7 +49,10 @@ for(const mixed of [true,false])test('Higanna private table '+(mixed?'mixed':'on
         await expect(page.locator('.hg h2')).toContainText(code)
       }
     }
+    await expect(pages[0].getByText('Start game')).toBeDisabled()
+    await Promise.all(pages.map(page=>page.getByRole('button',{name:'Ready',exact:true}).click()))
     await pages[0].getByText('Start game').click()
+    await expect(pages[0].locator('.hg-hand button')).toHaveCount(mixed?11:22)
     // Synthetic media source, real signaling and WebRTC peer connections.
     for(const page of pages){
       await page.evaluate(()=>{
@@ -65,9 +72,22 @@ for(const mixed of [true,false])test('Higanna private table '+(mixed?'mixed':'on
     await pages[0].getByRole('button',{name:/^Play [1-9]/}).click()
     await expect(pages[1].getByText('Your turn')).toBeVisible()
     await pages[1].getByText('Pass',{exact:true}).click()
-    await expect(pages[mixed?0:2].getByText('Your turn')).toBeVisible({timeout:10000})
+    await expect(pages[mixed?0:2].getByText('Your turn')).toBeVisible({timeout:25000})
     await pages[0].getByLabel('Leave voice chat').click()
     await expect(pages[0].locator('.voice-join')).toBeVisible()
     await expect(pages[1].locator('.voice-status')).toHaveText('Voice · '+(pages.length-1)+'/'+pages.length)
   }finally{await Promise.all(pages.map(page=>page.close()))}
+})
+
+test('Higanna offline deals four packs to ten seats',async({page})=>{
+  await page.setViewportSize({width:320,height:680})
+  await page.goto('/')
+  await page.getByRole('button',{name:/Higanna/}).click()
+  await page.getByRole('button',{name:/^New match/}).click()
+  await page.getByRole('combobox',{name:'Players',exact:true}).selectOption('10')
+  await page.getByRole('combobox',{name:'Packs',exact:true}).selectOption('4')
+  await page.getByText('Play with bots').click()
+  await expect(page.locator('.hg-hand button')).toHaveCount(22,{timeout:15000})
+  await expect(page.locator('.hg-people strong')).toHaveCount(10)
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
 })

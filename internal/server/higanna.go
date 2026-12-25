@@ -35,8 +35,8 @@ func (s *Server) higMove(r *http.Request, i identity) (result any, err error) {
 func (s *Server) applyHiganna(r *http.Request, i identity, save func(context.Context, *higRoom) error) (result any, err error) {
 	var m struct {
 		higanna.Move
-		Code       string
-		Size, Bots int
+		Code              string
+		Size, Bots, Packs int
 	}
 	if err := readBody(r, &m, false); err != nil {
 		return nil, err
@@ -70,7 +70,7 @@ func (s *Server) applyHiganna(r *http.Request, i identity, save func(context.Con
 		if len(h.rooms) >= 2048 {
 			return nil, limited
 		}
-		g := higanna.New(name, m.Size, m.Bots)
+		g := higanna.NewTable(name, m.Size, m.Bots, m.Packs)
 		if g == nil || m.Bots >= m.Size-1 {
 			return nil, invalid("room_size")
 		}
@@ -144,6 +144,10 @@ func (s *Server) applyHiganna(r *http.Request, i identity, save func(context.Con
 			room.botAt = now.Add(750 * time.Millisecond)
 		}
 	default:
+		// Other seats can confirm simultaneously without invalidating this intent.
+		if m.Kind == "ready" || m.Kind == "unready" {
+			m.Version = room.Version
+		}
 		if room.Version != m.Version {
 			return nil, conflict("stale_state")
 		}

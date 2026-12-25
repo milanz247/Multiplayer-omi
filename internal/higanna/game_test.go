@@ -205,3 +205,60 @@ func TestJokerChoice(t *testing.T) {
 		t.Fatal("incorrect resolved or physical cards")
 	}
 }
+
+func TestPackRounds(t *testing.T) {
+	for n := 3; n <= 10; n++ {
+		for packs := 1; packs <= 4; packs++ {
+			g := NewTable("me", n, n-1, packs)
+			g.Players[0].Bot = true
+			for round := 0; round < 2; round++ {
+				if !g.Apply(0, Move{Kind: "start", Version: g.Version}) {
+					t.Fatal("start")
+				}
+				seen := map[int]bool{}
+				for i, h := range g.Hands {
+					if len(h) != (54*packs+n-1-i)/n {
+						t.Fatal("uneven deal")
+					}
+					for _, id := range h {
+						if seen[id] || id < 0 || id >= 54*packs {
+							t.Fatal(id)
+						}
+						seen[id] = true
+					}
+				}
+				for k := 0; g.Phase != "done"; k++ {
+					if k > 3000 || !g.Bot() {
+						t.Fatalf("stalled players=%d packs=%d", n, packs)
+					}
+				}
+				if len(g.Order) != n {
+					t.Fatal(g.Order)
+				}
+			}
+		}
+	}
+}
+func TestMultiPackOptions(t *testing.T) {
+	g := NewTable("me", 3, 2, 2)
+	g.deal()
+	g.Hands[0] = []int{0, 54, 1, 2, 3, 58, 8, 106}
+	if g.legal([]int{0, 0}) || g.legal([]int{0, 54, 58}) || !g.legal([]int{0, 58}) || !g.legal([]int{54, 8, 106}) {
+		t.Fatal("physical copies or sequence")
+	}
+	if !g.Apply(0, Move{Kind: "play", Cards: []int{0, 54, 1, 2, 3, 106}}) || len(g.Pile) != 6 || !slices.Equal(g.Hands[0], []int{58, 8}) {
+		t.Fatal("large set")
+	}
+}
+func TestReadyGate(t *testing.T) {
+	g := NewTable("me", 3, 1, 2)
+	g.Code = "123456"
+	g.Players[1].Name = "friend"
+	apply := func(i int, k string) bool { return g.Apply(i, Move{Kind: k, Version: g.Version}) }
+	if apply(0, "start") || !apply(0, "ready") || !apply(1, "ready") || !apply(1, "unready") || apply(0, "start") || !apply(1, "ready") || apply(1, "start") || !apply(0, "start") || apply(1, "ready") {
+		t.Fatal("ready gate")
+	}
+	if NewTable("me", 11, 0, 1) != nil || NewTable("me", 3, 0, 5) != nil {
+		t.Fatal("limits")
+	}
+}

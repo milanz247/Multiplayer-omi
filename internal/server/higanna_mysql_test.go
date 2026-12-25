@@ -15,10 +15,14 @@ func TestMySQLHigannaRestart(t *testing.T) {
 		VoiceSeats []string
 	}
 	var first, second, third snapshot
-	a.http("POST", "/higanna", map[string]any{"Kind": "create", "Size": 3}, 200, &first)
+	a.http("POST", "/higanna", map[string]any{"Kind": "create", "Size": 3, "Packs": 2}, 200, &first)
 	code := first.Code
 	b.http("POST", "/higanna", map[string]any{"Kind": "join", "Code": code}, 200, &second)
 	c.http("POST", "/higanna", map[string]any{"Kind": "join", "Code": code}, 200, &third)
+	ready := map[string]any{"Kind": "ready", "Code": code}
+	a.http("POST", "/higanna", ready, 200, &first)
+	b.http("POST", "/higanna", ready, 200, &second)
+	c.http("POST", "/higanna", ready, 200, &third)
 	a.http("POST", "/higanna", map[string]any{"Kind": "start", "Code": code, "Version": third.Version}, 200, &first)
 	a.http("POST", "/higanna", map[string]any{"Kind": "play", "Code": code, "Version": first.Version, "Cards": first.Hand[:1]}, 200, &first)
 	b.http("POST", "/higanna", map[string]any{"Kind": "poll", "Code": code}, 200, &second)
@@ -27,7 +31,7 @@ func TestMySQLHigannaRestart(t *testing.T) {
 	s.boot(t)
 	var restored snapshot
 	b.http("POST", "/higanna", map[string]any{"Kind": "poll", "Code": code}, 200, &restored)
-	if !reflect.DeepEqual(second, restored) {
+	if restored.Packs != 2 || len(restored.Hand) != 36 || !reflect.DeepEqual(second, restored) {
 		t.Fatal("private snapshot or voice identity changed on restart")
 	}
 	c.http("POST", "/higanna", map[string]any{"Kind": "poll", "Code": code}, 200, &third)

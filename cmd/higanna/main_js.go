@@ -13,14 +13,14 @@ func main() {
 	js.Global().Set("higannaMove", js.FuncOf(func(_ js.Value, args []js.Value) any {
 		var m struct {
 			higanna.Move
-			Size int
-			Name string
+			Size, Packs int
+			Name        string
 		}
 		if json.Unmarshal([]byte(args[0].String()), &m) != nil {
 			return ""
 		}
 		if m.Kind == "create" {
-			g = higanna.New(m.Name, m.Size, m.Size-1)
+			g = higanna.NewTable(m.Name, m.Size, m.Size-1, m.Packs)
 			m.Kind = "start"
 		}
 		if g == nil {

@@ -17,6 +17,9 @@ func TestHigannaPushPrivateAndImmediate(t *testing.T) {
 	g.Code = "123456"
 	g.Players[1].Name = "B"
 	g.Players[2].Name = "C"
+	for i := range g.Players {
+		g.Players[i].Ready = true
+	}
 	s.hig.rooms = map[string]*higRoom{g.Code: {Game: g, voiceID: "test-room", ids: []string{"a", "b", "c"}, expires: time.Now().Add(time.Hour)}}
 	s.hub.peers = map[string]*peer{}
 	for _, id := range []string{"a", "b", "c", "outsider"} {
@@ -63,6 +66,9 @@ func TestHigannaFailedWriteDoesNotPublish(t *testing.T) {
 	g.Code = "123456"
 	g.Players[1].Name = "B"
 	g.Players[2].Name = "C"
+	for i := range g.Players {
+		g.Players[i].Ready = true
+	}
 	s.hig.rooms = map[string]*higRoom{g.Code: {Game: g, ids: []string{"a", "b", "c"}, expires: time.Now().Add(time.Hour)}}
 	p := &peer{out: make(chan event, 3)}
 	s.hub.peers = map[string]*peer{"b": p}
