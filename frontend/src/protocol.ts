@@ -23,7 +23,7 @@ export const credentials = z.object({
 export const roomMode = z.enum(['classic', 'duo'])
 export type RoomMode = z.infer<typeof roomMode>
 export const member = profile.extend({
-  bot: z.boolean().optional(), seat, team, ready: z.boolean(), connected: z.boolean(), rematch_accepted: z.boolean(),
+  bot: z.boolean().optional(), substitute: z.boolean().optional(), seat, team, ready: z.boolean(), connected: z.boolean(), rematch_accepted: z.boolean(),
 })
 const seats = z.array(member).max(4).refine(entries =>
   new Set(entries.map(p => p.seat)).size === entries.length &&

@@ -35,12 +35,26 @@ func (r *room) turnBot() int {
 	if r.Status == inProgress && r.Match != nil &&
 		(r.Match.State.Phase == game.Playing || r.Match.State.Phase == game.SelectingTrump) {
 		for i, m := range r.Members {
-			if m.Bot && m.Seat == r.Match.State.Turn {
+			if (m.Bot || r.substitute(m)) && m.Seat == r.Match.State.Turn {
 				return i
 			}
 		}
 	}
 	return -1
+}
+
+// A disconnected human retains their identity and seat. After grace, a
+// temporary substitute may act while at least one human remains connected.
+func (r *room) humanOnline() bool {
+	for _, m := range r.Members {
+		if !m.Bot && m.Connected {
+			return true
+		}
+	}
+	return false
+}
+func (r *room) substitute(m member) bool {
+	return r.Status == inProgress && !m.Bot && !m.Connected && m.ReconnectBy == nil && r.humanOnline()
 }
 
 // Each room gets unique bot identities, no login credentials or sockets.
@@ -50,7 +64,7 @@ func addDuoBots(r *room, now time.Time) {
 		seat := i + 2
 		r.Members = append(r.Members, member{
 			MemberView: MemberView{profile: profile{ID: uuid(), Name: name}, Seat: seat, Team: seat % 2, Bot: true, Ready: true, Connected: true},
-			Joined: now,
+			Joined:     now,
 		})
 	}
 }
@@ -113,5 +127,5 @@ func (s *Server) processDue(r *room, now time.Time) ([]game.Event, error) {
 	if m.State.Phase == game.SelectingTrump {
 		c.Kind, c.Suit = "game.trump.select", choice.Suit
 	}
-	return s.play(r, index, c, now)
+	return s.playSeat(r, index, c, now, true)
 }

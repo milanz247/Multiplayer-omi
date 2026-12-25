@@ -31,12 +31,13 @@ type member struct {
 
 type MemberView struct {
 	profile
-	Seat      int  `json:"seat"`
-	Team      int  `json:"team"`
-	Ready     bool `json:"ready"`
-	Connected bool `json:"connected"`
-	Rematch   bool `json:"rematch_accepted"`
-	Bot       bool `json:"bot"`
+	Seat       int  `json:"seat"`
+	Team       int  `json:"team"`
+	Ready      bool `json:"ready"`
+	Connected  bool `json:"connected"`
+	Rematch    bool `json:"rematch_accepted"`
+	Substitute bool `json:"substitute,omitempty"`
+	Bot        bool `json:"bot"`
 }
 
 type match struct {
@@ -104,7 +105,9 @@ func (r *room) view() RoomView {
 		v.Phase = r.Match.State.Phase
 	}
 	for _, m := range r.Members {
-		v.Members = append(v.Members, m.MemberView)
+		mv := m.MemberView
+		mv.Substitute = r.substitute(m)
+		v.Members = append(v.Members, mv)
 	}
 	return v
 }
@@ -363,7 +366,7 @@ func saveMatch(ctx context.Context, tx *sql.Tx, r *room, created bool, events []
 
 func matchPlayers(ctx context.Context, q queryer, id string, live bool, roomID string) ([]MemberView, error) {
 	rows, err := q.QueryContext(ctx, `SELECT gp.player_id,gp.display_name,gp.seat_number,gp.team_number,
-  COALESCE(m.is_ready,0),m.player_id IS NOT NULL AND (m.connection_id IS NOT NULL OR b.player_id IS NOT NULL),COALESCE(m.rematch,0),b.player_id IS NOT NULL,COALESCE(a.avatar_id,'auto')
+  COALESCE(m.is_ready,0),m.player_id IS NOT NULL AND (m.connection_id IS NOT NULL OR b.player_id IS NOT NULL),COALESCE(m.rematch,0),b.player_id IS NOT NULL,COALESCE(a.avatar_id,'auto'),m.player_id IS NOT NULL AND m.connection_id IS NULL AND m.reconnect_by IS NULL AND b.player_id IS NULL
   FROM game_players gp LEFT JOIN room_members m ON m.player_id=gp.player_id AND m.room_id=? AND ?
   LEFT JOIN bot_players b ON b.player_id=gp.player_id LEFT JOIN player_avatars a ON a.player_id=gp.player_id
   WHERE gp.game_id=? ORDER BY gp.seat_number`, roomID, live, id)
@@ -374,7 +377,7 @@ func matchPlayers(ctx context.Context, q queryer, id string, live bool, roomID s
 	out := []MemberView{}
 	for rows.Next() {
 		var p MemberView
-		if err = rows.Scan(&p.ID, &p.Name, &p.Seat, &p.Team, &p.Ready, &p.Connected, &p.Rematch, &p.Bot, &p.Avatar); err != nil {
+		if err = rows.Scan(&p.ID, &p.Name, &p.Seat, &p.Team, &p.Ready, &p.Connected, &p.Rematch, &p.Bot, &p.Avatar, &p.Substitute); err != nil {
 			return nil, err
 		}
 		out = append(out, p)

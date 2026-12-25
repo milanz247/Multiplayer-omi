@@ -44,7 +44,11 @@ func (s *Server) connectionChange(r *room, player, connection string, connected 
 		events = s.expireDue(r, now)
 	}
 	if connected {
+		wasSubstitute := r.substitute(*m)
 		m.Connection, m.Connected, m.ReconnectBy = connection, true, nil
+		if wasSubstitute && r.Match.State.Turn == m.Seat && r.Match.State.Phase != game.Paused {
+			s.scheduleTurn(r, now, nil)
+		}
 		events = append(events, one("room.player.reconnected", m.MemberView)...)
 		if r.Status == inProgress && r.Match.State.Turn == m.Seat && r.Match.State.Phase == game.Paused {
 			if err := r.Match.State.Resume(); err == nil {
@@ -74,7 +78,7 @@ func (s *Server) pauseIfRequired(r *room, now time.Time) []game.Event {
 		return nil
 	}
 	for _, m := range r.Members {
-		if m.Seat == r.Match.State.Turn && !m.Connected {
+		if m.Seat == r.Match.State.Turn && !m.Connected && !r.substitute(m) {
 			until := m.ReconnectBy
 			if until == nil {
 				deadline := now.Add(s.cfg.Grace)
@@ -104,13 +108,31 @@ func (s *Server) expireDue(r *room, now time.Time) []game.Event {
 		r.Members = nil
 		return one("room.updated", map[string]any{"status": expired})
 	}
+	var events []game.Event
+	for i := range r.Members {
+		m := &r.Members[i]
+		if m.ReconnectBy != nil && !now.Before(*m.ReconnectBy) {
+			if !r.humanOnline() {
+				return s.abandon(r, now, "reconnect_expired")
+			}
+			m.ReconnectBy = nil
+			events = append(events, one("room.player.disconnected", m.MemberView)...)
+		}
+	}
 	if deadline := r.Match.RecoveryDeadline; deadline != nil && !now.Before(*deadline) {
+		for _, m := range r.Members {
+			if m.Seat == r.Match.State.Turn && r.substitute(m) {
+				if r.Match.State.Resume() == nil {
+					r.Match.RecoveryDeadline = nil
+					s.scheduleTurn(r, now, nil)
+					return append(events, one("game.resumed", map[string]any{"turn_deadline": r.Match.TurnDeadline})...)
+				}
+			}
+		}
 		return s.abandon(r, now, "recovery_expired")
 	}
-	for _, m := range r.Members {
-		if m.ReconnectBy != nil && !now.Before(*m.ReconnectBy) {
-			return s.abandon(r, now, "reconnect_expired")
-		}
+	if len(events) > 0 {
+		return events
 	}
 	if deadline := r.Match.TurnDeadline; deadline != nil && !now.Before(*deadline) && r.turnBot() < 0 {
 		until := deadline.Add(s.cfg.Grace)
@@ -125,6 +147,9 @@ func (s *Server) expireDue(r *room, now time.Time) []game.Event {
 // Recover invalidates persisted socket ownership before the listener opens.
 // Existing absolute deadlines survive a restart, including paused matches.
 func (s *Server) Recover(ctx context.Context) error {
+	if err := s.recoverHiganna(ctx); err != nil {
+		return err
+	}
 	for {
 		ids, err := s.ids(ctx, `SELECT DISTINCT room_id FROM room_members WHERE connection_id IS NOT NULL ORDER BY room_id LIMIT 128`)
 		if err != nil {
@@ -182,6 +207,9 @@ func (s *Server) Run(ctx context.Context) {
 			s.sweep(ctx)
 		case <-maintenance.C:
 			s.prune(ctx)
+			if err := s.pruneHiganna(ctx); err != nil {
+				s.report("higanna_prune", err)
+			}
 			s.reconcile(ctx)
 		}
 	}

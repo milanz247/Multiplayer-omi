@@ -69,3 +69,30 @@ func TestBotPacingKeepsHumanTurnDuration(t *testing.T) {
 		t.Fatalf("human turn duration changed: %v", got)
 	}
 }
+
+func TestDisconnectedHumanBotTakeoverAndReturn(t *testing.T) {
+	s, r, now := fixture(t)
+	turn := r.Match.State.Turn
+	m := &r.Members[turn]
+	s.connectionChange(r, m.ID, m.Connection, false, now)
+	if r.Match.State.Phase != game.Paused || r.turnBot() != -1 {
+		t.Fatal("grace lost")
+	}
+	at := now.Add(s.cfg.Grace)
+	if events, err := s.processDue(r, at); err != nil || len(events) == 0 || r.Match.State.Phase != game.SelectingTrump || r.turnBot() != turn {
+		t.Fatal("takeover did not resume", err)
+	}
+	if events, err := s.processDue(r, *r.Match.TurnDeadline); err != nil || len(events) == 0 || r.Match.State.Phase != game.Playing {
+		t.Fatal("substitute failed to choose trump", err)
+	}
+	if m.Bot || m.Connected || !r.substitute(*m) {
+		t.Fatal("identity changed")
+	}
+	// Reconnect before bot's next card and restore the original player's full timer.
+	r.Match.State.Turn = turn
+	s.scheduleTurn(r, at, nil)
+	s.connectionChange(r, m.ID, "returned", true, at.Add(time.Millisecond))
+	if r.turnBot() != -1 || !m.Connected || !r.Match.TurnDeadline.Equal(at.Add(time.Millisecond+s.cfg.Turn)) {
+		t.Fatal("human did not regain seat and timer")
+	}
+}

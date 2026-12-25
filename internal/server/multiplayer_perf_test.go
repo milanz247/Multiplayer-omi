@@ -1,7 +1,9 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http/httptest"
 	"omi/internal/higanna"
 	"strings"
@@ -23,7 +25,7 @@ func TestHigannaPushPrivateAndImmediate(t *testing.T) {
 	request := func(body string) {
 		r := httptest.NewRequest("POST", "/api/v1/higanna", strings.NewReader(body))
 		r.Header.Set("Content-Type", "application/json")
-		if _, err := s.higMove(r, identity{Player: "a"}); err != nil {
+		if _, err := s.applyHiganna(r, identity{Player: "a"}, func(context.Context, *higRoom) error { return nil }); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -48,9 +50,26 @@ func TestHigannaPushPrivateAndImmediate(t *testing.T) {
 			higanna.Snapshot
 			VoiceID    string
 			VoiceSeats []string
-		}{g.Snapshot(seat), "test-room", []string{"a", "b", "c"}})
+		}{s.hig.rooms[g.Code].Snapshot(seat), "test-room", []string{"a", "b", "c"}})
 		if e.Type != "higanna.snapshot" || string(e.Payload.(json.RawMessage)) != string(want) {
 			t.Fatal("wrong private view")
 		}
+	}
+}
+
+func TestHigannaFailedWriteDoesNotPublish(t *testing.T) {
+	s := &Server{}
+	g := higanna.New("host", 3, 0)
+	g.Code = "123456"
+	g.Players[1].Name = "B"
+	g.Players[2].Name = "C"
+	s.hig.rooms = map[string]*higRoom{g.Code: {Game: g, ids: []string{"a", "b", "c"}, expires: time.Now().Add(time.Hour)}}
+	p := &peer{out: make(chan event, 3)}
+	s.hub.peers = map[string]*peer{"b": p}
+	r := httptest.NewRequest("POST", "/api/v1/higanna", strings.NewReader(`{"Kind":"start","Code":"123456","Version":0}`))
+	r.Header.Set("Content-Type", "application/json")
+	_, err := s.applyHiganna(r, identity{Player: "a"}, func(context.Context, *higRoom) error { return errors.New("db unavailable") })
+	if err == nil || g.Phase != "waiting" || g.Version != 0 || len(p.out) > 0 || s.hig.rooms[g.Code].Game != g {
+		t.Fatal("uncommitted state visible")
 	}
 }

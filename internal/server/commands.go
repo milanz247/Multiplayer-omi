@@ -600,6 +600,9 @@ func (s *Server) rematch(r *room, index int, now time.Time) ([]game.Event, error
 }
 
 func (s *Server) play(r *room, index int, c command, now time.Time) ([]game.Event, error) {
+	return s.playSeat(r, index, c, now, false)
+}
+func (s *Server) playSeat(r *room, index int, c command, now time.Time, automatic bool) ([]game.Event, error) {
 	if r.Status != inProgress {
 		return nil, conflict("inactive_game")
 	}
@@ -607,7 +610,7 @@ func (s *Server) play(r *room, index int, c command, now time.Time) ([]game.Even
 	if c.Version != m.Version {
 		return nil, conflict("stale_state")
 	}
-	if !r.Members[index].Connected {
+	if !r.Members[index].Connected && !(automatic && r.turnBot() == index) {
 		return nil, conflict("connection_required")
 	}
 	var events []game.Event

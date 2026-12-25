@@ -74,6 +74,8 @@ func (l *limiters) allow(key string, r rate.Limit, burst int) bool {
 
 type Server struct {
 	hig                    higRooms
+	higMetrics             higannaMetrics
+	higMoveMetrics         higannaMetrics
 	cfg                    config.Config
 	db                     *sql.DB
 	log                    *slog.Logger
@@ -178,6 +180,7 @@ func (s *Server) operational(w http.ResponseWriter, r *http.Request) {
 		m.dbCount.Load(), float64(m.dbNanos.Load())/1e9, m.actionCount.Load(), float64(m.actionNanos.Load())/1e9)
 	fmt.Fprintf(w, "omi_websocket_message_seconds_count %d\nomi_websocket_message_seconds_sum %.9f\nomi_uptime_seconds %.3f\n",
 		m.wsCount.Load(), float64(m.wsNanos.Load())/1e9, time.Since(s.started).Seconds())
+	s.writeHigannaMetrics(w)
 }
 
 func writeLog(log *slog.Logger, request, method string, start time.Time) {

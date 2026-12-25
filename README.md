@@ -58,6 +58,12 @@ See [Voice chat](docs/VOICE_CHAT.md) for four-player voice and optional TURN dep
 
 Use Higanna on the home screen. Offline starts a local table with bots. Enter a display name first for Online or Mixed. Share the six-digit table code and start when all human seats are filled. The host deals and opens the first hand. Finishers spectate. The last player gives one highest card, the king returns a card of choice and the previous runner-up opens.
 
-Online rooms are server-authoritative and held in memory on one instance. They expire after an hour without requests or on restart. Rejoin by code using the same guest session. Leaving as host closes the room. Other players who explicitly leave during play are replaced by bots. A disconnected player must reconnect to continue.
+Online rooms are server-authoritative and run on one backend instance. Rejoin with the same guest session and room code. Leaving as host closes the room. A disconnected human must return to continue their turn.
 
 Use Go 1.26 on PATH before running npm run dev or npm run build in frontend. The pre-scripts generate the offline WebAssembly engine from the same Go package used online. Load the built PWA online once to cache offline assets.
+
+Higanna online/mixed tables now persist the full authoritative game and seat roster in MySQL (migration 004). State is restored on startup; the private room code and existing guest identity can restore a table on refresh or rejoin. Inactive tables still expire after one hour. A human's seat is reserved during play even if they leave or disconnect; the host can close the table. No automatic human turn timer or bot substitution is used in Higanna. Original offline bot games remain local. Joker combinations are resolved by the shared engine and the player can choose among legal resolutions.
+
+Online Omi preserves the existing human turn timer and reconnect grace. After the reconnect grace expires, a disconnected human's seat can be played by a server-controlled substitute while another human remains online. Reconnecting restores the seat and its normal turn duration. The original player's identity is unchanged. Matches with no remaining connected humans still follow the abandonment policy.
+
+Protected Prometheus metrics include `omi_higanna_request_seconds` and `omi_higanna_move_seconds` histograms, failure counts, and active rooms. Higanna displays measured WebSocket ping and the latest play request elapsed time when online. Use histogram_quantile over bucket rates for p50/p95/p99; these are backend request timings, not network RTT.
