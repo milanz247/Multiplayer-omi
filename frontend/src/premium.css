@@ -205,3 +205,56 @@
   .game-page .trump-overlay {z-index:6}
 }
 .sending-card {opacity:.72;filter:drop-shadow(0 0 4px var(--lime))}
+
+/* Shared card-room finishes. Derive accents from the player's chosen palette. */
+.app,.splash {
+  --rail:color-mix(in srgb,var(--lime),transparent 45%);
+  --line:color-mix(in srgb,var(--lime),transparent 74%);
+  --panel:color-mix(in srgb,var(--shade),var(--bloom) 36%);
+  background:radial-gradient(ellipse at 50% 25%,color-mix(in srgb,var(--bloom),var(--shade) 38%),transparent 77%),var(--shade);
+}
+.app .home-heading h1,.splash-content strong {
+  font-family:Georgia,serif;letter-spacing:.095em;color:#ffefbf;
+  text-shadow:0 2px 1px #0006,0 6px 20px #0003
+}
+.suit-rule {display:flex;align-items:center;justify-content:center;gap:5px;font:15px Georgia;color:var(--lime);margin:5px auto 0}
+.suit-rule i {font-style:normal;color:#f97863}
+.suit-rule:before,.suit-rule:after {content:'';height:1px;width:46px;background:linear-gradient(90deg,transparent,var(--rail))}
+.suit-rule:after {rotate:180deg}
+.app :is(.home,.lobby,.result-page,.hg-setup,dialog) .button:not(.primary),
+.app :is(.icon-button,.language-switch,.board-tool,.hg-menu button:last-child) {
+  border:1px solid var(--rail);background:linear-gradient(#ffffff08,#0002),var(--panel);color:#fff6dc;
+  box-shadow:inset 0 1px #fff1,0 2px 5px #0002
+}
+.app .button.primary,.app .hg-menu button:first-child,.app .hg-modes button[aria-pressed=true] {
+  background:linear-gradient(165deg,color-mix(in srgb,var(--lime),white 47%),var(--lime) 60%,color-mix(in srgb,var(--lime),#8f5500 20%));
+  border:1px solid #ffefba;color:#102219;box-shadow:inset 0 1px #fff6,0 4px 9px #0003
+}
+.app .home .menu-action,.app .hg-menu button {border-radius:20px;text-align:left}
+.app :is(dialog,.hg-panel,.hg-join,.scoreboard,.lobby-seat,.seat-details,.partner-cycle,.appearance .theme-row) {border-color:var(--line)}
+.app dialog {background:linear-gradient(150deg,var(--panel),var(--shade) 72%);border:1px solid var(--rail)}
+.app :is(dialog,.lobby,.hg,.result-page) :is(h1,h2) {color:#ffedbe}
+.app .game-page .felt-table,.app .lobby-board {
+  background:radial-gradient(ellipse at center,var(--bloom),color-mix(in srgb,var(--bloom),var(--shade) 70%));
+  box-shadow:inset 0 0 28px #0007,0 6px 12px #0005;
+  border:1px solid var(--rail)
+}
+.app .felt-ring {inset:5px;border:1px dashed var(--rail);border-radius:inherit}
+.app .lobby-board:after {position:absolute;content:'';inset:5px;pointer-events:none;border:1px dashed var(--rail);border-radius:inherit;z-index:-1}
+.app .game-page .table-person,.app .lobby-seat:not(.is-empty),.app .scoreboard {
+  background:color-mix(in srgb,var(--shade),black 12%);border:1px solid var(--rail);color:#fff5de
+}
+.app .game-page .is-turn .table-person {border-color:var(--lime);box-shadow:0 0 13px var(--rail)}
+.app .is-speaking .avatar,.app .lobby-seat[data-speaking=true] .avatar {outline:2px solid #65ffc4;outline-offset:2px}
+.app .game-page .hand-button.legal .card {box-shadow:0 2px 8px #0006,0 0 0 1px var(--rail)}
+.app .game-page .hand-button.selected .card {outline:3px solid var(--lime)}
+.app .result-page .scoreboard {padding:14px 20px;border-radius:20px}
+.app .result-winner,.victory-crown {color:var(--lime)}
+.victory-crown {width:40px;height:32px;margin:auto}
+@media(prefers-reduced-motion:no-preference){
+  .is-speaking .avatar,.hg-seat[data-speaking=true] .hg-photo {animation:voice-halo 1.1s infinite alternate}
+  .victory-crown,.hg-ranking>div:first-child {animation:medal-in .55s ease-out}
+  .app .menu-action:active {transform:scale(.985)}
+}
+@keyframes voice-halo {to{box-shadow:0 0 0 5px #7dffc643,0 0 18px #68ffc48c}}
+@keyframes medal-in {from{opacity:0;transform:translateY(-9px) scale(.92)}}

@@ -1,3 +1,5 @@
+import {HigannaHand} from './HigannaHand'
+import {Crown, Medal, ArrowDownCircle} from 'lucide-react'
 import {Maximize2, Minimize2, Lightbulb, Layers, EllipsisVertical, Bot, Globe, UsersRound, Plus, Play, ChevronDown, BookOpen} from 'lucide-react'
 import {HigannaJoker,jokerName} from './HigannaJoker'
 import {useEffect,useState} from 'react'
@@ -54,6 +56,14 @@ function Paper({id:physical}:{id:number}){
     <span className="hg-index" aria-hidden="true">{rank}<span>{suit}</span></span>
   </span>
 }
+function AwayClock({until}:{until:number}){
+  const offset=useStateSlice(s=>s.offset)
+  const [now,tick]=useState(()=>Date.now())
+  useEffect(()=>{const timer=setInterval(()=>tick(Date.now()),1000);return()=>clearInterval(timer)},[])
+  const left=Math.max(0,Math.ceil((until-now-offset)/1000))
+  return <small className="hg-away">{Math.floor(left/60)}:{String(left%60).padStart(2,'0')}</small>
+}
+
 function TableSeats({game:g,speaking}:{game:Game;speaking:string[]}){
   const count=g.Players.length-1
   const top=count%2===0?2:count===3?1:3
@@ -62,12 +72,12 @@ function TableSeats({game:g,speaking}:{game:Game;speaking:string[]}){
     const i=(g.Me+offset)%g.Players.length
     const p=g.Players[i],place=g.Order.indexOf(i)
     const avatar=i%9
-    return <div key={i} className="hg-seat" data-active={g.Turn===i} data-speaking={speaking.includes(g.VoiceSeats?.[i]??'')}>
+    return <div key={i} className="hg-seat" data-seat={i} data-active={g.Turn===i} data-speaking={speaking.includes(g.VoiceSeats?.[i]??'')}>
       <span aria-hidden="true" className="hg-photo" style={{backgroundPosition:(avatar%3)*50+'% '+Math.floor(avatar/3)*50+'%'}}>
         {i===9&&<b>{p.Name.slice(0,1)}</b>}
       </span>
       <div><strong title={p.Name}>{p.Name}</strong>
-        {offset!==0&&<small>{place>=0?'#'+(place+1):<><Layers size={12}/>{p.Count}{p.Bot?' Bot':p.AwayUntil?' …':''}</>}</small>}
+        {p.AwayUntil&&!p.Bot?<AwayClock until={p.AwayUntil}/>:offset!==0&&<small>{place===0?<Crown size={14}/>:place>=0?'#'+(place+1):<><Layers size={12}/>{p.Count}{p.Bot?' Bot':p.AwayUntil?' …':''}</>}</small>}
       </div>
     </div>
   }
@@ -271,9 +281,10 @@ export function Higanna({name,close}:{name?:string;close:()=>void}){
       <p>{t('Play equal ranks or a suited run of 2 or more. Follow with the same count. Start your run above the previous high card. Any one suit works, e.g. 7♣ 8♣ → 10♠ J♠. Three consecutive singles lock the next rank. Passes last one turn.','එකම අංකයේ කාඩ් හෝ එකම වංශයේ අනුපිළිවෙළින් කාඩ් 2ක් හෝ වැඩි ගණනක් දාන්න. ඊළඟ ගොඩත් ඒ ගණනමයි. කලින් පෙළේ අන්තිම කොළයට වඩා ඉහළ ඕනෑම කොළයකින් පටන් ගන්න. ඔබේ පෙළ එකම වංශයකින් දාන්න. උදා. 7♣ 8♣ → 10♠ J♠. තනි කාඩ් තුනක් පිළිවෙළට වැටුණොත් ඊළඟ අංකය පමණයි. පාස් එක වාරයකටයි.')}</p>
       <p>{t('Finish first to become King. The last player gives their highest card to the King next deal. The King returns any card and the runner-up leads.','මුලින්ම කොළ ඉවර කරන කෙනා රජා. ඊළඟ අතේ හිඟන්නා වැඩිම කොළය රජාට දෙනවා. රජා කැමති කොළයක් ආපහු දෙනවා. දෙවැනියා අත පටන් ගන්නවා.')}</p></details>
     </section>:<>
-      {!playing&&<div className={waiting?"hg-people hg-wait":"hg-people"}>{(done?g.Order:g.Players.map((_,i)=>i)).map(i=>{
+      {!playing&&<div className={waiting?"hg-people hg-wait":"hg-people hg-ranking"}>{(done?g.Order:g.Players.map((_,i)=>i)).map(i=>{
         const p=g.Players[i],place=g.Order.indexOf(i)
         return <div key={i} data-speaking={voice.snapshot.speaking.includes(seats[i])} className={g.Turn===i&&!waiting&&!done?'active':''}>
+          {done&&<span className="hg-medal">{place===0?<Crown/>:place===g.Players.length-1?<ArrowDownCircle/>:<Medal/>}</span>}
           <strong>{waiting&&i===0?'★ ':''}{p.Name||'…'} {i===g.Me&&p.Name!=='You'&&p.Name!=='ඔබ'?t(' (you)',' (ඔබ)'):''}</strong>
           <small>{place===0?t('King','රජා'):place===g.Players.length-1?t('Beggar','හිඟන්නා'):place>=0?'#'+(place+1):waiting?p.Bot?'✓ Bot':p.Ready?t('✓ Ready','✓ සූදානම්'):p.Name?t('Waiting','රැඳී සිටී'):t('Open','හිස්'):p.Count+' ▤'+(p.Bot?' Bot':p.AwayUntil?t(' Away',' ඉවතට'):'')}</small>
         </div>
@@ -292,7 +303,14 @@ export function Higanna({name,close}:{name?:string;close:()=>void}){
         <TableSeats game={g} speaking={voice.snapshot.speaking}/>
         <div className="hg-felt" data-turn={g.Turn===g.Me}>
           <small>{g.Last>=0?g.Players[g.Last].Name:t('New pile','අලුත් ගොඩක්')} {g.Passes>0&&' · '+t('Passed','පාස්')+' '+g.Passes}</small>
-          <div className="hg-pile">{pileCards(g.Pile,played).map(({value:c,id})=>isWild(id)
+          <div className="hg-pile" key={played.join(',')} ref={el=>{
+            if(!el||el.dataset.dealt||!played.length||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+            const seat=el.closest('.hg-board')?.querySelector('[data-seat="'+g.Last+'"]')
+            if(!seat)return
+            el.dataset.dealt='yes'
+            const a=seat.getBoundingClientRect(),b=el.getBoundingClientRect()
+            el.animate([{transform:'translate('+(a.x+a.width/2-b.x-b.width/2)+'px,'+(a.y+a.height/2-b.y-b.height/2)+'px) scale(.45) rotate(-12deg)',opacity:.45},{transform:'none',opacity:1}],{duration:280,easing:'ease-out'})
+          }}>{pileCards(g.Pile,played).map(({value:c,id})=>isWild(id)
               ?<span className="hg-wild" key={id}><Paper id={id}/><b>{ranks[Math.floor(c/4)]}{'♣♦♥♠'[c%4]}</b></span>
               :<Paper id={id} key={id}/>
           )}</div>
@@ -310,7 +328,10 @@ export function Higanna({name,close}:{name?:string;close:()=>void}){
           <button className="hg-expand" hidden={exchange} aria-pressed={expanded} aria-label={expanded?t('Show table','මේසය බලන්න'):t('Expand hand','අත විශාල කරන්න')} onClick={()=>expand(!expanded)}>{expanded?<Minimize2 size={18}/>:<Maximize2 size={18}/>}</button>
         </div>
         {selected.length>0&&<div className="hg-chosen">{selected.map(id=><button key={id} onClick={()=>{select(selected.filter(x=>x!==id));report('')}} aria-label={t('Remove ','ඉවත් කරන්න ')+(isWild(id)?jokerName(face(id)):cardName(cardId(face(id))))}>{isWild(id)?'JK':ranks[Math.floor(face(id)/4)]+'♣♦♥♠'[face(id)%4]} ×</button>)}</div>}
-        <div className="hg-hand" key={g.Round} aria-label={t("Your hand","ඔබේ අත")} role="group">{[...g.Hand].sort((a,b)=>bySuit&&!isWild(a)&&!isWild(b)?(face(a)%4-face(b)%4)||face(a)-face(b):face(a)-face(b)).map(c=><button key={c} disabled={!myTurn} aria-label={isWild(c)?jokerName(face(c)):cardName(cardId(face(c)))} aria-pressed={selected.includes(c)} onClick={()=>{report('');select(selected.includes(c)?selected.filter(x=>x!==c):exchange?[c]:[...selected,c])}}><Paper id={c}/></button>)}</div>
+        <HigannaHand key={g.Round+'-'+bySuit} hand={g.Hand} pile={g.Pile} streak={g.Streak} selected={selected} suit={bySuit}
+          enabled={!!myTurn} exchange={exchange} tribute={g.Me!==g.Previous[0]}
+          label={c=>isWild(c)?jokerName(face(c)):cardName(cardId(face(c)))} render={c=><Paper id={c}/>}
+          choose={c=>{report('');select(selected.includes(c)?selected.filter(x=>x!==c):exchange?[c]:[...selected,c])}}/>
         </div>
         <div className="hg-actions">
           <button className="button secondary" disabled={!myTurn||!g.Pile.length} onClick={()=>{expand(false);void act('pass')}}>{t('Pass','පාස්')}</button>

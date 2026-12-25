@@ -225,3 +225,36 @@
   .hg-felt .hg-pile {max-height:29cqh}
   .hg-felt {gap:0}
 }
+
+.hg-live .hg-rack {max-height:46%}
+.hg-arrange {display:flex;justify-content:space-between;align-items:center;gap:4px}
+.hg-arrange button {display:flex;gap:5px;align-items:center;font-size:.8rem;min-height:34px;padding:0 6px;color:#e4dfc9}
+.hg-arrange button[aria-pressed=true] {color:var(--lime);background:#ffdd7520;border-radius:12px}
+.hg-live .hg-hand[data-fan=true] {padding-left:18px;column-gap:0}
+.hg-live .hg-hand[data-fan=true] button {margin-left:-14px}
+.hg-live .hg-hand[data-edit=true] button {touch-action:none;cursor:grab}
+.hg-live .hg-hand button[data-moving=true] {outline:3px dashed #8bffec;z-index:2}
+.hg-live .hg-hand button[data-fit=false] .hg-dealt {filter:brightness(.68) saturate(.65)}
+.hg-dealt {display:block}
+.hg-live .hg-copy {position:absolute;bottom:1px;left:1px;background:#09281d;color:#fff3ca;font:bold 10px/1.35 var(--ui-font);padding:0 3px;border-radius:4px}
+.hg-live .hg-seat .hg-away {color:#ffc179;font-variant-numeric:tabular-nums}
+.hg-ranking,.hg-ranking:not(.hg-ring):has(> :nth-child(6)){display:grid;grid-template-columns:1fr;gap:7px}
+.hg .hg-ranking:not(.hg-ring)>div {display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;text-align:left;gap:10px;padding:10px 14px;border:1px solid var(--line);background:#0002;border-radius:14px}
+.hg .hg-ranking>div:first-child {border-color:var(--lime);color:var(--lime);background:#ffda7614}
+.hg-ranking>div:last-child .hg-medal {color:#ffb397}
+.hg-ranking small {font-size:.95rem}
+.hg-wait>div:has(strong) {border:1px solid var(--line)}
+.hg-live .hg-hand button[aria-pressed=true] {isolation:isolate}
+@media(prefers-reduced-motion:no-preference){
+  .hg-dealt {animation:deal-in .3s ease-out backwards}
+  .hg-seat[data-active=true] .hg-photo {animation:turn-glow 1.7s ease-in-out infinite alternate}
+  .hg-board:has(.hg-pile:empty) .hg-pile:empty:before {animation:shuffle-in .55s ease-out}
+}
+@keyframes turn-glow {to{box-shadow:0 0 4px 1px #ffcb6e80}}
+@keyframes deal-in {from{opacity:0;transform:translateY(-30px) rotate(-14deg) scale(.8)}}
+@keyframes shuffle-in {0%,50%{background:#18372f;border:2px solid #fff2c3;box-shadow:7px 1px #fff1cf,-7px -1px #fff1cf;transform:rotate(-10deg)}25%{transform:rotate(9deg);box-shadow:18px 2px #fff1cf,-18px -2px #fff1cf}}
+@media(orientation:landscape) and (min-width:620px) and (max-height:560px){.hg-live .hg-rack {max-height:none}}
+.hg-live .hg-hand button[data-drop=true]{outline:3px solid #ffda76;z-index:3}
+.hg-live .hg-hand[data-edit=true]{padding-inline:14px}
+.hg-live .hg-hand[data-edit=true] button {user-select:none;-webkit-touch-callout:none}
+@media (max-width:360px){.hg-arrange button{font-size:.73rem;padding-inline:3px}}
