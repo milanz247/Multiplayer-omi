@@ -917,7 +917,8 @@ func TestMySQLDuoRoomBots(t *testing.T) {
 				// Accelerate subsequent clocks while using the identical locked
 				// transaction/scheduler path. No test-only production API.
 				result, err := s.app.change(context.Background(), lobby.ID, "room.sweep", "", "", nil, func(r *room, now time.Time) ([]game.Event, error) {
-					return s.app.processDue(r, *r.Match.TurnDeadline)
+					r.Match.TurnDeadline = &now
+					return s.app.processDue(r, now)
 				})
 				if err != nil || result.Version != view.Version+1 {
 					t.Fatalf("bot move not committed: %v", err)
