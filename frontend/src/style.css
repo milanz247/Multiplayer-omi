@@ -840,3 +840,55 @@ dialog::backdrop { background: #09130ec9; }
   .voice-tool,.voice-join {min-height:33px}
   .voice-tool {width:33px}
 }
+
+/* Turn timing is directly attached to the active player's avatar. */
+.countdown-ring {position:absolute;inset:-5px;display:grid;place-items:center;pointer-events:none;z-index:2;color:#d5f68c}
+.countdown-ring svg {width:100%;height:100%;overflow:visible;fill:none;stroke-width:6;stroke-linecap:round}
+.countdown-track {stroke:#192e22;opacity:.82}
+.countdown-progress {stroke:currentColor;transition:stroke-dasharray .12s linear,stroke .2s}
+.countdown-warning {color:#ffd46b}
+.countdown-urgent {color:#ff7a76}
+.countdown-number {position:absolute;left:50%;bottom:-6px;translate:-50% 0;min-width:23px;text-align:center;padding:3px 4px;border:1px solid currentColor;border-radius:20px;background:#122c23;font:750 10px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.countdown-number small {font-size:8px}
+.game-page .is-turn .table-person {outline:0;border-color:color-mix(in srgb,var(--lime) 75%,transparent)}
+.game-page .is-turn:has(.countdown-ring).is-speaking .avatar {outline:0;box-shadow:0 0 10px #a4f384}
+.game-page .is-turn:has(.countdown-ring).is-speaking .seat-portrait::after {content:'';position:absolute;top:-4px;right:-4px;width:9px;height:9px;background:#9ef38a;border:2px solid #133a25;border-radius:50%;z-index:3}
+.card-gesture {touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;border-radius:8px}
+.card-gesture .hand-button:disabled {pointer-events:none}
+.card-gesture:focus-visible {outline:3px solid var(--lime);outline-offset:3px}
+.card-preview-art {display:grid;place-items:center;padding:12px 0 20px;--card-w:clamp(116px,min(58vw,35dvh),240px)}
+.card-preview-art .card {box-shadow:0 12px 32px #0005}
+.haptic-setting {display:flex;justify-content:space-between;align-items:center;gap:14px;border-top:1px solid #ffffff26;padding:12px 0}
+.haptic-setting span {display:grid;gap:4px}
+.haptic-setting small {color:var(--muted);font-size:.82rem}
+.haptic-setting input {width:22px;height:22px;accent-color:var(--lime)}
+/* Compact, non-modal hand result. The board remains interactive beneath it. */
+.kapothi-celebration {position:absolute;z-index:7;top:25%;left:50%;translate:-50% 0;isolation:isolate;
+  display:flex;align-items:center;gap:9px;width:max-content;max-width:calc(100% - 24px);padding:9px 12px;border-radius:14px;
+  border:1px solid #ffda80;background:#14291bee;color:#ffdc86;box-shadow:0 6px 22px #0005;pointer-events:none;
+  animation:kapothi-in .46s cubic-bezier(.18,.82,.22,1) both}
+.kapothi-celebration>div:nth-last-child(2) {display:grid;gap:3px;min-width:0}
+.kapothi-celebration strong {font-size:clamp(1.05rem,4.5vw,1.45rem);line-height:1.05}
+.kapothi-celebration small {display:block;font-size:clamp(.62rem,2.5vw,.78rem);line-height:1.2;color:#f9edd6}
+.kapothi-medal {display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:50%;background:#ffda80;color:#30381a;font-size:24px;box-shadow:inset 0 0 0 3px #fff8bf66}
+.kapothi-tokens {font-weight:800;white-space:nowrap;font-size:1.25rem;text-align:center}
+.kapothi-tokens small {font-weight:500}
+.kapothi-lost {border-color:#a7beb5;color:#dbe6de;background:#203a33f5;animation:none}
+.kapothi-lost .kapothi-medal {background:#c8d5cc;color:#344d44;box-shadow:none}
+.kapothi-persistent {position:relative;top:auto;left:auto;translate:none;margin:0 auto}
+.kapothi-sparks {position:absolute;inset:0;display:grid;place-items:center;z-index:-1}
+.kapothi-sparks span {position:absolute;width:6px;height:10px;border-radius:2px;background:#ffd36d;opacity:0;animation:kapothi-spark .9s ease-out var(--spark-delay) both}
+.kapothi-sparks span:nth-child(3n) {background:#d9efa1}
+@keyframes kapothi-in {from {opacity:0;transform:translateY(8px) scale(.93)} to {opacity:1;transform:translateY(0) scale(1)}}
+@keyframes kapothi-spark {0% {opacity:0;transform:rotate(var(--spark-angle)) translateY(-8px)} 20% {opacity:1} 100% {opacity:0;transform:rotate(var(--spark-angle)) translateY(-100px) rotate(90deg)}}
+@media(max-height:525px) and (orientation:landscape) {
+  .kapothi-celebration:not(.kapothi-persistent) {top:19%;padding:5px 8px}
+  .kapothi-medal {width:29px;height:29px;font-size:19px}
+  .countdown-ring {inset:-3px}
+  .countdown-number {bottom:-4px;font-size:9px;padding:2px 3px}
+}
+@media(prefers-reduced-motion:reduce) {
+  .kapothi-celebration,.kapothi-sparks span {animation:none}
+  .kapothi-sparks {display:none}
+  .countdown-progress {transition:none}
+}

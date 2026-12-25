@@ -24,6 +24,7 @@ async function visualFixture(page: Page, scene: Scene, local: number) {
   const count = phase === 'SELECTING_TRUMP' ? 4 : phase === 'MATCH_COMPLETED' ? 0 : 8
   const state: Game = {
     game_id: gameId, room_id: roomId, state_version: 1, rules_version: 'omi-1', started_at: new Date(now).toISOString(),
+    turn_duration_ms: 45000,
     turn_deadline: phase !== 'PAUSED' && phase !== 'MATCH_COMPLETED' ? new Date(now + 40000).toISOString() : undefined,
     recovery_deadline: phase === 'PAUSED' ? new Date(now + 60000).toISOString() : undefined,
     completed_at: phase === 'MATCH_COMPLETED' ? new Date(now).toISOString() : undefined,
@@ -94,6 +95,8 @@ test.describe('deterministic frontend visual fixtures', () => {
         await expect(page.locator(`.seat-${place}`)).toHaveAttribute('data-seat', String((local + offset) % 4))
       }
       await expect(page.locator('.hand-button:enabled')).toHaveCount(8)
+      await expect(page.locator('.countdown-ring')).toHaveCount(1)
+      await expect(page.locator('.seat-bottom .countdown-ring')).toBeVisible()
       await expect(page.locator('.backs .card-back')).toHaveCount(24)
       await expect.poll(() => page.locator('.hand .classic-card-art').evaluateAll(imgs => imgs.length === 8 && imgs.every(img => (img as HTMLImageElement).naturalWidth > 0))).toBe(true)
       const bounds = await page.locator('.hand-button').evaluateAll(buttons => buttons.map(button => {

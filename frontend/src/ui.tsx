@@ -1,3 +1,4 @@
+import { HapticSettings } from './gameplay-ux'
 import { Portrait, Appearance } from './garden'
 import { DeckSettings } from './deck'
 import { tr } from './lang'
@@ -15,12 +16,12 @@ export function Mark({ alone = false }: { alone?: boolean }) {
 export function Avatar({ name }: { name: string }) {
   return <span className="avatar" aria-hidden="true">{name === '·' ? '+' : <Portrait name={name} />}</span>
 }
-export function Dialog({ title, children, close }: { title: string; children: ReactNode; close: () => void }) {
+export function Dialog({ title, children, close, dismissOnBackdrop = true }: { title: string; children: ReactNode; close: () => void; dismissOnBackdrop?: boolean }) {
   const node = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   useEffect(() => { const dialog = node.current; dialog?.showModal(); return () => dialog?.close() }, [])
   return <dialog ref={node} aria-labelledby={titleId} onCancel={event => { event.preventDefault(); close() }}
-    onClick={event => { if (event.target === event.currentTarget) close() }}>
+    onClick={event => { if (dismissOnBackdrop && event.target === event.currentTarget) close() }}>
     <div className="dialog-inner">
       <div className="dialog-heading"><h2 id={titleId}>{title}</h2><button type="button" className="icon-button" aria-label={tr('Close dialog')} onClick={close}>×</button></div>
       {children}
@@ -111,5 +112,5 @@ export function SoundSettings() {
       </label>
     </div>
     {!availableCues && <p className="muted">No sound effects are installed in this build.</p>}
-  </fieldset></>
+  </fieldset><HapticSettings /></>
 }

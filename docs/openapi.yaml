@@ -1097,6 +1097,10 @@ components:
         started_at: *id003
         completed_at: *id003
         turn_deadline: *id003
+        turn_duration_ms:
+          type: integer
+          minimum: 1
+          description: Configured turn duration in milliseconds for the countdown ring.
         recovery_deadline: *id003
         players:
           type: array

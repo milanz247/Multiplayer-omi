@@ -56,6 +56,7 @@ A recipient’s initial deal snapshot looks like this:
     "rules_version": "omi-1",
     "started_at": "2026-12-24T12:08:00Z",
     "turn_deadline": "2026-12-24T12:08:30Z",
+    "turn_duration_ms": 30000,
     "players": [
       {"player_id":"5ee80fc0-b3e9-40de-b6db-166604489032","display_name":"Nimali","seat":0,"team":0,"ready":false,"connected":true,"rematch_accepted":false},
       {"player_id":"24a55c57-cb0b-46f4-8788-e97c67835086","display_name":"Amal","seat":1,"team":1,"ready":false,"connected":true,"rematch_accepted":false},

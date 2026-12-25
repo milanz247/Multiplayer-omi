@@ -39,7 +39,7 @@ export const play = z.object({ seat, card_id: card })
 export const game = z.object({
   game_id: id, room_id: id, state_version: version, rules_version: z.string(),
   started_at: time, completed_at: time.optional(),
-  turn_deadline: time.optional(), recovery_deadline: time.optional(), players: seats,
+  turn_deadline: time.optional(), turn_duration_ms: z.number().int().positive().optional(), recovery_deadline: time.optional(), players: seats,
   public: z.object({
     phase, dealer_seat: seat, turn_seat: seat, hand_number: version, trick_number: version,
     trump_suit: suit.optional(), winning_team: team.optional(), settings,

@@ -7,6 +7,7 @@ import { relativeSeat, type Game, type Settings, type Suit } from './protocol'
 import { Hand, PlayerSeat, PlayFeedback, Score, TrumpPicker, useTrickCollection } from './table'
 import { Card, Dialog, FieldSettings, Icon, Mark, SoundButton, SoundSettings, suits } from './ui'
 import { playSound, stopSounds } from './sound'
+import { KapothiCelebration, isKapothi, useTurnHaptic, vibrateFeedback } from './gameplay-ux'
 
 function players(name?:string):Game['players'] {
   return [name || tr('You'), say('Nimal','නිමල්'), say('Amali','අමාලි'), say('Kasun','කසුන්')].map((display_name,seat)=>({
@@ -20,6 +21,8 @@ export function PracticePage({home,name}:{home:()=>void;name?:string}) {
   const reduced=useReducedMotion()
   const people=players(name)
   const trickRef=useTrickCollection(match?.phase==='collecting'?match.winner??undefined:undefined)
+  const kapothi=match?.summary && isKapothi(match.tricks,match.summary.winner) ? {won:match.summary.winner===0,tokens:match.summary.tokens} : undefined
+  useTurnHaptic(match && match.turn===0 && ['trump','playing'].includes(match.phase) ? `practice:${match.handNumber}:${match.trickNumber}:${match.current.length}:${match.phase}` : undefined)
   const start=()=>{playSound('deal');setMatch(dealPractice(settings))}
   useEffect(()=>()=>stopSounds(),[])
   useEffect(()=>{
@@ -35,14 +38,14 @@ export function PracticePage({home,name}:{home:()=>void;name?:string}) {
     }else if(state.phase==='collecting'){
       action=()=>collectPractice(state);sound='collect';delay=reduced?850:1150
     }else if(state.phase==='hand-end'){
-      action=()=>dealPractice(state.settings,state);sound='deal';delay=1800
+      action=()=>dealPractice(state.settings,state);sound='deal';delay=isKapothi(state.tricks,state.summary?.winner) ? 2600 : 1800
     }
     if(!action)return
     const timer=setTimeout(()=>{playSound(sound);setMatch(old=>old===state?action!():old)},delay)
     return ()=>clearTimeout(timer)
   },[match,menu,reduced])
   function select(suit:Suit) { if(!match||match.turn!==0||match.phase!=='trump')return;playSound('deal');setMatch(old=>old&&selectPracticeTrump(old,0,suit)) }
-  function play(card:string) { if(!match||match.turn!==0||match.phase!=='playing'||!legalCards(match.hands[0],match.current).includes(card))return;playSound('slide');setMatch(old=>old&&playPractice(old,0,card)) }
+  function play(card:string) { if(!match||match.turn!==0||match.phase!=='playing'||!legalCards(match.hands[0],match.current).includes(card))return;playSound('slide');vibrateFeedback('card');setMatch(old=>old&&playPractice(old,0,card)) }
   if(!match)return <main className="shell practice-setup">
     <button className="icon-button" aria-label={tr('Return home')} onClick={home}><Icon name="back"/></button>
     <div className="practice-setup-heading"><Mark/><h1>{say('Test Play','පුහුණු තරගය')}</h1><p>{say('Play Omi with three computer players. No room or internet connection required once the app is loaded.','බොට් ක්‍රීඩකයන් තිදෙනෙකු සමඟ ඕමි ගහමු. යෙදුම විවෘත වූ පසු කාමරයක් හෝ අන්තර්ජාලය අවශ්‍ය නැහැ.')}</p></div>
@@ -52,6 +55,7 @@ export function PracticePage({home,name}:{home:()=>void;name?:string}) {
   </main>
   if(match.phase==='complete')return <main className="shell result-page practice-result">
     <Mark/><Card card={match.scores[0]>=match.settings.target_tokens?'AS':undefined}/>
+    {kapothi&&<KapothiCelebration {...kapothi} persistent/>}
     <h1>{match.scores[0]>=match.settings.target_tokens?tr('Victory'):tr('Defeat')}</h1>
     <p>{say('Practice match complete','පුහුණු තරගය අවසන්')}</p>
     <Score tokens={match.scores} tricks={match.tricks} target={match.settings.target_tokens} carry={0} final/>
@@ -83,7 +87,8 @@ export function PracticePage({home,name}:{home:()=>void;name?:string}) {
         {match.current.map(({seat,card_id},i)=><div key={`${match.handNumber}:${card_id}`} className={`trick-card trick-${relativeSeat(0,seat)} ${collecting&&seat===match.winner?'winner-card':''}`}><div className={i===match.current.length-1?'fly-card':''}><Card card={card_id}/></div></div>)}
       </div>
       {choosing&&<div className="trump-overlay">{match.turn===0?<TrumpPicker key={match.handNumber} disabled={!!menu} select={select}/>:<div className="table-message"><strong>{tr('Choosing trump')}</strong><small>{people[match.turn].display_name}</small></div>}</div>}
-      {match.phase==='hand-end'&&match.summary&&<div className="hand-summary" role="status">{match.summary.winner===null?tr('Hand tied · 4–4'):`${match.summary.winner===0?say('We win','අපි දිනුවා'):say('They win','එයාලා දිනුවා')} · +${match.summary.tokens}`}</div>}
+      {match.phase==='hand-end'&&kapothi&&<KapothiCelebration key={match.handNumber} {...kapothi}/>}
+      {match.phase==='hand-end'&&!kapothi&&match.summary&&<div className="hand-summary" role="status">{match.summary.winner===null?tr('Hand tied · 4–4'):`${match.summary.winner===0?say('We win','අපි දිනුවා'):say('They win','එයාලා දිනුවා')} · +${match.summary.tokens}`}</div>}
     </div>
     <div className="hand-area">
       <div className="local-rail"><PlayerSeat player={people[0]} place="bottom" me count={0} turn={turnActive&&match.turn===0} dealer={match.dealer===0} winner={collecting&&match.winner===0}/><PlayFeedback tone={collecting?'winner':myTurn||choosing&&match.turn===0?'turn':'waiting'}>{status}</PlayFeedback></div>

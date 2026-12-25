@@ -312,7 +312,7 @@ func (s *Server) gameView(ctx context.Context, player, id string) (GameView, err
 	}
 	for _, p := range players {
 		if p.ID == player {
-			return m.view(roomID, players, p.Seat), nil
+			return m.view(roomID, players, p.Seat, s.cfg.Turn), nil
 		}
 	}
 	return GameView{}, missing

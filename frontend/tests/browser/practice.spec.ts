@@ -33,3 +33,30 @@ for(const [width,height] of [[320,640],[390,844],[844,390],[1280,720]]){
     }))).toBe(true)
   })
 }
+
+test('long press previews an unplayable and a playable card without playing it', async ({page}) => {
+  await page.setViewportSize({width:390,height:844})
+  await page.goto('/practice')
+  await page.getByRole('button',{name:'Start practice'}).click()
+  const cdp = await page.context().newCDPSession(page)
+  const hold = async (locator: ReturnType<typeof page.locator>) => {
+    await locator.scrollIntoViewIfNeeded()
+    const bounds = await locator.boundingBox()
+    if (!bounds) throw new Error('card bounds unavailable')
+    await cdp.send('Input.dispatchTouchEvent', {type:'touchStart',touchPoints:[{x:bounds.x + bounds.width * .18,y:bounds.y + bounds.height * .4}]})
+    await page.waitForTimeout(620)
+    await cdp.send('Input.dispatchTouchEvent', {type:'touchEnd',touchPoints:[]})
+    await expect(page.locator('dialog[open] .card-preview-art .card-face')).toBeVisible()
+    await page.getByRole('button',{name:'Done',exact:true}).click()
+  }
+  await expect(page.locator('.hand-button')).toHaveCount(4)
+  await hold(page.locator('.card-gesture').last())
+  await expect(page.locator('.hand-button')).toHaveCount(4)
+  await page.getByRole('button',{name:'Spades',exact:true}).click()
+  await page.getByRole('button',{name:/Confirm/}).click()
+  await expect(page.locator('.hand-button')).toHaveCount(8)
+  await hold(page.locator('.card-gesture').last())
+  await expect(page.locator('.hand-button')).toHaveCount(8)
+  await page.locator('.hand-button.legal').last().click()
+  await expect(page.locator('.hand-button')).toHaveCount(7)
+})

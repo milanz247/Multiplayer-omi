@@ -80,6 +80,7 @@ type GameView struct {
 	Started          time.Time    `json:"started_at"`
 	Completed        *time.Time   `json:"completed_at,omitempty"`
 	TurnDeadline     *time.Time   `json:"turn_deadline,omitempty"`
+	TurnDurationMS   int64        `json:"turn_duration_ms"`
 	RecoveryDeadline *time.Time   `json:"recovery_deadline,omitempty"`
 	Players          []MemberView `json:"players"`
 	Public           game.Public  `json:"public"`
@@ -106,9 +107,9 @@ func (r *room) view() RoomView {
 	return v
 }
 
-func (m *match) view(roomID string, players []MemberView, seat int) GameView {
+func (m *match) view(roomID string, players []MemberView, seat int, turnDuration time.Duration) GameView {
 	return GameView{ID: m.ID, RoomID: roomID, Version: m.Version, RulesVersion: game.RulesVersion, Started: m.Started, Completed: m.Completed,
-		TurnDeadline: m.TurnDeadline, RecoveryDeadline: m.RecoveryDeadline, Players: players, Public: m.State.Public(), Private: m.State.Private(seat)}
+		TurnDeadline: m.TurnDeadline, TurnDurationMS: turnDuration.Milliseconds(), RecoveryDeadline: m.RecoveryDeadline, Players: players, Public: m.State.Public(), Private: m.State.Private(seat)}
 }
 
 func (r *room) index(id string) int {

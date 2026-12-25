@@ -147,7 +147,7 @@ func (s *Server) publish(r *room, events []event, old []member) {
 		}
 		s.hub.send(m.ID, r.wrap(game.Event{Type: "room.updated", Payload: view}))
 		if r.Match != nil {
-			s.hub.send(m.ID, r.wrap(game.Event{Type: "game.state.snapshot", Payload: r.Match.view(r.ID, view.Members, m.Seat)}))
+			s.hub.send(m.ID, r.wrap(game.Event{Type: "game.state.snapshot", Payload: r.Match.view(r.ID, view.Members, m.Seat, s.cfg.Turn)}))
 		}
 	}
 	for _, m := range old {

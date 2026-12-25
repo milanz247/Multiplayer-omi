@@ -1,3 +1,4 @@
+import { CountdownRing, KapothiCelebration, isKapothi, sortHand, turnProgress, vibrateFeedback } from "../src/gameplay-ux"
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { game, packet, relativeSeat, roomCode, secondsLeft, type Game, type Room } from '../src/protocol'
@@ -149,5 +150,51 @@ describe('mobile install guidance', () => {
     expect(isAppleMobile('Macintosh', 'MacIntel', 5)).toBe(true)
     expect(isAppleMobile('Macintosh', 'MacIntel', 0)).toBe(false)
     expect(isAppleMobile('Android', 'Linux armv8l', 5)).toBe(false)
+  })
+})
+
+describe('gameplay UX helpers', () => {
+  it('sorts by suit and descending Omi rank without mutating the input', () => {
+    const unsorted = ['7C', '10H', '9S', 'AH', 'KS', '7S', 'QD', 'AS']
+    const original = [...unsorted]
+    expect(sortHand(unsorted)).toEqual(['AS', 'KS', '9S', '7S', 'AH', '10H', 'QD', '7C'])
+    expect(unsorted).toEqual(original)
+    const html = renderToStaticMarkup(<Hand hand={unsorted} legal={['AS']} disabled={false} choose={vi.fn()}/>)
+    expect([...html.matchAll(/data-card-id="([^"]+)"/g)].map(m => m[1])).toEqual(sortHand(unsorted))
+  })
+  it('computes server-offset time and the configured ring duration, clamped to zero', () => {
+    const deadline = '2026-12-24T12:00:45Z'
+    const now = Date.parse('2026-12-24T12:00:20Z')
+    expect(turnProgress(deadline, 45000, 2500, now)).toEqual({ seconds: 23, fraction: .5 })
+    expect(turnProgress(deadline, 45000, 0, now + 60000)).toEqual({ seconds: 0, fraction: 0 })
+    expect(turnProgress(deadline, 45000, 0, now - 60000).fraction).toBe(1)
+    const markup = renderToStaticMarkup(<CountdownRing deadline={new Date(Date.now() + 4000).toISOString()} durationMs={45000} offset={0}/>)
+    expect(markup).toContain('countdown-urgent')
+    expect(markup).toContain('role="timer"')
+  })
+  it('only celebrates an actual eight-trick sweep and distinguishes opponents', () => {
+    expect(isKapothi([8,0], 0)).toBe(true)
+    expect(isKapothi([0,8], 1)).toBe(true)
+    expect(isKapothi([7,1], 0)).toBe(false)
+    expect(isKapothi([8,0], 1)).toBe(false)
+    expect(isKapothi([4,4], null)).toBe(false)
+    expect(renderToStaticMarkup(<KapothiCelebration won tokens={4}/>)).toContain('Your team won all 8 tricks')
+    expect(renderToStaticMarkup(<KapothiCelebration won={false} tokens={3}/>)).toContain('Opponents won all 8 tricks')
+  })
+  it('vibrates only when supported, visible and enabled', () => {
+    const vibrate = vi.fn()
+    const getItem = vi.fn(() => 'on')
+    vi.stubGlobal('navigator', { vibrate })
+    vi.stubGlobal('document', { visibilityState: 'visible' })
+    vi.stubGlobal('localStorage', { getItem })
+    vibrateFeedback('card')
+    expect(vibrate).toHaveBeenCalledWith(24)
+    getItem.mockReturnValue('off')
+    vibrateFeedback('turn')
+    expect(vibrate).toHaveBeenCalledTimes(1)
+    getItem.mockReturnValue('on')
+    vi.stubGlobal('document', { visibilityState: 'hidden' })
+    vibrateFeedback('kapothi')
+    expect(vibrate).toHaveBeenCalledTimes(1)
   })
 })

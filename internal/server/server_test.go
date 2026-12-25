@@ -116,7 +116,10 @@ func TestTimeoutAbandonsWithoutScoring(t *testing.T) {
 
 func TestProjectionDoesNotExposeHands(t *testing.T) {
 	_, r, _ := fixture(t)
-	view := r.Match.view(r.ID, r.view().Members, 0)
+	view := r.Match.view(r.ID, r.view().Members, 0, 45*time.Second)
+	if view.TurnDurationMS != 45000 {
+		t.Fatal("wrong configured turn duration in snapshot")
+	}
 	encoded, err := json.Marshal(view)
 	if err != nil {
 		t.Fatal(err)
