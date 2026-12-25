@@ -138,7 +138,7 @@ export function Higanna({name,close}:{name?:string;close:()=>void}){
       </>}
       <details><summary>{t('How to play','ගහන විදිහ')}</summary><p>3 4 5 6 7 8 9 10 J Q K A 2</p>
       <p>{t('Two wild Jokers. Two 3s and a Joker make three 3s. Jokers can fill gaps in suited runs. Alone, a Joker plays as 2 or the required locked rank. Give a Joker first during exchange.', 'ජෝකර් දෙකක් තියෙනවා. තුනේ කොළ දෙකකට ජෝකර් එකක් දැම්මොත් තුනේ කොළ තුනයි. එකම වංශයේ පෙළක අඩු කොළත් පුරවන්න පුළුවන්. තනි ජෝකර් එක 2 ලෙස හෝ ලොක් වුණු අංකය ලෙස ගන්නවා. හුවමාරුවේදී මුලින්ම ජෝකර් දෙන්න.')}</p>
-      <p>{t('Play equal ranks or a suited run of 3 or more. Follow with the same count. Runs continue exactly where the last one ended, in any one suit. Three consecutive singles lock the next rank. Passes last one turn.','එකම අංකයේ කාඩ් හෝ එකම වංශයේ අනුපිළිවෙළින් කාඩ් 3ක් හෝ වැඩි ගණනක් දාන්න. ඊළඟ ගොඩත් ඒ ගණනමයි. පෙළක් නම් ඊළඟ අංකයෙන් පටන් ගන්න. තනි කාඩ් තුනක් පිළිවෙළට වැටුණොත් ඊළඟ අංකය පමණයි. පාස් එක වාරයකටයි.')}</p></details>
+      <p>{t('Play equal ranks or a suited run of 2 or more. Follow with the same count. Runs continue exactly where the last one ended, in any one suit. Three consecutive singles lock the next rank. Passes last one turn.','එකම අංකයේ කාඩ් හෝ එකම වංශයේ අනුපිළිවෙළින් කාඩ් 2ක් හෝ වැඩි ගණනක් දාන්න. ඊළඟ ගොඩත් ඒ ගණනමයි. පෙළක් නම් ඊළඟ අංකයෙන් පටන් ගන්න. තනි කාඩ් තුනක් පිළිවෙළට වැටුණොත් ඊළඟ අංකය පමණයි. පාස් එක වාරයකටයි.')}</p></details>
     </section>:<>
       <div className="hg-people">{(done?g.Order:g.Players.map((_,i)=>i)).map(i=>{
         const p=g.Players[i],place=g.Order.indexOf(i)

@@ -84,7 +84,9 @@ func (g *Game) deal() {
 func (g *Game) clear() { g.Played = nil; g.Pile = nil; g.Streak = 0; g.Passes = 0; g.Last = -1 }
 
 // Consecutive IDs within each rank represent the four suits.
-func run(c []int) bool             { return len(c) >= 3 && c[0]/4 != c[1]/4 }
+const minRun = 2
+
+func run(c []int) bool             { return len(c) >= minRun && c[0]/4 != c[1]/4 }
 func (g *Game) legal(c []int) bool { return g.resolve(c) != nil }
 
 // Resolve sorted physical cards into a comparison pile. Keep the physical IDs
@@ -124,7 +126,7 @@ func (g *Game) resolve(c []int) []int {
 		}
 		return out
 	}
-	if n < 3 || k == 0 || len(g.Pile) > 0 && !run(g.Pile) {
+	if n < minRun || k == 0 || len(g.Pile) > 0 && !run(g.Pile) {
 		return nil
 	}
 	suit := real[0] % 4
@@ -279,7 +281,7 @@ func (g *Game) hint() []int {
 			c := []int{x}
 			for y := x + 4; y < 52 && slices.Contains(h, y); y += 4 {
 				c = append(c, y)
-				if len(c) >= 3 && g.legal(c) {
+				if len(c) >= minRun && g.legal(c) {
 					return c
 				}
 			}
