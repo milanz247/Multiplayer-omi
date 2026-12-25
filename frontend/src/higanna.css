@@ -83,3 +83,5 @@
 .hg .voice-status {line-height:1.2}
 .hg-people [data-speaking=true] strong {color:#a4f384}
 .hg-people [data-speaking=true] {box-shadow:inset 0 0 0 1px #a4f384;border-radius:10px}
+.hg-wild {position:relative;display:flex}
+.hg-wild b {position:absolute;bottom:0;left:50%;translate:-50% 0;background:#102c28;color:#fff4cf;border:1px solid var(--lime);border-radius:6px;padding:0 5px;font-size:.9rem;white-space:nowrap}
