@@ -90,7 +90,25 @@ export const Hand = memo(function Hand({ hand, legal, selected, disabled, choose
   }
   const move = (event: PointerEvent) => {
     const gesture = hold.current
-    if (gesture && (Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) > 12 || gesture.pointer !== event.pointerId)) { swallowed.current = true; clearHold() }
+    if(!gesture||gesture.pointer!==event.pointerId)return
+    const x=event.clientX-gesture.x,y=event.clientY-gesture.y
+    if(!swallowed.current&&Math.hypot(x,y)<12)return
+    swallowed.current=true
+    clearTimeout(gesture.timer)
+    if(disabled||!legal.includes(gesture.card))return
+    const el=event.currentTarget as HTMLElement
+    el.setPointerCapture(event.pointerId)
+    el.style.translate=x+'px '+y+'px'
+    el.classList.add('dragging')
+  }
+  function release(event:PointerEvent,cancel=false){
+    const el=event.currentTarget as HTMLElement
+    const target=el.closest('.game-page')?.querySelector('.felt-table')?.getBoundingClientRect()
+    const card=hold.current?.card
+    el.style.translate=''
+    el.classList.remove('dragging')
+    clearHold()
+    if(!cancel&&swallowed.current&&card&&target&&!disabled&&legal.includes(card)&&event.clientY>=target.top&&event.clientY<=target.bottom&&event.clientX>=target.left&&event.clientX<=target.right)choose(card)
   }
   const closePreview = () => { swallowed.current = false; setPreview(undefined) }
   const previewKey = (event: KeyboardEvent, card: string, enabled: boolean) => {
@@ -112,9 +130,9 @@ export const Hand = memo(function Hand({ hand, legal, selected, disabled, choose
             <m.div className="hand-deal"
               initial={dealKey ? { x: dealFrom[0], y: dealFrom[1], scale: .68, rotate: -18 } : false}
               animate={{ y: 0, x: 0, scale: 1, rotate: 0 }}
-              transition={{ duration: .17, ease: tableEase, delay: dealKey ? dealDelay + (i % 4) * .03 : 0 }}>
+              transition={{ duration: .17, ease: tableEase, delay: dealKey ? dealDelay + (i % 4) * .065 : 0 }}>
               <div className="card-gesture" onPointerDown={event => begin(event, card)} onPointerMove={move}
-                onPointerUp={clearHold} onPointerCancel={clearHold} onPointerLeave={clearHold}
+                onPointerUp={e=>release(e)} onPointerCancel={e=>release(e,true)} onPointerLeave={e=>{if(!e.currentTarget.hasPointerCapture(e.pointerId))clearHold()}}
                 onContextMenu={event => { event.preventDefault(); clearHold(); swallowed.current = true; setPreview(card) }}
                 tabIndex={enabled ? undefined : 0} role={enabled ? undefined : 'button'}
                 aria-label={enabled ? undefined : say(`Preview ${cardName(card)}`, `කාඩ්පත බලන්න ${cardName(card)}`)}
@@ -388,8 +406,8 @@ export function Table({ game, room, home, history }: { game: p.Game; room: p.Roo
         dealer={ply.seat === current.dealer_seat} winner={winnerSeat === ply.seat} speaking={voice.snapshot.speaking.includes(ply.player_id)} deal={!reduced && dealApplies ? liveDeal?.event_id : undefined}
         dealDelay={dealDelay(ply.seat)} dealFrom={travelFromDealer(p.relativeSeat(local.seat, ply.seat))} timing={ply.seat === currentSeat && !ply.bot ? turnTiming : undefined} />)}
       {shuffle && !reduced && <div className={`shuffle-stock stock-${dealerPlace}`} aria-hidden="true">
-        <m.div initial={{ x: -9, rotate: -12 }} animate={{ x: [-9, 5, 0], rotate: [-12, 4, 0] }} transition={{ duration: .4, ease: tableEase }}><Card /></m.div>
-        <m.div initial={{ x: 9, rotate: 10 }} animate={{ x: [9, -3, 1], rotate: [10, -4, 0] }} transition={{ duration: .4, ease: tableEase }}><Card /></m.div>
+        <m.div initial={{ x: -9, rotate: -12 }} animate={{ x: [-9,-22,8,-12,0], rotate: [-12, 4, 0] }} transition={{ duration: .4, ease: tableEase }}><Card /></m.div>
+        <m.div initial={{ x: 9, rotate: 10 }} animate={{ x: [9,22,-8,12,1], rotate: [10, -4, 0] }} transition={{ duration: .4, ease: tableEase }}><Card /></m.div>
       </div>}
       <div ref={trickRef} className={`trick ${showWin ? `collect-to-${p.relativeSeat(local.seat, won.data.winning_seat)}` : ''}`} aria-label="Cards in the current trick">
         {visible.map(({ seat, card_id }) => <div key={`${game.game_id}:${showWin ? won.data.hand_number : current.hand_number}:${card_id}`}

@@ -1,3 +1,5 @@
+import {Extra} from './Extra'
+import {Social} from './Social'
 import {Club} from './Club'
 import { LeaveMatch } from './LeaveMatch'
 import { Higanna } from "./higanna"
@@ -32,6 +34,8 @@ export function Home({ invite, openTable, openPractice, installApp, openProfile,
   const disabled = network === 'offline' || network === 'replaced'
   const [leaveOpen,setLeaveOpen]=useState(false)
   const [higanna, openHiganna] = useState(false)
+  const [extra,showExtra]=useState(false)
+  if(extra)return <Extra close={()=>showExtra(false)}/>
   if (higanna) return <Higanna name={player?.display_name} close={()=>openHiganna(false)} />
   return <>
     <m.main className="home shell" initial={false} animate={{ opacity: 1, y: 0 }} transition={{ duration: .23 }}>
@@ -63,6 +67,8 @@ export function Home({ invite, openTable, openPractice, installApp, openProfile,
           {invite && <p className="invite-note">You’re invited to room <strong>{invite}</strong>.</p>}
           {disabled ? <p>{tr('Reconnect to the internet to take a seat.')}</p> : <NameForm action={guest} label={tr('Enter the card room')} />}
         </div>}
+        {player&&!current&&<button className="button secondary full" onClick={()=>showExtra(true)}>304 · 29 · 28 · Bluff · Eights · Rummy</button>}
+        {player&&!current&&<Social open={openTable}/>}
         {player&&!current&&<Club me={player.player_id} open={openTable}/>}
         {openPractice && !current && <button className="button practice-entry full menu-action" aria-label={say("Test Play · Practice with bots","පුහුණු තරගය · බොට්ලා 3ක් සමඟ")} onClick={openPractice}><Icon name="play"/><span>{say('Practice with bots','පුහුණු තරගය')}<small>{say('Play a hand offline','අන්තර්ජාලය නැතිවත් සෙල්ලම් කරන්න')}</small></span><Icon name="chevron"/></button>}
         {!current && <button className="button secondary full menu-action" onClick={()=>openHiganna(true)}><Icon name="users"/><span>{say("Higanna","හිඟන්නා")}<small>{say("3–10 players · Online or offline","3–10 දෙනෙක් · තනිව හෝ යාළුවන් සමඟ")}</small></span><Icon name="chevron"/></button>}

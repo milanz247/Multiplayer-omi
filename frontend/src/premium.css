@@ -343,3 +343,17 @@
 .omi-replay>div{display:flex;gap:6px;justify-content:center}
 .omi-replay>div>span{display:grid;text-align:center;color:var(--lime)}
 .omi-replay input{width:100%;accent-color:var(--lime)}
+.game-page .card-gesture,.game-page .hand-button{touch-action:none}
+.hand-slot:has(.dragging){z-index:20!important}
+.dragging{filter:drop-shadow(0 12px 9px #0006);cursor:grabbing}
+.card-gesture img{pointer-events:none}
+@media(prefers-reduced-motion:no-preference){
+ .result-page h1{animation:win-in .48s ease-out}
+ @keyframes win-in{from{opacity:0;transform:translateY(12px) scale(.92)}}
+}
+.extras{display:flex;flex-direction:column;gap:14px;max-width:620px;overflow-wrap:anywhere;--card-w:clamp(48px,14vw,78px);padding-bottom:60px}
+.extra-cards,.extras fieldset{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.extra-cards button{padding:0;background:none;border:0}
+.extra-cards button[aria-pressed=true]{outline:3px solid var(--lime);translate:0 -6px}
+.extras fieldset{border:none;position:sticky;bottom:0;background:#05281e;padding:10px}
+.extras fieldset button,.extras select{min-width:44px;min-height:44px;padding:8px;background:#ffe098;color:#142419;border-radius:12px}

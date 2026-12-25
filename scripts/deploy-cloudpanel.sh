@@ -43,3 +43,12 @@ docker tag "omi-backend:$sha" omi-backend:local
 "${compose[@]}" up -d --no-build --no-deps --force-recreate --wait --wait-timeout 120 backend
 "${compose[@]}" ps -a
 echo "Deployed $sha; database backup retained at $snapshot"
+if command -v crontab >/dev/null && (crontab -l >"$backup/schedule" 2>"$backup/cron-error" || grep -q 'no crontab' "$backup/cron-error"); then
+  if ! grep -Fq 'omi-deploy/scripts/daily.sh' "$backup/schedule"; then
+    echo '17 3 * * * bash "$HOME/omi-deploy/scripts/daily.sh" >>"$HOME/.omi-backups/daily.log" 2>&1' >>"$backup/schedule"
+    crontab "$backup/schedule" || echo "Cron registration failed"
+  fi
+  rm -f "$backup/schedule" "$backup/cron-error"
+else
+  echo "Daily cron unavailable"
+fi
