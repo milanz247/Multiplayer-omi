@@ -56,3 +56,16 @@ describe('Higanna jokers', () => {
     expect(black).not.toEqual(red)
   })
 })
+
+describe('Higanna selection previews',()=>{
+  it('recognises higher runs, wild gaps, duplicate packs and the single lock',async()=>{
+    const {fits}=await import('../src/HigannaHand')
+    expect(fits([28,32],[28],[16,20],0)).toBe(true)
+    expect(fits([28,33],[28],[16,20],0)).toBe(false)
+    expect(fits([28,36,106],[28,36],[1,5,9],0)).toBe(true)
+    expect(fits([28,82],[28,82],[16,20],0)).toBe(false)
+    expect(fits([28,82],[28,82],[16,17],0)).toBe(true)
+    expect(fits([28,52],[28],[20],3)).toBe(false)
+    expect(fits([28,52],[52],[20],3)).toBe(true)
+  })
+})

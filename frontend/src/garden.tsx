@@ -3,7 +3,7 @@ import { sinhala } from './lang'
 
 export const say = (en: string, si: string) => sinhala ? si : en
 const palettes = [
-  ['Garden','උයන','#041c22','#106959','#f3c677'],
+  ['Garden','උයන','#031711','#13523b','#ffda76'],
   ['Lagoon','කලපුව','#071943','#145e96','#8ff5fd'],
   ['Orchid','උඩවැඩියා','#281435','#84456b','#ffd4e8'],
   ['Cinnamon','කුරුඳු','#301918','#955033','#ffdf93'],

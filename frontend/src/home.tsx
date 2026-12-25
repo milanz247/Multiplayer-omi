@@ -37,7 +37,7 @@ export function Home({ invite, openTable, openPractice, installApp, openProfile,
       <section className="home-panel">
         <div className="home-heading">
           <div>
-            <h1>OMI</h1>
+            <h1>OMI</h1><div className="suit-rule" aria-hidden="true">♣ <i>♦ ♥</i> ♠</div>
             <p className="home-subtitle"><span lang="si">ඕමි</span> · {say('Sri Lankan card game','ශ්‍රී ලාංකික කාඩ් ක්‍රීඩාව')}</p>
             {player && (openProfile ? <button type="button" className="home-player profile-trigger" aria-label={tr("Edit profile")} onClick={openProfile}><Avatar name={player.display_name} avatarId={player.avatar_id} /><strong>{player.display_name}</strong><Icon name="chevron"/></button> : <div className="home-player"><Avatar name={player.display_name} avatarId={player.avatar_id} /><strong>{player.display_name}</strong></div>)}
           </div>

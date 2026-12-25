@@ -1,3 +1,4 @@
+import {Crown} from 'lucide-react'
 import { LeaveMatch } from './LeaveMatch'
 import { tr, sinhala } from './lang'
 import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type PointerEvent, type KeyboardEvent } from 'react'
@@ -222,10 +223,11 @@ export function Results({ game, room, player, connected, history, home, kapothi 
   const humanTarget = room.mode === 'duo' ? 2 : 4
   const canVote = connected && room.members.length === 4 && humans.length === humanTarget && humans.every(p => p.connected)
   const victory = winner !== undefined && winner === ownTeam
-  return <m.main className="shell result-page" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .24 }}>
+  return <m.main className="shell result-page" data-victory={victory} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .24 }}>
     <div className="result-tools"><Mark /><SoundButton /></div>
     <m.div className="result-mark" aria-hidden="true" initial={{ rotate: -9, scale: .82 }} animate={{ rotate: 0, scale: 1 }}
       transition={{ type: 'spring', stiffness: 170, damping: 21 }}><Card card={victory ? 'AS' : undefined} /></m.div>
+    {victory&&<Crown className="victory-crown" aria-hidden="true"/>}
     {winner !== undefined && <p className="result-winner">{tr('Team')} {winner === 0 ? 'A' : 'B'} {sinhala ? 'දිනුවා' : 'wins'}</p>}
     {kapothi && <KapothiCelebration {...kapothi} persistent />}
     <h1>{winner === undefined ? tr('Match ended') : victory ? tr('Victory') : tr('Defeat')}</h1>
