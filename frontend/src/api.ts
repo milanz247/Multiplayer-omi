@@ -107,7 +107,7 @@ export async function guest(display_name: string) {
   const next = await call('/auth/guest', p.credentials, { method: 'POST', body: { display_name } })
   if (epoch === generation) setAuth(next)
 }
-async function api<T>(path: string, schema: z.ZodType<T>, options: Options = {}) {
+export async function api<T>(path: string, schema: z.ZodType<T>, options: Options = {}) {
   const generation = epoch
   const session = auth && Date.parse(auth.access_expires_at) > Date.now() + 4000 ? auth : await refresh()
   if (epoch !== generation) throw new ApiError('unauthorized', 401)

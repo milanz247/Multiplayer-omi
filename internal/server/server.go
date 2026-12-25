@@ -73,6 +73,7 @@ func (l *limiters) allow(key string, r rate.Limit, burst int) bool {
 }
 
 type Server struct {
+	hig                    higRooms
 	cfg                    config.Config
 	db                     *sql.DB
 	log                    *slog.Logger

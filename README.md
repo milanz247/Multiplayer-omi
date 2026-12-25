@@ -53,3 +53,11 @@ On Android, use your browser’s **Install app** or **Add to Home screen** comma
 See the [table, artwork, sound and visual audit guide](docs/Omi_UI.md) for the redesigned client, optional sound assets, and screenshot tests.
 
 See [Voice chat](docs/VOICE_CHAT.md) for four-player voice and optional TURN deployment.
+
+## Higanna (3–5 seats)
+
+Use Higanna on the home screen. Offline starts a local table with bots. Enter a display name first for Online or Mixed. Share the six-digit table code and start when all human seats are filled. The host deals and opens the first hand. Finishers spectate. The last player gives one highest card, the king returns a card of choice and the previous runner-up opens.
+
+Online rooms are server-authoritative and held in memory on one instance. They expire after an hour without requests or on restart. Rejoin by code using the same guest session. Leaving as host closes the room. Other players who explicitly leave during play are replaced by bots. A disconnected player must reconnect to continue.
+
+Use Go 1.26 on PATH before running npm run dev or npm run build in frontend. The pre-scripts generate the offline WebAssembly engine from the same Go package used online. Load the built PWA online once to cache offline assets.
