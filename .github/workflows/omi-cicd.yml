@@ -46,13 +46,21 @@ jobs:
           go vet ./...
           go test -race ./...
 
+      - name: Install Chromium for browser regression tests
+        run: cd frontend && npx playwright install --with-deps chromium
+
       - name: Disposable MySQL multiplayer tests
         shell: bash
         run: |
           set -euo pipefail
           # These credentials are only for an isolated, disposable CI database.
           db="omi-ci-mysql-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          trap 'docker rm -f "$db" >/dev/null 2>&1 || true' EXIT
+          app_pid=
+          cleanup() {
+            if [[ -n "$app_pid" ]]; then kill "$app_pid" 2>/dev/null || true; fi
+            docker rm -f "$db" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
           docker run -d --name "$db" \
             -e MYSQL_ROOT_PASSWORD=ci-only-root-secret \
             -e MYSQL_DATABASE=omi_integration \
@@ -75,6 +83,24 @@ jobs:
           port=${mapping##*:}
           export OMI_TEST_MYSQL_DSN="omi_ci:ci-only-test-secret@tcp(127.0.0.1:${port})/omi_integration?parseTime=true"
           make integration
+
+          # Run browser tests against the built application and a fresh schema.
+          docker exec -e MYSQL_PWD=ci-only-root-secret "$db" mysql -uroot -e "CREATE DATABASE omi_browser; GRANT ALL ON omi_browser.* TO 'omi_ci'@'%';"
+          export APP_ENV=test MYSQL_HOST=127.0.0.1 MYSQL_PORT="$port" MYSQL_DATABASE=omi_browser
+          export MYSQL_USER=omi_ci MYSQL_PASSWORD=ci-only-test-secret SERVER_PORT=8080
+          export ALLOWED_ORIGINS=http://127.0.0.1:8080
+          go build -o /tmp/omi-ci ./cmd/server
+          /tmp/omi-ci migrate
+          /tmp/omi-ci &
+          app_pid=$!
+          ready=0
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/health/ready >/dev/null; then ready=1; break; fi
+            sleep 1
+          done
+          test "$ready" = 1
+          export OMI_E2E_URL=http://127.0.0.1:8080 OMI_VISUAL_URL=http://127.0.0.1:8080 OMI_E2E_DISPOSABLE=1
+          npm --prefix frontend run test:e2e
 
       - name: Build integrated Docker image
         run: docker build --tag "omi-backend:${GITHUB_SHA}" .

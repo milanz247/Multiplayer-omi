@@ -108,12 +108,15 @@ export async function guest(display_name: string) {
   if (epoch === generation) setAuth(next)
 }
 async function api<T>(path: string, schema: z.ZodType<T>, options: Options = {}) {
+  const generation = epoch
   const session = auth && Date.parse(auth.access_expires_at) > Date.now() + 4000 ? auth : await refresh()
+  if (epoch !== generation) throw new ApiError('unauthorized', 401)
   try { return await call(path, schema, options, session.access_token) }
   catch (error) {
     if (!(error instanceof ApiError) || error.status !== 401 || options.signal?.aborted) throw error
+    if (epoch !== generation) throw new ApiError('unauthorized', 401)
     const current = auth && auth.access_token !== session.access_token ? auth : await refresh()
-    if (current.player.player_id !== session.player.player_id) throw new ApiError('unauthorized', 401)
+    if (epoch !== generation || current.player.player_id !== session.player.player_id) throw new ApiError('unauthorized', 401)
     return call(path, schema, options, current.access_token)
   }
 }
@@ -122,20 +125,28 @@ export function forgetSession() {
   setAuth(null)
 }
 export async function logout() {
+  const generation = epoch
   try {
     if (auth && navigator.onLine) await api('/auth/logout', z.object({}), { method: 'POST' })
-  } finally { forgetSession() }
+  } finally { if (epoch === generation) forgetSession() }
 }
 export async function updateProfile(display_name: string, avatar_id: string) {
   const result = await api('/players/me', p.profile, { method: 'PATCH', body: { display_name, avatar_id } })
   if (auth?.player.player_id === result.player_id) setAuth({ ...auth, player: result })
 }
 async function mutation<T>(path: string, schema: z.ZodType<T>, options: Options) {
+  const generation = epoch
   const fixed = { key: requestId(), ...options }
-  try { return await api(path, schema, fixed) }
+  const run = async () => {
+    if (epoch !== generation) throw new ApiError('unauthorized', 401)
+    const result = await api(path, schema, fixed)
+    if (epoch !== generation) throw new ApiError('unauthorized', 401)
+    return result
+  }
+  try { return await run() }
   catch (error) {
     if (!(error instanceof ApiError) || (error.code !== 'network' && error.status < 500) || !navigator.onLine) throw error
-    return api(path, schema, fixed)
+    return run()
   }
 }
 const roomPath = (id: string) => `/rooms/${encodeURIComponent(id)}`

@@ -28,11 +28,11 @@ describe('local Omi practice',()=>{
     expect(collectPractice({...base,tricks:[4,4]}).carry).toBe(2)
     expect(collectPractice({...base,tricks:[4,4],settings:{...settings,tie_bonus:'single'}}).carry).toBe(1)
   })
-  it('plays complete matches for both targets without illegal actions or repeated cards',()=>{
-    for(const target_tokens of [5,10] as const){
-      let seed=12345
+  it('plays 100 seeded complete matches across both targets and tie rules',()=>{
+    for(const target_tokens of [5,10] as const) for(const tie_bonus of ['accumulate','single'] as const) for(let run=1;run<=25;run++){
+      let seed=12345+run
       const rng=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
-      let s=dealPractice({...settings,target_tokens},undefined,rng), rounds=0, played=new Set<string>()
+      let s=dealPractice({target_tokens,tie_bonus},undefined,rng), rounds=0, played=new Set<string>()
       while(s.phase!=='complete'&&rounds++<5000){
         if(s.phase==='trump') {
           expect(s.hands[s.turn].length).toBe(4)
@@ -45,7 +45,11 @@ describe('local Omi practice',()=>{
         }else if(s.phase==='collecting'){
           expect(s.current).toHaveLength(4)
           s=collectPractice(s)
-          if(s.phase==='hand-end'||s.phase==='complete')expect(played.size).toBe(32)
+          if(s.phase==='hand-end'||s.phase==='complete'){
+            expect(played.size).toBe(32)
+            expect(s.tricks[0]+s.tricks[1]).toBe(8)
+            expect(s.hands.every(hand=>hand.length===0)).toBe(true)
+          }
         }else{
           const old=s;s=dealPractice(s.settings,old,rng);expect(s.dealer).toBe((old.dealer+1)%4);played=new Set()
         }

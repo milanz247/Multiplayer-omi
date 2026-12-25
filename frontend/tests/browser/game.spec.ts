@@ -3,6 +3,7 @@ import type { Game, Packet } from '../../src/protocol'
 
 const url = process.env.OMI_E2E_URL
 const isolated = process.env.OMI_E2E_DISPOSABLE === '1'
+test.use({ reducedMotion: 'reduce', serviceWorkers: 'block' })
 
 
 function monitor(page: Page) {
@@ -21,6 +22,7 @@ function monitor(page: Page) {
 }
 
 test('four independent browsers play a complete match and rematch', async ({ browser }) => {
+  test.setTimeout(300_000)
   test.skip(!url || !isolated, 'Set OMI_E2E_URL and OMI_E2E_DISPOSABLE=1 for an isolated integrated server.')
   const sizes = [{ width: 360, height: 800 }, { width: 390, height: 844 }, { width: 412, height: 915 },
     { width: 844, height: 390 }, { width: 915, height: 412 }]
@@ -54,7 +56,7 @@ test('four independent browsers play a complete match and rematch', async ({ bro
       else await expect(page.getByTestId('room-code')).toHaveText(code)
     }
     const players = pages.slice(0, 4)
-    await expect(host.getByText('5 tokens to win · 4 of 4 seated')).toBeVisible()
+    await expect(host.getByText('4 of 4 seated · 5 tokens to win')).toBeVisible()
     await expect(players[1].getByRole('button', { name: 'Start match' })).toHaveCount(0)
     await host.getByRole('button', { name: 'Assign seats' }).click()
     await host.getByLabel('Seat 1 · Team A').selectOption(ids[0])
@@ -70,12 +72,13 @@ test('four independent browsers play a complete match and rematch', async ({ bro
     const restoreIndex = ids.indexOf(initial.players.find(p => p.seat === initial.public.turn_seat)!.player_id)
     const hand = watches[restoreIndex].game()!.private.hand
     await contexts[restoreIndex].setOffline(true)
-    await expect(players[restoreIndex].getByText('You’re offline.', { exact: false })).toBeVisible()
+    await expect(players[restoreIndex].getByText('Offline · reconnecting when online')).toBeVisible()
     await contexts[restoreIndex].setOffline(false)
     await expect.poll(() => watches[restoreIndex].game()!.state_version).toBeGreaterThan(initial.state_version)
     expect(watches[restoreIndex].game()!.private.hand).toEqual(hand)
-    await expect(players[restoreIndex].getByRole('button', { name: 'Spades' })).toBeEnabled()
-    await players[restoreIndex].getByRole('button', { name: 'Spades' }).click()
+    await expect(players[restoreIndex].getByRole('button', { name: 'Spades', exact: true })).toBeEnabled()
+    await players[restoreIndex].getByRole('button', { name: 'Spades', exact: true }).click()
+    await players[restoreIndex].getByRole('button', { name: /^Confirm/ }).click()
     await expect.poll(() => watches.slice(0, 4).map(w => w.game()?.private.hand.length)).toEqual([8, 8, 8, 8])
     for (const viewport of [...sizes, { width: 768, height: 1024 }, { width: 1440, height: 900 }]) {
       await host.setViewportSize(viewport)
@@ -94,9 +97,10 @@ test('four independent browsers play a complete match and rematch', async ({ bro
       if (snapshot.public.phase === 'MATCH_COMPLETED') break
       const index = ids.indexOf(snapshot.players.find(p => p.seat === snapshot.public.turn_seat)!.player_id)
       if (snapshot.public.phase === 'SELECTING_TRUMP') {
-        await players[index].getByRole('button', { name: 'Spades' }).click()
+        await players[index].getByRole('button', { name: 'Spades', exact: true }).click()
+        await players[index].getByRole('button', { name: /^Confirm/ }).click()
       } else {
-        await players[index].locator('button.hand-button:enabled').first().click()
+        await players[index].locator('button.hand-button:enabled').first().click({ position: { x: 8, y: 18 } })
       }
       await expect.poll(() => watches[0].game()!.state_version).toBeGreaterThan(snapshot.state_version)
     }

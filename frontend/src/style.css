@@ -225,15 +225,17 @@ dialog::backdrop { background: #09130ec9; }
 .hand-slot { position: relative; flex: none; }
 .hand-slot:not(:first-child) { margin-left: var(--overlap); }
 .hand-slot:has(:focus-visible), .hand-slot.is-selected { z-index: 2; }
-.hand-button { display: grid; border-radius: 6px; padding: 0; rotate: var(--angle, 0deg); translate: 0 var(--fan-y, 0px); transition: translate .15s cubic-bezier(.21,.67,.3,1), rotate .15s ease; }
+.hand-button { display: grid; border-radius: 6px; padding: 0; }
+/* Fan only the artwork. Keep the actual button hit area stationary. */
+.hand-button .card { pointer-events:none; rotate:var(--angle,0deg); translate:0 var(--fan-y,0px); transition:translate .15s cubic-bezier(.21,.67,.3,1),rotate .15s ease; }
 .hand-button:disabled { opacity: 1; }
 .hand-button.legal .card { outline: 2px solid #f2d58d; outline-offset: -2px; box-shadow: 0 2px 7px #11201683; }
 .hand-button.legal .card-corner { font-weight: 800; }
 @media (hover:hover) and (pointer:fine) {
-  .hand-slot:hover { z-index:2 }
-  .hand-button.legal:hover { translate:0 -8px;rotate:0deg }
+  /* Keep the pointer target stationary on overlapping, fanned cards. */
+  .hand-button.legal:hover .card { outline:2px solid var(--lime); outline-offset:-2px }
 }
-.hand-button.legal:focus-visible, .hand-button.selected { translate: 0 -8px; rotate: 0deg; }
+.hand-button.legal:focus-visible .card, .hand-button.selected .card { translate: 0 -8px; rotate: 0deg; }
 .hand-button.selected .card { outline: 2px solid #f2d58d; outline-offset: -2px; }
 
 .result-page { width: min(calc(100% - 1.7rem), 560px); display: grid; justify-items: center; gap: .72rem; text-align: center; padding-block: clamp(.8rem, 5vh, 2.4rem); }
@@ -463,8 +465,8 @@ dialog::backdrop { background: #09130ec9; }
 .trump-picker button[aria-pressed=true] { outline:3px solid var(--lime); outline-offset:1px; transform:translateY(-3px) }
 .game-page .trump-picker .confirm-suit { min-height:43px; background:#ffdf90; color:#18251b; font-weight:750; border-radius:28px; width:100% }
 .trump-picker > div { gap:8px }
-.hand-button { transform-origin:50% 86%; transition:translate .18s,rotate .18s }
-.hand-button.legal:hover,.hand-button.selected { translate:0 -12px }
+.hand-button .card { transform-origin:50% 86%; transition:translate .18s,rotate .18s }
+.hand-button.selected .card { translate:0 -12px }
 .hand .card { border-radius:9%; box-shadow:0 2px 8px #0006; border:1px solid #51402e80 }
 .hand-area .hand { --step:min(calc((100cqw - var(--card-w)*1.52)/7),calc(var(--card-w)*.8)); padding-bottom:26px }
 @media(orientation:portrait) {
@@ -494,7 +496,7 @@ dialog::backdrop { background: #09130ec9; }
  .game-page .board-tool { bottom:0; width:40px; height:40px }
  .game-page .seat-top .opponent-hand { display:none }
  .hand-area .hand { padding-bottom:14px }
- .hand-button { rotate:calc(var(--angle)*.65); translate:0 calc(var(--fan-y)*.5) }
+ .hand-button .card { rotate:calc(var(--angle)*.65); translate:0 calc(var(--fan-y)*.5) }
 }
 @media(orientation:landscape) and (max-height:525px) {
  .has-game .game-page { gap:1px; grid-template-rows:auto minmax(0,1fr) auto }
@@ -511,7 +513,7 @@ dialog::backdrop { background: #09130ec9; }
  .game-page .seat-left,.game-page .seat-right { top:40% }
  .game-page .opponent-hand { display:none }
 }
-@media(prefers-reduced-motion:reduce) { .hand-button { transition:none } }
+@media(prefers-reduced-motion:reduce) { .hand-button .card { transition:none } }
 
 
 /* Traditional paper deck. Local preferences never affect server card IDs. */
