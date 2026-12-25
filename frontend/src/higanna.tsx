@@ -13,9 +13,9 @@ import './higanna.css'
 
 const cards=z.array(z.number()).nullable().transform(a=>a??[])
 const view=z.object({
-  Code:z.string(), Phase:z.string(), Version:z.number(), Me:z.number(), Turn:z.number(),
+  Packs:z.number().optional(),Code:z.string(), Phase:z.string(), Version:z.number(), Me:z.number(), Turn:z.number(),
   Round:z.number(), Last:z.number(), Streak:z.number(), Passes:z.number(),
-  Players:z.array(z.object({Name:z.string(),Bot:z.boolean(),Count:z.number()})),
+  Players:z.array(z.object({Name:z.string(),Bot:z.boolean(),Ready:z.boolean().optional(),Count:z.number()})),
   VoiceID:z.uuid().optional(), VoiceSeats:z.array(z.union([z.uuid(),z.literal('')])).optional(),
   Hand:cards, Played:cards.optional(), Pile:cards, Hint:cards, Order:cards, Previous:cards,
 })
@@ -34,8 +34,19 @@ async function load(){
   void go.run(mod.instance)
 }
 const ranks='3 4 5 6 7 8 9 10 J Q K A 2'.split(' ')
+const face=(id:number)=>id%54
+const isWild=(id:number)=>face(id)>=52
+function pileCards(pile:number[],played:number[]){
+  const remaining=played.slice()
+  // Match each physical copy only once, including repeated faces.
+  return pile.map(value=>{
+    const index=remaining.findIndex(id=>face(id)===value)
+    return {value,id:index<0?undefined:remaining.splice(index,1)[0]}
+  }).map(item=>({...item,id:item.id??remaining.shift()??item.value}))
+}
 const cardId=(c:number)=>ranks[Math.floor(c/4)]+'CDHS'[c%4]
-function Paper({id}:{id:number}){
+function Paper({id:physical}:{id:number}){
+  const id=face(physical)
   if(id>=52)return <HigannaJoker id={id}/>
   const rank=ranks[Math.floor(id/4)], suit='♣♦♥♠'[id%4]
   return <span className={'hg-paper '+([1,2].includes(id%4)?'red':'')}>
@@ -47,6 +58,8 @@ function invalid(){return t('Check the rank, suit and number of cards. Try Hint.
 export function Higanna({name,close}:{name?:string;close:()=>void}){
   const online=useStateSlice(s=>s.network==='online')
   const [bySuit,sortBySuit]=useState(false)
+  const [screen,setScreen]=useState<'menu'|'create'|'join'>('menu')
+  const [packs,setPacks]=useState(1)
   const [size,setSize]=useState(4)
   const [bots,setBots]=useState(1)
   const [mode,setMode]=useState(()=>name&&sessionStorage.getItem("higanna-room")?1:0)
@@ -75,10 +88,10 @@ export function Higanna({name,close}:{name?:string;close:()=>void}){
     if(busy||restoring)return
     if(kind==='leave'&&(!game?.Code||lost)){finish();return}
     setBusy(true);report('')
-    const body={Kind:kind,Name:mode===0?(name||t('You','ඔබ')):undefined,Size:size,Bots:mode===2?bots:0,Code:game?.Code||code,Version:game?.Version??0,Cards:selected,As:as}
+    const body={Kind:kind,Name:mode===0?(name||t('You','ඔබ')):undefined,Size:size,Packs:packs,Bots:mode===2?bots:0,Code:game?.Code||code,Version:game?.Version??0,Cards:selected,As:as}
     const start=performance.now()
     try{
-      if(kind==='play'&&game?.Phase==='play'&&selected.some(c=>c>=52)&&!as){
+      if(kind==='play'&&game?.Phase==='play'&&selected.some(isWild)&&!as){
         const schema=z.object({Options:z.array(z.array(z.number())).nullable().transform(v=>v??[])})
         const query={...body,Kind:'options'}
         const result=mode===0?schema.parse(JSON.parse(window.higannaMove(JSON.stringify(query)))):await api('/higanna',schema,{method:'POST',body:query})
@@ -145,14 +158,18 @@ export function Higanna({name,close}:{name?:string;close:()=>void}){
   const voiceRoom=g?.Code&&!waiting&&!lost&&humans.length>1?g.VoiceID:undefined
   const voice=useVoice(voiceRoom??'',seats[g?.Me??0]??'',online&&!!voiceRoom,humans)
   const played=g?.Played??[]
-  const jokers=played.filter(id=>id>=52)
-  const substitutes=g?.Pile.filter(id=>!played.includes(id))??[]
-  const back=()=>g&&!lost?leave(true):close()
+  const back=()=>{
+    if(g&&!lost)leave(true)
+    else if(!g&&screen!=='menu'){setScreen('menu');report('')}
+    else close()
+  }
+  const readyCount=g?.Players.filter(p=>p.Name&&(p.Bot||p.Ready)).length??0
+  const humansNeeded=mode===0?1:mode===2?size-bots:size
   const labels=[t('Offline','තනිව'),t('Online','ඔන්ලයින්'),t('Mixed','මිශ්‍ර')]
   return <main className="hg shell">
     <header><button className="icon-button" onClick={back} disabled={busy} aria-label="Back"><Icon name="back"/></button>
       {!g&&!restoring?<><div className="hg-title"><h1>{t('Higanna','හිඟන්නා')}</h1>
-        <small>{t('3–5 players','ක්‍රීඩකයන් 3–5')}</small></div>
+        <small>{t('3–10 players','ක්‍රීඩකයන් 3–10')}</small></div>
         <div className="hg-fan" aria-hidden="true"><Card card="QC"/><Card card="KH"/><Card card="AS"/></div></>:<>
       {voiceRoom?<VoiceControls voice={voice} capacity={humans.length}/>:<h1>{t('Higanna','හිඟන්නා')}</h1>}<small>{g?.Code|| (g?labels[0]:'3 – 5')}</small></>}</header>
     {g?.Code&&<div className="hg-network" role="status">
@@ -161,25 +178,50 @@ export function Higanna({name,close}:{name?:string;close:()=>void}){
       {moveLatency!==null&&<span>{moveLatency} ms {t('last play','අවසන් ක්‍රියාව')}</span>}
     </div>}
     {restoring?<p role="status">{t('Restoring your table…','මේසය නැවත ලබා ගනිමින්…')}</p>:!g?<section className="hg-setup">
-      <div className="hg-modes">{labels.map((label,i)=>{
+      {screen==='menu'?<div className="hg-menu">
+        <button onClick={()=>{setMode(name?1:0);setScreen('create')}}>
+          <Plus/><span>{t('New match','අලුත් තරගයක්')}<small>{t('Online, mixed or offline','ඔන්ලයින්, මිශ්‍ර හෝ තනිව')}</small></span>
+        </button>
+        <button onClick={()=>{setMode(1);setScreen('join')}}>
+          <UsersRound/><span>{t('Join room','කාමරයට එක්වන්න')}<small>{t('Enter a six-digit code','අංක හයේ කේතය ඇතුළත් කරන්න')}</small></span>
+        </button>
+      </div>:<>
+      <h2>{screen==='create'?t('New match','අලුත් තරගයක්'):t('Join room','කාමරයට එක්වන්න')}</h2>
+      {screen==='create'&&<div className="hg-modes">{labels.map((label,i)=>{
         const Symbol=[Bot,Globe,UsersRound][i]
         return <button key={i} aria-pressed={mode===i} onClick={()=>setMode(i)} disabled={busy}>
           <Symbol size={19} aria-hidden="true"/>{label}
         </button>
-      })}</div>
+      })}</div>}
       {mode!==0&&!name?<div className="hg-panel">
         <p>{t('Enter your name on the home screen first.','මුලින් මුල් පිටුවේ නම ඇතුළත් කරන්න.')}</p>
-        <button className="button secondary" onClick={back}>{t('Back to home','මුල් පිටුවට යන්න')}</button>
-      </div>:<>
+        <button className="button secondary" onClick={close}>{t('Back to home','මුල් පිටුවට යන්න')}</button>
+      </div>:screen==='create'?
         <div className="hg-panel">
-        <fieldset><legend>{t('Players','ක්‍රීඩකයන්')}</legend><div className="segments">{[3,4,5].map(n=><button key={n} aria-pressed={size===n} onClick={()=>{setSize(n);setBots(1)}}>{n}</button>)}</div></fieldset>
-        {mode===2&&<fieldset><legend>{t('Bots','බොට්ලා')}</legend><div className="segments">{Array.from({length:size-2},(_,i)=><button key={i} aria-pressed={bots===i+1} onClick={()=>setBots(i+1)}>{i+1}</button>)}</div></fieldset>}
+          <div className="hg-settings">
+            <label>{t('Players','ක්‍රීඩකයන්')}
+              <select value={size} onChange={e=>{const n=Number(e.target.value);setSize(n);setBots(Math.min(bots,n-2))}}>
+                {Array.from({length:8},(_,i)=><option key={i}>{i+3}</option>)}
+              </select>
+            </label>
+            <label>{t('Packs','කුට්ටම්')}
+              <select value={packs} onChange={e=>setPacks(Number(e.target.value))}>
+                {[1,2,3,4].map(n=><option key={n}>{n}</option>)}
+              </select>
+            </label>
+            {mode===2&&<label>{t('Bots','බොට්ලා')}
+              <select value={bots} onChange={e=>setBots(Number(e.target.value))}>
+                {Array.from({length:size-2},(_,i)=><option key={i}>{i+1}</option>)}
+              </select>
+            </label>}
+          </div>
+          <small>{t('Cards','කොළ')} {packs*54} · {t('People','මිනිසුන්')} {humansNeeded} · {t('Bots','බොට්ලා')} {size-humansNeeded}</small>
         <button className="button primary" disabled={busy} onClick={()=>act('create')}>
           {mode?<Plus size={19}/>:<Play size={17}/>}
           {mode?t('Create table','මේසයක් හදන්න'):t('Play with bots','බොට්ලා සමඟ ගහමු')}
         </button>
         </div>
-        {mode!==0&&<form className="hg-join" onSubmit={e=>{
+        :<form className="hg-join" onSubmit={e=>{
           e.preventDefault()
           if(!busy&&code.length===6) act('join')
         }}>
@@ -190,28 +232,33 @@ export function Higanna({name,close}:{name?:string;close:()=>void}){
         </form>}
       </>}
       <details><summary><BookOpen size={19}/>{t('How to play','ගහන විදිහ')}<ChevronDown size={18}/></summary><p>3 4 5 6 7 8 9 10 J Q K A 2</p>
-      <p>{t('Two wild Jokers. Two 3s and a Joker make three 3s. Jokers can fill gaps in suited runs. Alone, a Joker plays as 2 or the required locked rank. Give a Joker first during exchange.', 'ජෝකර් දෙකක් තියෙනවා. තුනේ කොළ දෙකකට ජෝකර් එකක් දැම්මොත් තුනේ කොළ තුනයි. එකම වංශයේ පෙළක අඩු කොළත් පුරවන්න පුළුවන්. තනි ජෝකර් එක 2 ලෙස හෝ ලොක් වුණු අංකය ලෙස ගන්නවා. හුවමාරුවේදී මුලින්ම ජෝකර් දෙන්න.')}</p>
-      <p>{t('Play equal ranks or a suited run of 2 or more. Follow with the same count. Runs continue exactly where the last one ended, in any one suit. Three consecutive singles lock the next rank. Passes last one turn.','එකම අංකයේ කාඩ් හෝ එකම වංශයේ අනුපිළිවෙළින් කාඩ් 2ක් හෝ වැඩි ගණනක් දාන්න. ඊළඟ ගොඩත් ඒ ගණනමයි. පෙළක් නම් ඊළඟ අංකයෙන් පටන් ගන්න. තනි කාඩ් තුනක් පිළිවෙළට වැටුණොත් ඊළඟ අංකය පමණයි. පාස් එක වාරයකටයි.')}</p></details>
+      <p>{t('Each pack has 54 cards including two wild Jokers. Two 3s and a Joker make three 3s. Jokers can fill gaps in suited runs. Alone, a Joker plays as 2 or the required locked rank. Give a Joker first during exchange.', 'හැම කුට්ටමකම ජෝකර් දෙකක් සමඟ කොළ 54ක් තියෙනවා. තුනේ කොළ දෙකකට ජෝකර් එකක් දැම්මොත් තුනේ කොළ තුනයි. එකම වංශයේ පෙළක අඩු කොළත් පුරවන්න පුළුවන්. තනි ජෝකර් එක 2 ලෙස හෝ ලොක් වුණු අංකය ලෙස ගන්නවා. හුවමාරුවේදී මුලින්ම ජෝකර් දෙන්න.')}</p>
+      <p>{t('Play equal ranks or a suited run of 2 or more. Follow with the same count. Runs continue exactly where the last one ended, in any one suit. Three consecutive singles lock the next rank. Passes last one turn.','එකම අංකයේ කාඩ් හෝ එකම වංශයේ අනුපිළිවෙළින් කාඩ් 2ක් හෝ වැඩි ගණනක් දාන්න. ඊළඟ ගොඩත් ඒ ගණනමයි. පෙළක් නම් ඊළඟ අංකයෙන් පටන් ගන්න. තනි කාඩ් තුනක් පිළිවෙළට වැටුණොත් ඊළඟ අංකය පමණයි. පාස් එක වාරයකටයි.')}</p>
+      <p>{t('Finish first to become King. The last player gives their highest card to the King next deal. The King returns any card and the runner-up leads.','මුලින්ම කොළ ඉවර කරන කෙනා රජා. ඊළඟ අතේ හිඟන්නා වැඩිම කොළය රජාට දෙනවා. රජා කැමති කොළයක් ආපහු දෙනවා. දෙවැනියා අත පටන් ගන්නවා.')}</p></details>
     </section>:<>
-      <div className="hg-people">{(done?g.Order:g.Players.map((_,i)=>i)).map(i=>{
+      <div className={waiting?"hg-people hg-wait":"hg-people"}>{(done?g.Order:g.Players.map((_,i)=>i)).map(i=>{
         const p=g.Players[i],place=g.Order.indexOf(i)
         return <div key={i} data-speaking={voice.snapshot.speaking.includes(seats[i])} className={g.Turn===i&&!waiting&&!done?'active':''}>
-          <strong>{p.Name||'…'} {i===g.Me&&p.Name!=='You'&&p.Name!=='ඔබ'?t(' (you)',' (ඔබ)'):''}</strong>
-          <small>{place===0?t('King','රජා'):place===g.Players.length-1?t('Beggar','හිඟන්නා'):place>=0?'#'+(place+1):waiting?p.Bot?'Bot':i===0?t('Dealer','බෙදන්නා'):t('Seat','අසුන')+' '+(i+1):p.Count+' ▤'+(p.Bot?' Bot':'')}</small>
+          <strong>{waiting&&i===0?'★ ':''}{p.Name||'…'} {i===g.Me&&p.Name!=='You'&&p.Name!=='ඔබ'?t(' (you)',' (ඔබ)'):''}</strong>
+          <small>{place===0?t('King','රජා'):place===g.Players.length-1?t('Beggar','හිඟන්නා'):place>=0?'#'+(place+1):waiting?p.Bot?'✓ Bot':p.Ready?t('✓ Ready','✓ සූදානම්'):p.Name?t('Waiting','රැඳී සිටී'):t('Open','හිස්'):p.Count+' ▤'+(p.Bot?' Bot':'')}</small>
         </div>
       })}</div>
       {waiting||done?<section>
         <h2>{waiting?t('Room code','කාමර කේතය')+' '+g.Code:t('Round complete','අත අවසන්')}</h2>
-        {g.Me===0?<button className="button primary" disabled={busy||lost||g.Players.some(p=>!p.Name)} onClick={()=>act('start')}>{done?t('Next deal','ඊළඟ අත'):t('Start game','අරඹන්න')}</button>:<p>{t('Waiting for the host','හිමිකරු එනතුරු රැඳෙන්න')}</p>}
+        {waiting&&<>
+          <small>{t('Ready','සූදානම්')} {readyCount}/{g.Players.length} · {t('Cards','කොළ')} {(g.Packs||1)*54}</small>
+          <button className="button secondary" disabled={busy||lost} aria-pressed={!!g.Players[g.Me].Ready} onClick={()=>act(g.Players[g.Me].Ready?'unready':'ready')}>
+            {g.Players[g.Me].Ready?t('Cancel ready','සූදානම අවලංගු කරන්න'):t('Ready','සූදානම්')}
+          </button>
+        </>}
+        {g.Me===0?<button className="button primary" disabled={busy||lost||(waiting&&readyCount!==g.Players.length)} onClick={()=>act('start')}>{done?t('Next deal','ඊළඟ අත'):t('Start game','අරඹන්න')}</button>:<p>{t('Waiting for the host','හිමිකරු එනතුරු රැඳෙන්න')}</p>}
       </section>:<>
         <div className="hg-felt" data-turn={g.Turn===g.Me}>
           <small>{t('Round','අත')} {g.Round} · {g.Last>=0?g.Players[g.Last].Name:t('New pile','අලුත් ගොඩක්')} {g.Passes>0&&' · '+t('Passed','පාස්')+' '+g.Passes}</small>
-          <div className="hg-pile">{g.Pile.map(c=>{
-            const index=substitutes.indexOf(c)
-            return index>=0&&jokers[index]!==undefined
-              ?<span className="hg-wild" key={c}><Paper id={jokers[index]}/><b>{ranks[Math.floor(c/4)]}{'♣♦♥♠'[c%4]}</b></span>
-              :<Paper id={c} key={c}/>
-          })}</div>
+          <div className="hg-pile">{pileCards(g.Pile,played).map(({value:c,id})=>isWild(id)
+              ?<span className="hg-wild" key={id}><Paper id={id}/><b>{ranks[Math.floor(c/4)]}{'♣♦♥♠'[c%4]}</b></span>
+              :<Paper id={id} key={id}/>
+          )}</div>
           <strong role="status">{g.Streak>=3?t('Locked to ','ලොක් වී ඇත ')+ranks[Math.floor(g.Pile[0]/4)+1]+' · ':''}{g.Turn===g.Me?t('Your turn','ඔබේ වාරය'):g.Players[g.Turn].Name}</strong>
           {exchange&&<p>{g.Turn===g.Previous[0]?t('King gives one card of choice','රජා කැමති කාඩ් එකක් දෙන්න'):t('Give the king your highest card','රජාට වැඩිම කාඩ් එක දෙන්න')}</p>}
         </div>
@@ -222,7 +269,7 @@ export function Higanna({name,close}:{name?:string;close:()=>void}){
             <button aria-pressed={bySuit} onClick={()=>sortBySuit(true)}>{t('Suit','වංශය')}</button>
           </div>
         </div>
-        <div className="hg-hand">{[...g.Hand].sort((a,b)=>bySuit&&a<52&&b<52?(a%4-b%4)||a-b:a-b).map(c=><button key={c} disabled={!myTurn} aria-label={c>=52?jokerName(c):cardName(cardId(c))} aria-pressed={selected.includes(c)} onClick={()=>{report('');select(selected.includes(c)?selected.filter(x=>x!==c):exchange?[c]:[...selected,c])}}><Paper id={c}/></button>)}</div>
+        <div className="hg-hand">{[...g.Hand].sort((a,b)=>bySuit&&!isWild(a)&&!isWild(b)?(face(a)%4-face(b)%4)||face(a)-face(b):face(a)-face(b)).map(c=><button key={c} disabled={!myTurn} aria-label={isWild(c)?jokerName(face(c)):cardName(cardId(face(c)))} aria-pressed={selected.includes(c)} onClick={()=>{report('');select(selected.includes(c)?selected.filter(x=>x!==c):exchange?[c]:[...selected,c])}}><Paper id={c}/></button>)}</div>
         <div className="hg-actions">
           <button className="button secondary" disabled={!myTurn||!g.Pile.length} onClick={()=>act('pass')}>{t('Pass','පාස්')}</button>
           <button className="button secondary" disabled={!myTurn} onClick={()=>{select(g.Hint);report(g.Hint.length?'':t('No match. Pass this turn.','ගැළපෙන කාඩ් නැහැ. පාස් කරන්න.'))}}>{t('Hint','ඉඟිය')}</button>

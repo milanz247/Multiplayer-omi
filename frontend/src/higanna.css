@@ -118,3 +118,16 @@
   .hg-panel,.hg-join {padding:14px}
   .app .hg-join .button {padding-inline:10px;font-size:.85rem}
 }
+.hg-menu {display:grid;gap:12px}
+.hg-menu button {display:flex;gap:16px;align-items:center;padding:20px 16px;text-align:left;border:1px solid var(--line);border-radius:18px;background:#ffffff0a;font-size:1.12rem;font-weight:700}
+.hg-menu button:first-child {background:var(--lime);color:#102729}
+.hg-menu small {display:block;color:inherit;font-size:.85rem;font-weight:500;margin-top:4px}
+.hg-settings {display:flex;gap:10px}
+.hg-settings label {flex:1;min-width:0;font-size:.85rem;font-weight:600}
+.hg-settings select {display:block;width:100%;margin-top:8px;min-height:48px;padding:8px;color:inherit;background:#0003;border:1px solid var(--line);border-radius:12px;font-size:1.1rem;color-scheme:dark}
+.hg-settings option {background:#162637;color:white}
+.hg-people:has(> :nth-child(6)),.hg .hg-wait {display:grid;grid-template-columns:repeat(auto-fit,minmax(68px,1fr))}
+.hg .hg-wait {grid-template-columns:1fr 1fr}
+.hg-wait div {background:#ffffff08;border-radius:12px;padding:8px}
+.hg-hand:has(> :nth-child(19)) {max-height:38dvh;overflow-y:auto;align-content:start;padding:9px 4px;overscroll-behavior:contain}
+.hg-options button span {white-space:normal;overflow-wrap:anywhere}

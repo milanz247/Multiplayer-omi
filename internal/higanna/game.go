@@ -14,11 +14,12 @@ type Move struct {
 	As      []int
 }
 type Player struct {
-	Name  string
-	Bot   bool
-	Count int
+	Name       string
+	Bot, Ready bool
+	Count      int
 }
 type View struct {
+	Packs                                      int
 	Code, Phase                                string
 	Players                                    []Player
 	Turn, Last, Round, Version, Streak, Passes int
@@ -46,19 +47,26 @@ func (g *Game) Snapshot(i int) Snapshot {
 	return s
 }
 func New(name string, n, bots int) *Game {
-	if n < 3 || n > 5 || bots < 0 || bots >= n {
+	return NewTable(name, n, bots, 1)
+}
+func NewTable(name string, n, bots, packs int) *Game {
+	// Older callers and snapshots omit Packs.
+	if packs == 0 {
+		packs = 1
+	}
+	if packs < 1 || packs > 4 || n < 3 || n > 10 || bots < 0 || bots >= n {
 		return nil
 	}
-	g := &Game{View: View{Phase: "waiting", Players: make([]Player, n), Last: -1}}
+	g := &Game{View: View{Packs: packs, Phase: "waiting", Players: make([]Player, n), Last: -1}}
 	g.Players[0].Name = name
 	for i := n - bots; i < n; i++ {
-		g.Players[i] = Player{Name: []string{"", "Amal", "Nila", "Kavi", "Devi"}[i], Bot: true}
+		g.Players[i] = Player{Name: []string{"", "Amal", "Nila", "Kavi", "Devi", "Ravi", "Maya", "Tharu", "Dinuka", "Isha"}[i], Bot: true, Ready: true}
 	}
 	return g
 }
 func (g *Game) deal() {
 	n := len(g.Players)
-	deck := make([]int, 54)
+	deck := make([]int, 54*max(1, g.Packs))
 	for i := range deck {
 		j, _ := rand.Int(rand.Reader, big.NewInt(int64(i+1)))
 		deck[i] = deck[j.Int64()]
@@ -69,7 +77,7 @@ func (g *Game) deal() {
 		g.Hands[i%n] = append(g.Hands[i%n], c)
 	}
 	for i, h := range g.Hands {
-		slices.Sort(h)
+		sortHand(h)
 		g.Players[i].Count = len(h)
 	}
 	g.Round++
@@ -83,6 +91,17 @@ func (g *Game) deal() {
 	}
 }
 func (g *Game) clear() { g.Played = nil; g.Pile = nil; g.Streak = 0; g.Passes = 0; g.Last = -1 }
+
+// Physical IDs identify the pack. Piles only contain resolved faces.
+func face(id int) int { return id % 54 }
+func sortHand(h []int) {
+	slices.SortFunc(h, func(a, b int) int {
+		if face(a) == face(b) {
+			return a - b
+		}
+		return face(a) - face(b)
+	})
+}
 
 // Consecutive IDs within each rank represent the four suits.
 const minRun = 2
@@ -114,11 +133,17 @@ func (g *Game) options(c []int) [][]int {
 	if n == 0 || len(g.Pile) > 0 && n != len(g.Pile) || g.Turn < 0 || g.Turn >= len(g.Hands) {
 		return nil
 	}
+	c = slices.Clone(c)
+	slices.Sort(c)
 	for i, x := range c {
-		if x < 0 || x >= 54 || !slices.Contains(g.Hands[g.Turn], x) || i > 0 && x <= c[i-1] {
+		if x < 0 || x >= 54*max(1, g.Packs) || !slices.Contains(g.Hands[g.Turn], x) || i > 0 && x <= c[i-1] {
 			return nil
 		}
 	}
+	for i := range c {
+		c[i] = face(c[i])
+	}
+	slices.Sort(c)
 	k, _ := slices.BinarySearch(c, 52)
 	real := c[:k]
 	start := 0
@@ -126,7 +151,7 @@ func (g *Game) options(c []int) [][]int {
 		start = g.Pile[len(g.Pile)-1]/4 + 1
 	}
 	var opts [][]int
-	if !run(g.Pile) && n <= 4 && (k == 0 || real[0]/4 == real[k-1]/4) {
+	if !run(g.Pile) && (k == 0 || real[0]/4 == real[k-1]/4) {
 		// Preserve the existing default (highest rank for all-joker sets).
 		for rank := 12; rank >= start; rank-- {
 			if k > 0 && rank != real[0]/4 || g.Streak >= 3 && rank != start {
@@ -135,6 +160,11 @@ func (g *Game) options(c []int) [][]int {
 			out := slices.Clone(c)
 			j := k
 			for x := rank * 4; j < n; x++ {
+				if x >= rank*4+4 {
+					out[j] = rank * 4
+					j++
+					continue
+				}
 				if !slices.Contains(real, x) {
 					out[j] = x
 					j++
@@ -144,6 +174,9 @@ func (g *Game) options(c []int) [][]int {
 		}
 	}
 	if n < minRun || len(g.Pile) > 0 && !run(g.Pile) {
+		return opts
+	}
+	if len(slices.Compact(slices.Clone(real))) != k {
 		return opts
 	}
 	// The lowest legal run is the default. Show other valid assignments too.
@@ -186,17 +219,17 @@ func (g *Game) exchange(card int) bool {
 	}
 	king := g.Previous[0]
 	if g.Turn != king {
-		if card/4 != h[len(h)-1]/4 {
+		if face(card)/4 != face(h[len(h)-1])/4 {
 			return false
 		}
 		g.Hands[g.Turn] = slices.Delete(h, idx, idx+1)
 		g.Turn = king
 		g.Hands[king] = append(g.Hands[king], card)
-		slices.Sort(g.Hands[king])
+		sortHand(g.Hands[king])
 	} else {
 		last := g.Previous[len(g.Previous)-1]
 		g.Hands[last] = append(g.Hands[last], card)
-		slices.Sort(g.Hands[last])
+		sortHand(g.Hands[last])
 		g.Hands[king] = slices.Delete(h, idx, idx+1)
 		g.Phase = "play"
 		g.Turn = g.Previous[1]
@@ -211,12 +244,17 @@ func (g *Game) Apply(i int, m Move) bool {
 		return false
 	}
 	switch m.Kind {
+	case "ready", "unready":
+		if g.Phase != "waiting" || i < 0 || i >= len(g.Players) || g.Players[i].Bot || g.Players[i].Name == "" {
+			return false
+		}
+		g.Players[i].Ready = m.Kind == "ready"
 	case "start":
 		if i != 0 || (g.Phase != "waiting" && g.Phase != "done") {
 			return false
 		}
 		for _, p := range g.Players {
-			if p.Name == "" {
+			if p.Name == "" || g.Phase == "waiting" && g.Code != "" && !p.Bot && !p.Ready {
 				return false
 			}
 		}
@@ -307,65 +345,68 @@ func (g *Game) hint() []int {
 		}
 		return h[len(h)-1:]
 	}
-	for i, x := range h {
-		if run(g.Pile) || len(g.Pile) == 0 {
-			c := []int{x}
-			for y := x + 4; y < 52 && slices.Contains(h, y); y += 4 {
-				c = append(c, y)
-				if len(c) >= minRun && g.legal(c) {
-					return c
-				}
-			}
+	var byFace [54][]int
+	var byRank [13][]int
+	var wild []int
+	for _, id := range h {
+		f := face(id)
+		if f >= 52 {
+			wild = append(wild, id)
+			continue
 		}
-		n := max(1, len(g.Pile))
-		if len(g.Pile) == 0 {
-			for i+n < len(h) && h[i+n]/4 == x/4 {
-				n++
-			}
-		}
-		if i+n <= len(h) && g.legal(h[i:i+n]) {
-			return h[i : i+n]
-		}
+		byFace[f] = append(byFace[f], id)
+		byRank[f/4] = append(byRank[f/4], id)
 	}
-	// Try filling missing cards only after natural plays.
-	split, _ := slices.BinarySearch(h, 52)
-	wild := h[split:]
-	if len(wild) > 0 && len(g.Pile) > 0 {
-		n := len(g.Pile)
-		for rank := g.Pile[n-1]/4 + 1; rank <= 12; rank++ {
-			for suit := 0; suit < 4; suit++ {
-				var choice []int
-				for i := 0; i < 4; i++ {
-					x := rank*4 + i
-					if slices.Contains(h, x) && len(choice) < n {
-						choice = append(choice, x)
+	n := len(g.Pile)
+	if n == 0 {
+		for _, id := range h {
+			f := face(id)
+			if f >= 52 {
+				return []int{id}
+			}
+			if f+4 < 52 && len(byFace[f+4]) > 0 {
+				return []int{id, byFace[f+4][0]}
+			}
+			return byRank[f/4]
+		}
+		return nil
+	}
+	start := g.Pile[n-1]/4 + 1
+	// Prefer natural replies before filling any missing faces with jokers.
+	var fallback []int
+	for rank := start; rank < 13; rank++ {
+		for suit := 0; suit < 4; suit++ {
+			choice := byRank[rank][:min(n, len(byRank[rank]))]
+			if run(g.Pile) {
+				choice = nil
+				for j := 0; j < n; j++ {
+					f := (rank+j)*4 + suit
+					if f < 52 && len(byFace[f]) > 0 {
+						choice = append(choice, byFace[f][0])
 					}
-				}
-				if run(g.Pile) {
-					choice = nil
-					for i := 0; i < n; i++ {
-						x := (rank+i)*4 + suit
-						if x < 52 && slices.Contains(h, x) {
-							choice = append(choice, x)
-						}
-					}
-				}
-				if missing := n - len(choice); missing <= len(wild) {
-					choice = append(choice, wild[:missing]...)
-					if g.legal(choice) {
-						return choice
-					}
-				}
-				if !run(g.Pile) {
-					break
 				}
 			}
-			if run(g.Pile) || g.Streak >= 3 {
+			missing := n - len(choice)
+			if missing <= len(wild) {
+				c := append(slices.Clone(choice), wild[:missing]...)
+				if g.legal(c) {
+					if missing == 0 {
+						return c
+					}
+					if fallback == nil {
+						fallback = c
+					}
+				}
+			}
+			if !run(g.Pile) {
 				break
 			}
 		}
+		if run(g.Pile) || g.Streak >= 3 {
+			break
+		}
 	}
-	return nil
+	return fallback
 }
 func (g *Game) Bot() bool {
 	if g.Turn < 0 || !g.Players[g.Turn].Bot {
