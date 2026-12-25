@@ -91,3 +91,30 @@
 @media(orientation:landscape) and (min-width:640px) and (max-height:550px){
 .hg:has(.hg-hand) .hg-network {grid-column:1/-1;grid-row:5}
 }
+
+/* Table setup */
+.hg-title {flex:1;padding-left:6px}
+.hg-fan {position:relative;width:106px;height:88px;margin-right:5px}
+.hg-fan .card {position:absolute;left:29px;top:7px;width:48px;transform-origin:50% 100%}
+.hg-fan .card:first-child {transform:translate(-10px,6px) rotate(-19deg)}
+.hg-fan .card:last-child {transform:translate(10px,6px) rotate(19deg)}
+.hg .hg-setup {margin:0;gap:20px}
+.hg-modes {display:flex;background:#0003;border-radius:16px;padding:4px}
+.hg-modes button {flex:1;display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px;border-radius:12px;font-size:.9rem;font-weight:600;color:var(--muted)}
+.hg-modes button[aria-pressed=true] {background:var(--lime);color:#102729}
+.hg-panel,.hg-join {display:grid;gap:16px;padding:18px;background:#ffffff09;border:1px solid var(--line);border-radius:20px}
+.hg-setup .segments {gap:8px}
+.hg-setup .segments button {min-height:48px;font-size:1.1rem}
+.hg-join {grid-template-columns:minmax(0,1fr) auto;gap:10px}
+.hg-join label {grid-column:1/-1;font-weight:700}
+.hg-join input {min-width:0;width:100%;font-variant-numeric:tabular-nums;letter-spacing:.13em;text-align:center;padding:4px}
+.app .hg-setup .button {border-radius:14px;min-height:48px;gap:6px}
+.hg-setup summary {display:flex;align-items:center;gap:10px;cursor:pointer;min-height:44px}
+.hg-setup summary::-webkit-details-marker {display:none}
+.hg-setup summary svg:last-child {margin-left:auto}
+.hg-setup details[open] summary svg:last-child {transform:rotate(180deg)}
+@media(max-width:400px) {
+  .hg-modes button {flex-direction:column;gap:3px;padding:7px 2px}
+  .hg-panel,.hg-join {padding:14px}
+  .app .hg-join .button {padding-inline:10px;font-size:.85rem}
+}
