@@ -1,0 +1,47 @@
+import {test,expect} from 'playwright/test'
+
+test.use({reducedMotion:'reduce'})
+test('Higanna offline uses a full deck and plays a legal lead',async({page},info)=>{
+  await page.setViewportSize({width:360,height:780})
+  await page.goto('/')
+  await page.getByRole('button',{name:/Higanna/}).click()
+  await page.getByRole('button',{name:'3',exact:true}).click()
+  await page.getByText('Play with bots').click()
+  await expect(page.locator('.hg-hand button')).toHaveCount(18,{timeout:12000})
+  await page.getByText('Hint',{exact:true}).click()
+  await page.screenshot({path:info.outputPath('lead.png')})
+  await page.getByRole('button',{name:/^Play [1-9]/}).click()
+  await expect.poll(()=>page.locator('.hg-hand button').count()).toBeLessThan(18)
+  await expect(page.getByText('Your turn')).toBeVisible({timeout:10000})
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
+})
+
+for(const mixed of [true,false])test('Higanna private table '+(mixed?'mixed':'online'),async({browser})=>{
+  test.skip(process.env.OMI_E2E_DISPOSABLE!=='1','Requires isolated server')
+  const pages=await Promise.all(Array.from({length:mixed?2:3},()=>browser.newPage()))
+  try{
+    for(const [i,page] of pages.entries()){
+      await page.goto('/')
+      await page.getByLabel('Display name').fill('Higanna '+i)
+      await page.getByText('Enter the card room').click()
+      await expect(page.getByRole('button',{name:'Create room'})).toBeVisible()
+      await page.getByRole('button',{name:/Higanna/}).click()
+      await page.getByText(mixed?'Mixed':'Online',{exact:true}).click()
+      if(i===0){
+        await page.getByRole('button',{name:'3',exact:true}).click()
+        await page.getByText('Create table').click()
+      }else{
+        const code=(await pages[0].locator('.hg h2').innerText()).slice(-6)
+        await page.getByLabel('Room code').fill(code)
+        await page.getByText('Join or resume').click()
+        await expect(page.locator('.hg h2')).toContainText(code)
+      }
+    }
+    await pages[0].getByText('Start game').click()
+    await pages[0].locator('.hg-hand button').first().click()
+    await pages[0].getByRole('button',{name:/^Play [1-9]/}).click()
+    await expect(pages[1].getByText('Your turn')).toBeVisible()
+    await pages[1].getByText('Pass',{exact:true}).click()
+    await expect(pages[mixed?0:2].getByText('Your turn')).toBeVisible({timeout:10000})
+  }finally{await Promise.all(pages.map(page=>page.close()))}
+})

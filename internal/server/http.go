@@ -50,6 +50,7 @@ func (s *Server) Handler() http.Handler {
 		r.Get("/ws", s.websocket)
 		r.Group(func(r chi.Router) {
 			r.Use(s.authHTTP)
+			r.Post("/higanna", s.respond(s.higMove))
 			r.Post("/auth/logout", s.respond(func(r *http.Request, i identity) (any, error) { return struct{}{}, s.logout(r.Context(), i) }))
 			r.Get("/players/me", s.respond(func(r *http.Request, i identity) (any, error) { return s.player(r.Context(), i.Player) }))
 			r.Patch("/players/me", s.respond(func(r *http.Request, i identity) (any, error) {
