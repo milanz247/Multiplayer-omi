@@ -11,7 +11,7 @@ func (s *Server) social(r *http.Request, i identity) (any,error) {
  if !s.limits.allow("social:"+i.Player,2,12){return nil,limited}
  ctx,a,b:=r.Context(),i.Player,m.Peer
  if b!="" && (!idPattern.MatchString(b)||a==b){return nil,missing}
- if m.Action!="list"&&b==""{return nil,missing}
+ if m.Action!="list"&&m.Action!="invites"&&b==""{return nil,missing}
  var err error
  switch m.Action {
  case "invites":
