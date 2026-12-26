@@ -97,7 +97,7 @@ func TestDisconnectedHumanBotTakeoverAndReturn(t *testing.T) {
 	}
 }
 
-func TestVoluntaryLeaveWaitsEightySeconds(t *testing.T) {
+func TestVoluntaryLeaveWaitsTwoSeconds(t *testing.T) {
 	s, r, now := fixture(t)
 	seat := r.Match.State.Turn
 	old := r.Members[seat]
@@ -108,10 +108,10 @@ func TestVoluntaryLeaveWaitsEightySeconds(t *testing.T) {
 	if r.Host == old.ID || r.index(old.ID) >= 0 || len(r.Members) != 4 || r.Match.State.Phase != game.Paused {
 		t.Fatal("seat or host not replaced")
 	}
-	if ev, err := s.processDue(r, now.Add(79*time.Second)); err != nil || len(ev) > 0 || r.turnBot() != -1 {
+	if ev, err := s.processDue(r, now.Add(1999*time.Millisecond)); err != nil || len(ev) > 0 || r.turnBot() != -1 {
 		t.Fatal("early substitute")
 	}
-	if _, err := s.processDue(r, now.Add(80*time.Second)); err != nil || r.turnBot() != seat {
+	if _, err := s.processDue(r, now.Add(2*time.Second)); err != nil || r.turnBot() != seat {
 		t.Fatal("no substitute")
 	}
 	if _, err := s.processDue(r, *r.Match.TurnDeadline); err != nil || r.Match.State.Phase != game.Playing {
