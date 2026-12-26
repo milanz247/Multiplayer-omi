@@ -104,3 +104,25 @@ it('prunes only the departed peer and retains mute and mic consent', async()=>{
     expect(getUserMedia).toHaveBeenCalledOnce()
   }finally{mesh.dispose()}
 })
+
+it('supports nine distinct remote seats and releases push to talk on disconnect',async()=>{
+  const {track}=mockMic()
+  vi.stubGlobal('RTCPeerConnection',class { addTrack(){} close(){} })
+  const ids=Array.from({length:10},(_,i)=>String(i))
+  const mesh=new VoiceMesh(room,player,()=>new Set(ids))
+  try{
+    mesh.setOnline(true)
+    await mesh.start()
+    const state=mesh as unknown as {ice:RTCIceServer[];createPeer:(id:string,session:string)=>unknown}
+    state.ice=[]
+    for(const id of ids)state.createPeer(id,'test')
+    expect(mesh.get().peers).toBe(9)
+    mesh.pushMode(true)
+    expect(track.enabled).toBe(false)
+    mesh.hold(true)
+    expect(track.enabled).toBe(true)
+    mesh.setOnline(false)
+    mesh.setOnline(true)
+    expect(track.enabled).toBe(false)
+  }finally{mesh.dispose()}
+})

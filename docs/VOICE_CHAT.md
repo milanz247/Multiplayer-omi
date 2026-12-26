@@ -57,3 +57,35 @@ from the embedded web app. No TURN server is automatically provisioned.
   releases microphones.
 - Test Android Chrome, iPhone Safari and the installed iOS PWA, including
   different mobile networks and a TURN-relayed connection.
+
+## Multiplayer release checks
+
+Tap the voice count to adjust incoming volume, mute an individual or select
+hold-to-talk. Releasing the mic button or losing connectivity stops a held
+transmission. Some mobile browsers control output volume through the device.
+President permits up to nine remote humans per device. A bot takeover removes
+that seat from the active voice roster. Returning users can join again.
+
+For a dedicated public IPv4 relay, install coturn and adapt
+[scripts/turnserver.conf.example](../scripts/turnserver.conf.example). Use a
+DNS-only hostname, its certificate chain and key, and a fresh shared secret
+generated with openssl rand -hex 32. Keep the populated config outside Git,
+readable only by the operator and service. Open UDP/TCP 3478, TCP 5349 and
+UDP 49160–49260. Restrict relay egress to public destinations. Renew the
+certificate and reload coturn before expiry. Configure VOICE_TURN_URLS with
+the UDP and TCP URLs above plus turns:turn.example.com:5349?transport=tcp,
+using the actual hostname. Set VOICE_TURN_SECRET and redeploy. The deployment
+log shows configuration presence only.
+
+On staging, force relay transport on both browsers, check the selected ICE
+pair is relay and confirm inbound audio bytes increase in both directions.
+Repeat with normal transport over Wi-Fi and cellular on Android, iOS Safari
+and both installed PWAs. Test handover, interruption, headset removal, mute,
+background recovery, leaving and rejoining. Record packet loss, jitter and
+end-to-end recovery time. Retest with ten humans before certifying capacity.
+
+Scrape the protected /metrics endpoint privately. Track p95 bot commit time
+with histogram_quantile(0.95, sum by (le) (rate(omi_president_bot_commit_seconds_bucket[5m]))).
+Compare rate(omi_heap_alloc_bytes_total[5m]) with omi_heap_live_bytes and
+rate(omi_gc_cycles_total[5m]) under the same workload. omi_voice_turn_urls
+counts configured endpoints. Verify actual audio independently.

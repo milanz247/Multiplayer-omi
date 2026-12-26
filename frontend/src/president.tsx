@@ -316,8 +316,8 @@ export function President({name,close,initialJoin=false}:{initialJoin?:boolean;n
         <button className="icon-button" aria-label={t('Table menu','මේසයේ මෙනුව')} onClick={()=>showSettings(true)}><EllipsisVertical size={20}/></button></>:!g&&!restoring?<><div className="hg-title"><h1>{t('President / Scum','ප්‍රසිඩන්ට් / ස්කම්')}</h1>
         <small>{t('3–10 players','ක්‍රීඩකයන් 3–10')}</small></div>
         <div className="hg-fan" aria-hidden="true"><Card card="QC"/><Card card="KH"/><Card card="AS"/></div></>:<>
-      {voiceRoom?<VoiceControls voice={voice} capacity={humans.length}/>:<h1>{t('President','ප්‍රසිඩන්ට්')}</h1>}<small>{g?.Code|| (g?labels[0]:'3 – 10')}</small></>}</header>
-    {playing&&voiceRoom&&<div className="hg-comms"><small>{g.Code}</small><VoiceControls voice={voice} capacity={humans.length}/></div>}
+      {voiceRoom?<VoiceControls names={Object.fromEntries(seats.map((id,i)=>[id,g?.Players[i]?.Name??""]))} voice={voice} capacity={humans.length}/>:<h1>{t('President','ප්‍රසිඩන්ට්')}</h1>}<small>{g?.Code|| (g?labels[0]:'3 – 10')}</small></>}</header>
+    {playing&&voiceRoom&&<div className="hg-comms"><small>{g.Code}</small><VoiceControls names={Object.fromEntries(seats.map((id,i)=>[id,g?.Players[i]?.Name??""]))} voice={voice} capacity={humans.length}/></div>}
     {g?.Code&&<div className="hg-network" role="status">
       <span>{online?t('Table connected','මේසය සම්බන්ධයි'):t('Reconnecting…','නැවත සම්බන්ධ වෙමින්…')}</span>
       {online&&ping!==null&&<span>{ping} ms ping</span>}
