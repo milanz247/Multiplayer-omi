@@ -83,6 +83,8 @@ function tablePortraits(players:Game['Players']){
     return id
   })
   return ids.map((id,i)=>{
+    const photo=players[i].Avatar
+    if(photo?.startsWith('pic_'))return photo
     if(!id){
       id=1+[...players[i].Name].reduce((n,c)=>(31*n+c.charCodeAt(0))%9,0)
       while(used.has(id))id=id%16+1

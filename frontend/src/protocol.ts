@@ -15,7 +15,7 @@ export const settings = z.object({
   tie_bonus: z.enum(['single', 'accumulate']),
 })
 export const avatarChoices = ['auto', ...Array.from({ length: 16 }, (_, i) => 'portrait-' + String(i + 1).padStart(2, '0'))]
-export const profile = z.object({ player_id: id, display_name: z.string(), avatar_id: z.string().regex(/^(auto|portrait-(0[1-9]|1[0-6]))$/).optional() })
+export const profile = z.object({ player_id: id, display_name: z.string(), avatar_id: z.string().regex(/^(auto|pic_[A-Za-z0-9_-]{12}|portrait-(0[1-9]|1[0-6]))$/).optional() })
 export const credentials = z.object({
   player: profile, access_token: z.string().min(1), refresh_token: z.string().min(1),
   access_expires_at: time, refresh_expires_at: time,

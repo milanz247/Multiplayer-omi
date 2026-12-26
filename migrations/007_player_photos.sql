@@ -1,0 +1,7 @@
+CREATE TABLE IF NOT EXISTS player_photos (
+ player_id CHAR(36) PRIMARY KEY,
+ photo_id CHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL UNIQUE,
+ jpeg BLOB NOT NULL,
+ updated_at DATETIME(6) NOT NULL,
+ FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE CASCADE
+);

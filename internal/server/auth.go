@@ -94,7 +94,7 @@ func (s *Server) guest(ctx context.Context, input string) (credentials, error) {
 	defer tx.Rollback()
 	now := time.Now().UTC()
 	out := s.newCredentials(profile{ID: uuid(), Name: name, Avatar: "auto"}, now)
-	if _, err = tx.ExecContext(ctx, "INSERT INTO players VALUES (?,?,?,?,?)", out.Player.ID, name, now, now, now); err != nil {
+	if _, err = tx.ExecContext(ctx, "INSERT INTO players (id,display_name,created_at,updated_at,last_seen_at) VALUES (?,?,?,?,?)", out.Player.ID, name, now, now, now); err != nil {
 		return credentials{}, err
 	}
 	if _, err = tx.ExecContext(ctx, `INSERT INTO sessions
@@ -219,13 +219,20 @@ func validAvatar(id string) bool {
 		(id[9] == '1' && id[10] >= '0' && id[10] <= '6')
 }
 
-func (s *Server) updatePlayer(ctx context.Context, id, name string, avatar *string) (profile, error) {
+func (s *Server) updatePlayer(ctx context.Context, id, name string, avatar *string, photo []byte) (profile, error) {
 	name, err := normalizeName(name)
 	if err != nil {
 		return profile{}, err
 	}
 	if avatar != nil && !validAvatar(*avatar) {
 		return profile{}, invalid("invalid_avatar")
+	}
+	if photo != nil {
+		if avatar != nil { return profile{}, invalid("invalid_avatar") }
+		photo, err = cleanPhoto(photo)
+		if err != nil { return profile{}, err }
+		key := "pic_" + token()[:12]
+		avatar = &key
 	}
 	unlock := s.playerLocks.lock(id)
 	defer unlock()
@@ -256,12 +263,22 @@ func (s *Server) updatePlayer(ctx context.Context, id, name string, avatar *stri
 			return err
 		}
 		if avatar != nil {
+			if _, err := tx.ExecContext(ctx, "DELETE FROM player_photos WHERE player_id=?", id); err != nil {
+				return err
+			}
+			if photo != nil {
+				if _, err := tx.ExecContext(ctx, "INSERT INTO player_photos (player_id,photo_id,jpeg,updated_at) VALUES (?,?,?,UTC_TIMESTAMP(6))", id, *avatar, photo); err != nil {
+					return err
+				}
+			}
 			if _, err := tx.ExecContext(ctx, "INSERT INTO player_avatars (player_id,avatar_id) VALUES (?,?) ON DUPLICATE KEY UPDATE avatar_id=?", id, *avatar, *avatar); err != nil {
 				return err
 			}
 		}
 		out = profile{ID: id, Name: name}
-		if err := tx.QueryRowContext(ctx, "SELECT COALESCE(a.avatar_id,'auto') FROM players p LEFT JOIN player_avatars a ON a.player_id=p.id WHERE p.id=?", id).Scan(&out.Avatar); err != nil {
+		if avatar != nil {
+			out.Avatar = *avatar
+		} else if err := tx.QueryRowContext(ctx, "SELECT COALESCE(a.avatar_id,'auto') FROM players p LEFT JOIN player_avatars a ON a.player_id=p.id WHERE p.id=?", id).Scan(&out.Avatar); err != nil {
 			return err
 		}
 		if r != nil {

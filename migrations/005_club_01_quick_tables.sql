@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS quick_tables (
+ room_id CHAR(36) PRIMARY KEY,
+ queue_name VARCHAR(16) NOT NULL,
+ FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE
+);

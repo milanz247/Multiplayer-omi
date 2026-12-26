@@ -60,14 +60,20 @@ func Migrate(ctx context.Context, db *sql.DB) error {
 	if err != nil {
 		return err
 	}
-	for _, file := range files {
-		var applied int
-		if err = conn.QueryRowContext(ctx, "SELECT COUNT(*) FROM schema_migrations WHERE version=?", file.Name()).Scan(&applied); err != nil {
+	rows, err := conn.QueryContext(ctx, "SELECT version FROM schema_migrations")
+	if err != nil { return err }
+	applied := make(map[string]bool)
+	for rows.Next() {
+		var version string
+		if err := rows.Scan(&version); err != nil {
+			rows.Close()
 			return err
 		}
-		if applied > 0 {
-			continue
-		}
+		applied[version] = true
+	}
+	if err := rows.Err(); err != nil { return err }
+	for _, file := range files {
+		if alreadyApplied(applied, file.Name()) { continue }
 		data, err := migrations.FS.ReadFile(file.Name())
 		if err != nil {
 			return err
@@ -80,9 +86,21 @@ func Migrate(ctx context.Context, db *sql.DB) error {
 				return fmt.Errorf("%s: %w", file.Name(), err)
 			}
 		}
-		if _, err = conn.ExecContext(ctx, "INSERT INTO schema_migrations VALUES (?,UTC_TIMESTAMP(6))", file.Name()); err != nil {
+		if _, err = conn.ExecContext(ctx, "INSERT INTO schema_migrations (version,applied_at) VALUES (?,UTC_TIMESTAMP(6))", file.Name()); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// A deployed bundle covers exactly its original tables. New migrations
+// always use a new version, never edit a deployed statement.
+func alreadyApplied(ledger map[string]bool, file string) bool {
+	if ledger[file] { return true }
+	for _, bundle := range []string{"001_core", "002_duo_rooms", "005_club", "006_social"} {
+		if ledger[bundle+".sql"] && strings.HasPrefix(file, bundle+"_") {
+			return true
+		}
+	}
+	return false
 }
