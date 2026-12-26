@@ -483,3 +483,8 @@
 html[data-motion=reduce] *,html[data-motion=reduce] *::after,html[data-motion=reduce] *::before{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 .hub-tabs button{position:relative}
 .invite-count{position:absolute;left:56%;top:0;background:#f3d27a;color:#031711;border-radius:20px;font-weight:800;padding:1px 5px;font-size:11px}
+.home-signin .guest-entry small,.profile-editor fieldset small{font-size:.84rem;line-height:1.55;color:#c2d7cd}
+.home-signin .guest-entry input{font-size:16px;min-height:48px}
+.app img.avatar.player-photo{object-fit:cover;border-radius:50%;aspect-ratio:1}
+.profile-editor .button.secondary{gap:8px}
+.profile-editor .button.primary{position:sticky;bottom:0;z-index:1}

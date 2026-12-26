@@ -54,13 +54,17 @@ func (s *Server) Handler() http.Handler {
 			r.Post("/club", s.respond(s.club))
 			r.Post("/social", s.respond(s.social))
 			r.Post("/auth/logout", s.respond(func(r *http.Request, i identity) (any, error) { return struct{}{}, s.logout(r.Context(), i) }))
+			r.Get("/players/photos/{key}", s.respond(s.photo))
 			r.Get("/players/me", s.respond(func(r *http.Request, i identity) (any, error) { return s.player(r.Context(), i.Player) }))
 			r.Patch("/players/me", s.respond(func(r *http.Request, i identity) (any, error) {
 				var body profileBody
 				if err := readBody(r, &body, false); err != nil {
 					return nil, err
 				}
-				return s.updatePlayer(r.Context(), i.Player, body.Name, body.Avatar)
+				if body.Photo != nil && !s.limits.allow("photo:"+i.Player, 0.2, 4) {
+					return nil, limited
+				}
+				return s.updatePlayer(r.Context(), i.Player, body.Name, body.Avatar, body.Photo)
 			}))
 			r.Post("/ws/ticket", s.respond(func(r *http.Request, i identity) (any, error) {
 				if !s.limits.allow("ticket:"+i.Player, 1, 10) {
@@ -159,7 +163,11 @@ func (s *Server) httpPolicy(next http.Handler) http.Handler {
 			defer cancel()
 		}
 		if r.Body != nil {
-			r.Body = http.MaxBytesReader(w, r.Body, 8192)
+			limit := int64(8192)
+			if r.Method == http.MethodPatch && r.URL.Path == "/api/v1/players/me" {
+				limit = 84 * 1024
+			}
+			r.Body = http.MaxBytesReader(w, r.Body, limit)
 		}
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
@@ -301,6 +309,7 @@ type nameBody struct {
 	Name string `json:"display_name"`
 }
 type profileBody struct {
+	Photo []byte `json:"photo,omitempty"`
 	Name   string  `json:"display_name"`
 	Avatar *string `json:"avatar_id,omitempty"`
 }

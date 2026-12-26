@@ -103,6 +103,8 @@ export async function restore() {
   catch (error) { if (error instanceof ApiError && error.status === 401) return null; throw error }
 }
 export async function guest(display_name: string) {
+  // A transient startup failure must not replace a recoverable guest.
+  if (!auth && stored() && await restore()) return
   const generation = ++epoch
   const next = await call('/auth/guest', p.credentials, { method: 'POST', body: { display_name } })
   if (epoch === generation) setAuth(next)
@@ -130,8 +132,8 @@ export async function logout() {
     if (auth && navigator.onLine) await api('/auth/logout', z.object({}), { method: 'POST' })
   } finally { if (epoch === generation) forgetSession() }
 }
-export async function updateProfile(display_name: string, avatar_id: string) {
-  const result = await api('/players/me', p.profile, { method: 'PATCH', body: { display_name, avatar_id } })
+export async function updateProfile(display_name: string, avatar_id: string, photo?: string) {
+  const result = await api('/players/me', p.profile, { method: 'PATCH', body: { display_name, avatar_id: photo || avatar_id.startsWith("pic_") ? undefined : avatar_id, photo } })
   if (auth?.player.player_id === result.player_id) setAuth({ ...auth, player: result })
 }
 async function mutation<T>(path: string, schema: z.ZodType<T>, options: Options) {
@@ -163,4 +165,16 @@ export const service = {
     mutation(roomPath(id) + path, p.receipt, { method, body }),
   gameLeave: (id: string) => mutation(gamePath(id) + '/leave', p.receipt, { method: 'POST' }),
   rematch: (id: string) => mutation(gamePath(id) + '/rematch', p.receipt, { method: 'POST' }),
+}
+
+// Coalesce duplicate seat requests without retaining photos in browser storage.
+const pendingPhotos = new Map<string, Promise<string>>()
+export function loadPhoto(key: string) {
+  const pending = pendingPhotos.get(key)
+  if (pending) return pending
+  const request = api('/players/photos/' + key, z.string())
+    .then(bytes => 'data:image/jpeg;base64,' + bytes)
+    .finally(() => pendingPhotos.delete(key))
+  pendingPhotos.set(key, request)
+  return request
 }

@@ -87,7 +87,7 @@ export function Home({ tools, invite, openTable, openPractice, installApp, openP
             <button className="text-button" onClick={()=>setLeaveOpen(true)}>{tr('Leave match')}</button>
             {leaveOpen&&<Dialog title={tr('Leave this match?')} close={()=>setLeaveOpen(false)}><LeaveMatch gameId={current.game_id} roomId={current.room_id} onLeave={()=>setLeaveOpen(false)}/></Dialog>}
           </>}</>:<>
-          <button className="button primary hub-play" onClick={()=>library()}><Play size={20} fill="currentColor"/>{say('Play games','ක්‍රීඩා කරන්න')}</button>
+          <button className={'button hub-play '+(player?'primary':'secondary')} onClick={()=>library()}><Play size={20} fill="currentColor"/>{say('Play games','ක්‍රීඩා කරන්න')}</button>
           {player?<button className="button secondary" onClick={()=>library(true)}><KeyRound size={19}/>{say('Join room','කාමරයකට එක්වන්න')}</button>:<button className="text-button practice-entry" aria-label={say('Test Play · Practice with bots','පුහුණු තරගය')} onClick={openPractice}>{say('Practice with bots','පුහුණු තරගය')}</button>}
           {((player&&saved('practice'))||saved('higanna'))?<section className="continue-list"><strong>{say('Continue playing','දිගටම සෙල්ලම් කරන්න')}</strong>
           {player&&!!saved('practice')&&<button className="text-button" onClick={openPractice}><RotateCcw size={17}/>{say('Resume Omi practice','ඕමි පුහුණුව දිගටම')}</button>}
@@ -132,7 +132,7 @@ export function Home({ tools, invite, openTable, openPractice, installApp, openP
             <small>{say('Your rating stays on this device.','ඔබේ ඇගයීම මේ උපාංගයේ පමණක් තබා ගනී.')}</small>
             <button className="button primary" onClick={async()=>{const url=location.origin;try{if(navigator.share) await navigator.share({title:'OMI',url});else {await navigator.clipboard.writeText(url);report(say('Link copied','සබැඳිය පිටපත් කළා'))}}catch{report(url)}}}>{say('Share game','බෙදාගන්න')}</button>
             {message && <small>{message}</small>}
-            <details><summary>{say('Privacy','පෞද්ගලිකත්වය')}</summary>{say('Players see your name and moves. The server stores guest sessions and match history. Only share room codes with friends.','නම සහ ක්‍රීඩා කළ කාඩ් අන් අයට පෙනේ. සේවාදායකය සැසි හා තරග ඉතිහාසය තබා ගනී. කේතය මිතුරන්ට පමණක් දෙන්න.')}</details>
+            <details><summary>{say('Privacy','පෞද්ගලිකත්වය')}</summary>{say('Players see your name, avatar and moves. The server stores guest sessions and match history. Only share room codes with friends.','නම, රූපය සහ ක්‍රීඩා කළ කාඩ් අන් අයට පෙනේ. සේවාදායකය සැසි හා තරග ඉතිහාසය තබා ගනී. කේතය මිතුරන්ට පමණක් දෙන්න.')}</details>
             <details><summary>{say('Play terms','ක්‍රීඩා කොන්දේසි')}</summary>{say('Play fairly. Keep your room code private.','සාධාරණව ක්‍රීඩා කරන්න. කාමර කේතය ආරක්ෂා කරගන්න.')}</details>
           </>}
           <button className="button secondary" onClick={()=>panel('')}>{say('Back','ආපසු')}</button>

@@ -391,3 +391,29 @@ for(const lang of ['si','en'])test('settings layout stays clear of navigation '+
     if(width===360)await page.screenshot({path:info.outputPath('settings.png')})
   }
 })
+
+test('guest restores the same ID and photo on reload',async({page})=>{
+  test.skip(process.env.OMI_E2E_DISPOSABLE!=='1','Requires isolated server')
+  await page.setViewportSize({width:360,height:780})
+  await page.goto('/')
+  const signup=page.waitForResponse(r=>r.url().endsWith('/auth/guest')&&r.ok())
+  await page.getByRole('button',{name:'Continue as guest'}).click()
+  const first=(await (await signup).json()).data.player
+  await page.locator('.profile-trigger').click()
+  const editor=page.locator('.profile-editor')
+  const image=await page.evaluate(()=>{
+    const canvas=document.createElement('canvas')
+    canvas.width=400
+    canvas.height=300
+    canvas.getContext('2d')!.fillRect(0,0,400,300)
+    return canvas.toDataURL().split(',')[1]
+  })
+  await editor.locator('input[type=file]').setInputFiles({name:'photo.png',mimeType:'image/png',buffer:Buffer.from(image,'base64')})
+  await expect(editor.locator('.player-photo')).toBeVisible()
+  await editor.getByRole('button',{name:'Save profile'}).click()
+  await expect(page.locator('.profile-trigger img.player-photo')).toBeVisible()
+  const refresh=page.waitForResponse(r=>r.url().endsWith('/auth/refresh')&&r.ok())
+  await page.reload()
+  expect((await (await refresh).json()).data.player.player_id).toBe(first.player_id)
+  await expect(page.locator('.profile-trigger img.player-photo')).toBeVisible()
+})

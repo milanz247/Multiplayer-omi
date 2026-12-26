@@ -1,11 +1,11 @@
 import { Palette, Gamepad2, ArrowLeft, ChevronRight, CircleQuestionMark, Download, Info, Menu, Mic, MicOff, PhoneOff, Play, Plus, Settings as Gear, User, UsersRound, Volume2, VolumeX } from 'lucide-react'
 import { HapticSettings } from './gameplay-ux'
-import { Portrait, Appearance } from './garden'
+import { Portrait, Appearance, say } from './garden'
 import { DeckSettings } from './deck'
 import { tr } from './lang'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { m } from 'motion/react'
-import { explain } from './api'
+import { explain, loadPhoto } from './api'
 import type { Settings } from './protocol'
 import { availableCues, playSound, setSound, unlockSound, useSoundPreferences } from './sound'
 
@@ -14,7 +14,17 @@ export { Card, cardName, suits } from './deck'
 export function Mark({ alone = false }: { alone?: boolean }) {
   return <span className="wordmark"><img className="home-icon" src="/icons/omi-192.png" alt="" />{!alone && 'OMI'}</span>
 }
+function PlayerPhoto({id,name}:{id:string;name:string}){
+  const [src,show]=useState('')
+  useEffect(()=>{
+    let active=true
+    void loadPhoto(id).then(url=>{if(active)show(url)}).catch(()=>{})
+    return ()=>{active=false}
+  },[id])
+  return src?<img className="avatar player-photo" data-avatar-id={id} src={src} alt=""/>:<Avatar name={name}/>
+}
 export function Avatar({ name, avatarId, seat }: { name: string; avatarId?: string; seat?: number }) {
+  if(avatarId&&/^pic_[A-Za-z0-9_-]{12}$/.test(avatarId))return <PlayerPhoto key={avatarId} id={avatarId} name={name}/>
   const chosen=Number(avatarId?.split('-')[1]||0)
   if(name!=='·' && chosen<=9){
     const index=chosen?chosen-1:name?[...name].reduce((hash,c)=>(hash*31+c.charCodeAt(0))%9,0):(seat??0)%9
@@ -68,11 +78,16 @@ export function ErrorLine({ error, silent = false }: { error: string; silent?: b
 export function NameForm({ action, initial = '', label }: { initial?: string; label: string; action: (name: string) => Promise<unknown> }) {
   const [value, setValue] = useState(initial)
   const { busy, error, run } = useAction()
-  function submit(event: FormEvent) { event.preventDefault(); if (value.trim()) void run(() => action(value.trim())) }
-  return <form className="form" onSubmit={submit}>
-    <label className="field">{tr('Display name')}<input autoComplete="nickname" required maxLength={40} value={value} onChange={e => setValue(e.target.value)} placeholder={tr('Enter your name')} /></label>
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    const name=value.trim() || 'Guest ' + crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase().padStart(6,'0').slice(-6)
+    void run(()=>action(name))
+  }
+  return <form className="form guest-entry" onSubmit={submit}>
+    <label className="field">{tr('Display name')}<input autoComplete="nickname" maxLength={40} value={value} onChange={e => setValue(e.target.value)} placeholder={say('Optional nickname','නමක් යොදන්න (අත්‍යවශ්‍ය නැත)')} /></label>
     <ErrorLine error={error} />
-    <button className="button primary full" disabled={busy || !value.trim()}>{busy ? tr('Please wait…') : label}</button>
+    <button className="button primary full" disabled={busy}>{busy ? tr('Please wait…') : value.trim()?label:say('Continue as guest','අමුත්තෙකු ලෙස පිවිසෙන්න')}</button>
+    <small>{say('Play online as a guest. This browser remembers you until you sign out or your session expires.','අමුත්තෙකු ලෙස ඔන්ලයින් සෙල්ලම් කරන්න. ඉවත් වන තුරු හෝ සැසිය අවසන් වන තුරු මෙහි ඔබව මතක තබා ගනී.')}</small>
   </form>
 }
 export function SeatFrame({ children, seat, className = '' }: { children: ReactNode; seat: number; className?: string }) {

@@ -1,3 +1,4 @@
+import {say} from "./garden"
 import { tr, sinhala, switchLanguage } from './lang'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -209,6 +210,7 @@ function App() {
       {settings && player && <Dialog title={tr('Player settings')} close={() => showSettings(false)}>
         <button className="button secondary full" onClick={() => { showSettings(false); showProfile(true) }}>{tr('Edit profile')}</button>
         {!onHome && <SoundSettings grouped/>}
+        <p>{say("Guest profile · Signing out or clearing browser data may permanently remove your access to this profile.", "අමුත්තෙකු ලෙස පිවිසී ඇත. ඉවත් වුණොත් හෝ බ්‍රවුසරයේ දත්ත මකා දැමුවොත් මෙම පැතිකඩට නැවත පිවිසීමට නොහැකි විය හැක.")}</p>
 
         <div className="settings-links"><button className="text-button" onClick={() => { showSettings(false); openHistory() }}>{tr('Match history')}</button>
           {!pwa.installed && <button className="text-button" onClick={() => { showSettings(false); showInstall(true) }}>{tr('Install app')}</button>}

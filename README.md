@@ -74,3 +74,20 @@ Import docs/monitoring.json into Grafana with the default Prometheus datasource 
 
 - Social messages are stored in MySQL. Only mutual contacts can send. Blocking removes the contact, muting hides incoming chat and silences subsequent audio on this device.
 - Import docs/monitoring.json into Grafana, load docs/alerts.yml through Prometheus rule_files and connect Alertmanager to your operator channel. Rejection volume is a review signal only. Deployment attempts to register a 03:17 server-local cron dump. Check the deploy user's crontab and daily.log. Keep an independent offsite copy.
+
+## Guest profiles and database upgrades
+
+Guests can enter a nickname or continue with a generated name. A valid refresh session restores the existing player in the same browser. A display name is not proof of ownership. Signing out, clearing storage or expiry can make an unlinked profile inaccessible. Photos are visible to signed-in players. The React client crops JPG, PNG or WebP locally and sends only a 192 × 192 JPEG. The backend re-encodes it and replaces the single photo for that player. Choosing a preset removes the stored photo.
+
+Use the same Compose project name and persistent mysql-data volume on every deployment. The release script backs up the database before running the migration job. Do not delete the volume or the migration ledger. Keep a separate off-host backup and test restoration.
+
+Each new numbered SQL file targets one table and is applied once under a MySQL migration lock. The original 001, 002, 005 and 006 ledger entries cover their split baseline files. Never edit existing migrations to add a column. Use a new version containing only the necessary ALTER TABLE change, guarded by INFORMATION_SCHEMA.COLUMNS when retrying after a possible implicit DDL commit. Reference pattern for a future optional column (replace names before use)
+
+```sql
+SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='players' AND column_name='example_field'), 'DO 0', 'ALTER TABLE players ADD COLUMN example_field VARCHAR(40) NULL');
+PREPARE change_stmt FROM @ddl;
+EXECUTE change_stmt;
+DEALLOCATE PREPARE change_stmt;
+```
+
+The migration runner executes statements on one connection and splits on semicolons. Test both fresh creation and upgrades against disposable MySQL before release.
