@@ -18,7 +18,7 @@ import { roomCode, type RoomMode, type Settings } from './protocol'
 import { applyRoom, synchronize, useStateSlice } from './state'
 import { Avatar, Card, Dialog, ErrorLine, FieldSettings, Icon, NameForm, useAction } from './ui'
 
-const Higanna = lazy(() => import('./higanna').then(m => ({default:m.Higanna})))
+const President = lazy(() => import('./president').then(m => ({default:m.President})))
 
 function OfflineDownload(){
   const [state,setState]=useState<'idle'|'saving'|'saved'|'failed'>('idle')
@@ -62,14 +62,14 @@ export function Home({ tools, invite, openTable, openPractice, installApp, openP
   const [leaveOpen,setLeaveOpen]=useState(false)
   const [tab,setTab]=useState('home')
   const go=(next:string)=>{setTab(next);window.scrollTo(0,0)}
-  const games=['Omi','Higanna']
-  const labels=[say('Omi','ඕමි'),say('Higanna','හිඟන්නා')]
+  const games=['Omi','President']
+  const labels=[say('Omi','ඕමි'),say('President / Scum','ප්‍රසිඩන්ට් / ස්කම්')]
   const active=player ?? (network==='offline'?offlineGuest():null)
   const named=!!active?.display_name.trim()
   const profile=player&&<button className="home-player profile-trigger" onClick={()=>go('profile')}><Avatar name={player.display_name} avatarId={player.avatar_id}/><strong>{player.display_name}</strong><ChevronRight size={17}/></button>
   const signin=<div className="home-signin">{invite&&<p>{say('Room','කාමරය')} {invite}</p>}{!named && disabled?<p>{tr('Reconnect to the internet to take a seat.')}</p>:<NameForm action={guest} label={tr('Enter the card room')}/>}</div>
   const loading = <main className="shell loading" role="status">{tr('Loading table…')}</main>
-  if(named && tab==='Higanna')return <Suspense fallback={loading}><Higanna initialJoin={false} name={active?.display_name} close={()=>go('games')}/></Suspense>
+  if(named && tab==='President')return <Suspense fallback={loading}><President initialJoin={false} name={active?.display_name} close={()=>go('games')}/></Suspense>
   return <>
     <main className="hub">
       <section className={'hub-page page-'+tab+' '+(tab==='settings'?'settings-page':'hub-'+tab)} key={tab}>
@@ -121,7 +121,7 @@ export function Home({ tools, invite, openTable, openPractice, installApp, openP
         </>}
         {info && <Dialog title={[say('Settings','සැකසුම්'),say('How to play','සෙල්ලම් කරන හැටි'),say('Credits','නිර්මාණය'),say('Help','උදව්')][Number(info)]} close={()=>panel('')}>
           {info==='3'? <>
-            <p>{say('Join room opens the six-digit Omi code. Keep any leading zeros. For Higanna, open Play games → Higanna and choose Join room.','ඕමි කාමරයට එක්වීමට මුල ඇති බිංදු සමඟ ඉලක්ක හයම දාන්න. හිඟන්නා සඳහා ක්‍රීඩා කරන්න → හිඟන්නා තෝරන්න.')}</p>
+            <p>{say('Join room opens the six-digit Omi code. Keep any leading zeros. For President, open Play games → President and choose Join room.','ඕමි කාමරයට එක්වීමට මුල ඇති බිංදු සමඟ ඉලක්ක හයම දාන්න. ප්‍රසිඩන්ට් සඳහා ක්‍රීඩා කරන්න → ප්‍රසිඩන්ට් තෝරන්න.')}</p>
             <p>{say('For a solo game choose Play games → Omi → Practice with bots. Tap your name to edit your photo or see rankings.','තනිව පුහුණු වීමට ක්‍රීඩා කරන්න → ඕමි → බොට් සමඟ පුහුණු වන්න තෝරන්න. රූපය වෙනස් කිරීමට හෝ ශ්‍රේණි බලන්න නම ඔබන්න.')}</p>
             <p>{say('Lost connection? Reopen on the same device and browser, then resume. Signing out can lose access to your guest profile.','සම්බන්ධතාව බිඳුණොත් එම උපාංගයේ එම බ්‍රවුසරය නැවත විවෘත කරන්න. ඉවත් වුණොත් පැතිකඩට නැවත පිවිසීමට නොහැකි විය හැක.')}</p>
           </> : info==='1'? <>

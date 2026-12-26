@@ -292,3 +292,9 @@
   .app .hg-live .hg-board {min-height:0}
   .hg-live .hg-rack {overflow-y:auto;overscroll-behavior:contain}
 }
+
+.hg .president-rules>label{display:flex;align-items:center;gap:12px;min-height:46px;cursor:pointer}
+.hg .president-rules input{width:20px;height:20px;accent-color:var(--lime)}
+.hg .president-rules .hg-settings{margin-block:10px}
+.hg .president-rules .hg-settings label:first-child{flex:2}
+.hg .hg-title h1{font-size:clamp(18px,5vw,26px);line-height:1.2}

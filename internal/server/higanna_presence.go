@@ -28,7 +28,7 @@ func (s *Server) pushHiganna(r *higRoom, skip string) {
 			continue
 		}
 		if data, err := json.Marshal(r.snapshot(j)); err == nil {
-			s.hub.send(id, newEvent("higanna.snapshot", json.RawMessage(data)))
+			s.hub.send(id, newEvent("president.snapshot", json.RawMessage(data)))
 		}
 	}
 }

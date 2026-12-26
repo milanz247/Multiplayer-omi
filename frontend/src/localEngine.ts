@@ -1,8 +1,8 @@
-import wasm from './generated/higanna.wasm?url'
+import wasm from './generated/president.wasm?url'
 declare global {
   interface Window {
     Go:new()=>{importObject:WebAssembly.Imports;run(instance:WebAssembly.Instance):Promise<void>}
-    higannaMove:(move:string)=>string
+    presidentMove:(move:string)=>string
   }
 }
 let engine:Promise<void>|undefined

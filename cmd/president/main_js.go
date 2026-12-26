@@ -4,18 +4,18 @@ package main
 
 import (
 	"encoding/json"
-	"omi/internal/higanna"
+	"omi/internal/president"
 	"syscall/js"
 )
 
 func main() {
-	var g *higanna.Game
-	js.Global().Set("higannaMove", js.FuncOf(func(_ js.Value, args []js.Value) any {
+	var g *president.Game
+	js.Global().Set("presidentMove", js.FuncOf(func(_ js.Value, args []js.Value) any {
 		var m struct {
-			higanna.Move
+			president.Move
 			Size, Packs int
 			Name        string
-			State       *higanna.Game
+			State       *president.Game
 		}
 		if json.Unmarshal([]byte(args[0].String()), &m) != nil {
 			return ""
@@ -27,15 +27,12 @@ func main() {
 			g = m.State
 		}
 		if m.Kind == "create" {
-			g = higanna.NewTable(m.Name, m.Size, m.Size-1, m.Packs)
+			g = president.NewTable(m.Name, m.Size, m.Size-1, m.Packs)
+			if g == nil || !g.Configure(m.Rules) { return "" }
 			m.Kind = "start"
 		}
 		if g == nil {
 			return ""
-		}
-		if m.Kind == "options" {
-			data, _ := json.Marshal(map[string]any{"Options": g.Options(0, m.Cards)})
-			return string(data)
 		}
 		if m.Kind == "poll" {
 			g.Bot()
@@ -43,16 +40,16 @@ func main() {
 			return ""
 		}
 		out, _ := json.Marshal(struct {
-			higanna.Snapshot
-			State *higanna.Game
+			president.Snapshot
+			State *president.Game
 		}{g.Snapshot(0), g})
 		return string(out)
 	}))
 	select {}
 }
 
-func validSave(g *higanna.Game) bool {
-	if g == nil || g.Code != "" || g.Packs < 1 || g.Packs > 4 || g.Round < 1 {
+func validSave(g *president.Game) bool {
+	if g == nil || g.Code != "" || g.Packs < 1 || g.Packs > 2 || g.Edition != 1 || g.Round < 1 {
 		return false
 	}
 	n := len(g.Players)
@@ -82,16 +79,21 @@ func validSave(g *higanna.Game) bool {
 			active++
 		}
 		for _, id := range hand {
-			if id < 0 || id >= 54*g.Packs || used[id] {
+			if id < 0 || id >= 52*g.Packs || used[id] {
 				return false
 			}
 			used[id] = true
 		}
 	}
 	for _, id := range g.Pile {
-		if id < 0 || id >= 52 {
+		if id < 0 || id >= 52*g.Packs {
 			return false
 		}
 	}
-	return active >= 2 && active+len(g.Order) == n
+	if g.Phase == "exchange" && (g.Tax < 1 || g.Tax > 2 || len(g.Hands[g.Turn]) < g.Tax || g.Recipient < 0 || g.Recipient >= n) { return false }
+	if g.Penalty >= 0 {
+		if g.Penalty >= n || len(g.Hands[g.Penalty]) != 0 { return false }
+		active++
+	}
+	return active+len(g.Order) == n && len(g.Order) < n-1
 }

@@ -7,14 +7,14 @@ import (
 	"fmt"
 	"math/big"
 	"net/http"
-	"omi/internal/higanna"
+	"omi/internal/president"
 	"slices"
 	"sync"
 	"time"
 )
 
 type higRoom struct {
-	*higanna.Game
+	*president.Game
 	voiceID        string
 	ids            []string
 	expires, botAt time.Time
@@ -36,14 +36,14 @@ func (s *Server) higMove(r *http.Request, i identity) (result any, err error) {
 // Mutate a copy and publish only after the database write succeeds.
 func (s *Server) applyHiganna(r *http.Request, i identity, save func(context.Context, *higRoom) error) (result any, err error) {
 	var m struct {
-		higanna.Move
+		president.Move
 		Code              string
 		Size, Bots, Packs int
 	}
 	if err := readBody(r, &m, false); err != nil {
 		return nil, err
 	}
-	if m.Kind == "play" || m.Kind == "play_or_options" {
+	if m.Kind == "play" {
 		start := time.Now()
 		defer func() { s.higMoveMetrics.observe(start, err) }()
 	}
@@ -86,8 +86,8 @@ func (s *Server) applyHiganna(r *http.Request, i identity, save func(context.Con
 		if len(h.rooms)+len(h.pending) >= 2048 {
 			return nil, limited
 		}
-		g := higanna.NewTable(name, m.Size, m.Bots, m.Packs)
-		if g == nil || m.Bots >= m.Size-1 {
+		g := president.NewTable(name, m.Size, m.Bots, m.Packs)
+		if g == nil || m.Bots >= m.Size-1 || !g.Configure(m.Rules) {
 			return nil, invalid("room_size")
 		}
 		for {
@@ -115,20 +115,6 @@ func (s *Server) applyHiganna(r *http.Request, i identity, save func(context.Con
 		return nil, missing
 	}
 	returning := seat >= 0 && room.Players[seat].AwayUntil != 0 && (m.Kind == "join" || m.Kind == "poll" && s.hub.connection(i.Player) != "")
-	if m.Kind == "options" || m.Kind == "play_or_options" {
-		if seat < 0 {
-			return nil, missing
-		}
-		if room.Version != m.Version {
-			return nil, conflict("stale_state")
-		}
-		options := room.Options(seat, m.Cards)
-		if m.Kind == "options" || len(options) != 1 {
-			return map[string]any{"Options": options}, nil
-		}
-		// Apply resolves the unique interpretation under the same room lock.
-		m.Kind, m.As = "play", nil
-	}
 	// Read-only polls don't serialize or write a full room on every heartbeat.
 	if !returning && m.Kind == "poll" && seat >= 0 && (room.Turn < 0 || !room.Players[room.Turn].Bot || now.Before(room.botAt)) && room.expires.Sub(now) > 59*time.Minute {
 		if m.Version > 0 && m.Version == room.Version {
@@ -168,7 +154,7 @@ func (s *Server) applyHiganna(r *http.Request, i identity, save func(context.Con
 		if room.Phase == "waiting" {
 			room.ids = slices.Delete(room.ids, seat, seat+1)
 			copy(room.Players[seat:], room.Players[seat+1:len(room.ids)+1])
-			room.Players[len(room.ids)] = higanna.Player{}
+			room.Players[len(room.ids)] = president.Player{}
 			room.Version++
 		} else {
 			room.markAway(seat, now, true)
@@ -240,7 +226,7 @@ func cloneHigRoom(old *higRoom) *higRoom {
 // Called with the Higanna lock held. Voice seats stay aligned with the game.
 func (r *higRoom) snapshot(seat int) any {
 	return struct {
-		higanna.Snapshot
+		president.Snapshot
 		VoiceID    string
 		VoiceSeats []string
 	}{r.Snapshot(seat), r.voiceID, r.ids}

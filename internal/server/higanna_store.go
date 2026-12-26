@@ -3,7 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
-	"omi/internal/higanna"
+	"omi/internal/president"
 	"time"
 )
 
@@ -39,13 +39,17 @@ func (s *Server) recoverHiganna(ctx context.Context) error {
 	rooms := map[string]*higRoom{}
 	voices := map[string]*higRoom{}
 	for rows.Next() {
-		r := &higRoom{Game: &higanna.Game{}}
+		r := &higRoom{Game: &president.Game{}}
 		var state, seats []byte
 		if err = rows.Scan(&r.voiceID, &state, &seats, &r.expires, &r.botAt); err != nil {
 			return err
 		}
 		if err = json.Unmarshal(state, r.Game); err != nil {
 			return err
+		}
+		// Old rule sets have incompatible cards. Let legacy rows expire.
+		if r.Edition != 1 {
+			continue
 		}
 		if err = json.Unmarshal(seats, &r.ids); err != nil {
 			return err
