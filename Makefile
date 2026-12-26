@@ -29,3 +29,7 @@ build: frontend-build
 	go build -trimpath -o bin/omi ./cmd/server
 run:
 	./bin/omi
+
+.PHONY: profile
+profile:
+	bash scripts/profile.sh
