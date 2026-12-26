@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { VoiceMesh } from '../src/voice'
+import { VoiceMesh, voiceCeiling } from '../src/voice'
 import { sendVoice } from '../src/state'
 
 vi.mock('../src/state', () => ({ onVoice: vi.fn(() => () => undefined), sendVoice: vi.fn(() => true) }))
@@ -51,4 +51,10 @@ describe('voice opt-in and lifecycle', () => {
       expect(sendVoice).not.toHaveBeenCalled()
     } finally { mesh.dispose() }
   })
+})
+
+it('limits upstream speech traffic for large tables and constrained networks',()=>{
+  expect(voiceCeiling(9,false)).toBeLessThan(voiceCeiling(3,false))
+  expect(voiceCeiling(3,false)).toBeLessThan(voiceCeiling(1,false))
+  expect(voiceCeiling(1,true)).toBeLessThan(voiceCeiling(9,false))
 })
