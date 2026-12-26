@@ -44,7 +44,9 @@ test('four independent browsers play a complete match and rematch', async ({ bro
     }
     expect(new Set(ids).size).toBe(5)
     const host = pages[0]
-    await host.getByRole('button', { name: 'Create room' }).click()
+    await host.getByRole('button',{name:'Play games'}).click()
+  await host.getByRole('button',{name:'Omi',exact:true}).click()
+  await host.getByRole('button', { name: 'Create room' }).click()
     await host.getByRole('button', { name: '5 tokens' }).click()
     await host.getByRole('dialog').getByRole('button', { name: 'Create room' }).click()
     const code = (await host.getByTestId('room-code').textContent())!

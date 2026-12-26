@@ -90,7 +90,7 @@ async function visualFixture(page: Page, scene: Scene, local: number, action?: F
   else if (scene === 'result') await expect(page.getByRole('heading', { name: local % 2 ? 'Defeat' : 'Victory' })).toBeVisible()
   else if (scene === 'lobby') await expect(page.getByTestId('room-code')).toHaveText('042791')
   else if (scene === 'guest') await expect(page.getByLabel('Display name')).toBeVisible()
-  else await expect(page.getByRole('button', { name: 'Create room' })).toBeEnabled()
+  else await expect(page.getByRole('button', { name: 'Play games' })).toBeEnabled()
   return state
 }
 
@@ -156,6 +156,8 @@ test('duo room creation and mobile lobby', async ({ page }, info) => {
     return route.fulfill({ json: { data: { action: { room_id: roomId, room_version: 1, duplicate: false }, room: duoRoom } } })
   })
   await page.route('**/api/v1/rooms/current', route => sent ? route.fulfill({ json: { data: duoRoom } }) : route.fallback())
+  await page.getByRole('button',{name:'Play games'}).click()
+  await page.getByRole('button',{name:'Omi',exact:true}).click()
   await page.getByRole('button', { name: 'Create room', exact: true }).click()
   const choice = page.getByRole('button', { name: /2 \+ 2 Bots/ })
   await choice.click()
@@ -294,8 +296,8 @@ test('Sinhala guest menu remains usable on a narrow phone and after rotation', a
     await expect(page.locator('.practice-entry')).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   }
-  await page.locator('.garden-links button').first().click()
-  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.locator('.hub-settings').click()
+  await expect(page.locator('.hub details').first()).toBeVisible()
 })
 
 test('Team B sees its own live tricks first and keeps tokens across deals', async ({ page }) => {
@@ -326,4 +328,29 @@ test('Team B sees its own live tricks first and keeps tokens across deals', asyn
   await expect(page.getByTestId('score-1')).toHaveText('5')
   await expect(page.getByTestId('tricks-1')).toHaveText('0')
   await expect(page.getByTestId('score-0')).toHaveText('4')
+})
+
+test('Games library opens all eight games and keeps navigation separate',async({page},info)=>{
+  await page.setViewportSize({width:345,height:768})
+  await visualFixture(page,'home',0)
+  await expect(page.locator('.hub-tabs button')).toHaveCount(5)
+  await page.screenshot({path:info.outputPath('new-home.png')})
+  await page.getByRole('button',{name:'Play games'}).click()
+  const grid=page.locator('.game-grid')
+  await expect(grid.locator('button')).toHaveCount(8)
+  await page.screenshot({path:info.outputPath('games.png'),fullPage:true})
+  for(const name of ['Omi','Higanna','304','29','28','Bluff','Crazy Eights','Rummy']){
+    await grid.getByRole('button',{name,exact:true}).click()
+    await expect(page.getByRole('heading',{name,exact:true}).first()).toBeVisible()
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
+    await page.getByRole('button',{name:/Back/}).first().click()
+    await expect(grid).toBeVisible()
+  }
+  for(const tab of ['Friends','Rankings','Profile','Home']){
+    await page.locator('.hub-tabs').getByText(tab,{exact:true}).click()
+    await expect(page.locator('.hub-tabs [aria-current]')).toHaveText(tab)
+  }
+  await page.getByRole('button',{name:'Join room'}).click()
+  await grid.getByText('Omi',{exact:true}).click()
+  await expect(page.getByLabel('Six-digit room code')).toBeVisible()
 })

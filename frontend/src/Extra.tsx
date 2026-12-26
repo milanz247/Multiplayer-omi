@@ -8,9 +8,9 @@ const games=['304','29','28','Bluff','Crazy Eights','Rummy']
 const ranks='2 3 4 5 6 7 8 9 10 J Q K A'.split(' ')
 const card=(id:number)=>ranks[Math.floor(id/4)]+'CDHS'[id%4]
 const suits=['♣','♦','♥','♠']
-export function Extra({close}:{close:()=>void}){
+export function Extra({close,initial,joinOnly}:{initial:string;joinOnly:boolean;close:()=>void}){
  const [game,set]=useState<z.infer<typeof schema>>()
- const [kind,change]=useState('304'),[size,count]=useState(4),[code,enter]=useState('')
+ const [kind]=useState(initial),[size,count]=useState(4),[code,enter]=useState('')
  const [selected,pick]=useState<number[]>([]),[value,choose]=useState(0),[error,fail]=useState(''),[busy,wait]=useState(false)
  const v=game?.v,turn=v?.Turn===game?.me
  const min=kind==='Bluff'?3:2,max=kind==='Bluff'?8:6
@@ -40,11 +40,11 @@ export function Extra({close}:{close:()=>void}){
  const rules=k==='Bluff'?'Claim any rank for 1–4 face-down cards. Next player accepts or challenges. Loser takes the pile. Empty your hand to win.':k==='Rummy'?'Draw or take the discard. Meld 3+ of a rank or consecutive suited cards (ace high). Discard one. Empty your hand to win.':k==='Crazy Eights'?'Match rank or suit. Eights choose a suit. Draw one to end your turn. First out wins.':'Opposite seats partner. One bid each on four cards. First must bid. Highest bidder picks open trump and leads. Follow suit. J 9 A 10 K Q 8 7. '+(k==='304'?'30/20/11/10/3/2/0/0 points.':'3/2/1/1/0/0/0/0 points.')+(k==='29'?' Last trick +1.':'')+' Make the contract in eight tricks.'
  return <main className="shell extras">
  <button className="text-button" disabled={busy} onClick={()=>{if(v){set(undefined);pick([])}else close()}}>← Back</button>
- <h1>{k}</h1><p>{rules}</p>
- {!game||!v?<><select aria-label="Game" value={kind} onChange={e=>{change(e.target.value);count(4)}}>{games.map(x=><option key={x}>{x}</option>)}</select>
+ <h1>{k}</h1><details><summary>How to play</summary><p>{rules}</p></details>
+ {!game||!v?<>{!joinOnly&&<>
  {games.indexOf(kind)>2&&<label>Players <select value={size} onChange={e=>count(+e.target.value)}>{Array.from({length:max-min+1},(_,i)=><option key={i}>{min+i}</option>)}</select></label>}
  <small>Private online · Starts when full. Save your code to rejoin. Rooms expire after an hour of inactivity or a server restart.</small>
- <button className="button primary" disabled={busy} onClick={()=>act('create')}>Create · {size} players</button>
+ <button className="button primary" disabled={busy} onClick={()=>act('create')}>Create · {size} players</button></>}
  <input placeholder="6-digit code" value={code} inputMode="numeric" onChange={e=>enter(e.target.value.replace(/\D/g,'').slice(0,6))}/>
  <button className="button secondary" disabled={busy||code.length!==6} onClick={()=>act('join')}>Join or resume</button></>:<>
  <strong>Room {v.Code} · {v.Names.length}/{v.Size}</strong>

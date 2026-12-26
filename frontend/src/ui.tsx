@@ -95,9 +95,9 @@ export function SoundButton() {
     <Icon name={sound.enabled ? 'sound' : 'mute'} />
   </m.button>
 }
-export function SoundSettings() {
+export function SoundSettings({grouped=false}:{grouped?:boolean}={}) {
   const sound = useSoundPreferences()
-  return <><Appearance /><DeckSettings /><fieldset className="sound-settings">
+  const audio=<fieldset className="sound-settings">
     <legend>{tr('Sound')}</legend>
     <div className="inline-actions"><SoundButton />
       <label className="field volume-field">{tr('Volume')}
@@ -106,5 +106,6 @@ export function SoundSettings() {
       </label>
     </div>
     {!availableCues && <p className="muted">No sound effects are installed in this build.</p>}
-  </fieldset><HapticSettings /></>
+  </fieldset>
+  return grouped?<><details><summary>{document.documentElement.lang==='si'?'පෙනුම':'Appearance'}</summary><Appearance/><DeckSettings/></details><details><summary>{tr('Sound')}</summary>{audio}</details><details><summary>{document.documentElement.lang==='si'?'ක්‍රීඩාව':'Gameplay'}</summary><HapticSettings/></details></>:<><Appearance/><DeckSettings/>{audio}<HapticSettings/></>
 }
