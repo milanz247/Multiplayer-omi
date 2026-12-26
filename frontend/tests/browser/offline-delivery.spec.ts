@@ -14,7 +14,7 @@ test('mobile shell defers the engine and explicit download survives an offline r
   await expect(page.locator('.brand-fan img')).toHaveCount(3)
   await expect.poll(()=>page.locator('.brand-fan img').evaluateAll(images=>images.every(img=>(img as HTMLImageElement).naturalWidth>0))).toBe(true)
   await page.locator('.hub-settings').click()
-  await page.getByText('General',{exact:true}).click()
+  await page.getByText('Offline games',{exact:true}).click()
   await page.getByText('Download for offline play').click()
   await expect(page.getByText('Ready offline')).toBeVisible({timeout:30000})
   const full=await cached()

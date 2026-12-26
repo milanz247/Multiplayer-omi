@@ -156,7 +156,17 @@ function App() {
   const action = useAction()
   useEffect(begin, [])
   useEffect(listenForSoundGesture, [])
-  if (!ready) return <LazyMotion features={motionFeatures}><MotionConfig reducedMotion="user"><Splash /></MotionConfig></LazyMotion>
+  const [reduceMotion,setReduceMotion]=useState(()=>{
+    try{return localStorage.getItem('omi.motion')==='reduce'}catch{return false}
+  })
+  useEffect(()=>{
+    document.documentElement.dataset.motion=reduceMotion?'reduce':''
+    const update=()=>setReduceMotion(document.documentElement.dataset.motion==='reduce')
+    window.addEventListener('omi-motion',update)
+    return ()=>window.removeEventListener('omi-motion',update)
+  },[reduceMotion])
+  const [tools,setTools]=useState<HTMLDivElement|null>(null)
+  if (!ready) return <LazyMotion features={motionFeatures}><MotionConfig reducedMotion={reduceMotion?"always":"user"}><Splash /></MotionConfig></LazyMotion>
   const table = path === '/table' && !!player
   const historyPath = /^\/history(?:\/([0-9a-f-]{36}))?$/.exec(path)
   const practice = path === '/practice' && !room
@@ -166,7 +176,7 @@ function App() {
   const home = () => go('/')
   const openTable = () => go('/table')
   const openHistory = (id?: string) => go(id ? '/history/' + id : '/history')
-  return <LazyMotion features={motionFeatures}><MotionConfig reducedMotion="user">
+  return <LazyMotion features={motionFeatures}><MotionConfig reducedMotion={reduceMotion?"always":"user"}>
     <div className={`app ${tableScene && playing ? 'has-game' : ''}`}>
       {!tableScene && <header className="site-header"><div className="shell header-inner">
         {onHome ? <img className="home-icon" src="/icons/omi-192.png" alt="OMI" /> :
@@ -180,6 +190,7 @@ function App() {
             {!onHome && <button className="settings-button" onClick={() => showSettings(true)} aria-label={tr('Settings')}><Icon name="settings" /></button>}
           </>}
           <SoundButton />
+          {onHome&&<div className="home-tools" ref={setTools}/>}
           {!pwa.installed && !playing && (table || historyPath) && <button className="text-button install-nav" onClick={() => showInstall(true)}>{tr('Install app')}</button>}
         </div>
       </div></header>}
@@ -194,7 +205,7 @@ function App() {
           <main className="shell loading"><p role="status">{tr('Restoring the table…')}</p><button className="button secondary" onClick={() => void action.run(synchronize)}>{tr('Retry')}</button><ErrorLine error={action.error} /></main>
         : <Lobby key={room.room_id} room={room} home={home} />
         : historyPath && player ? <MatchHistory key={path} id={historyPath[1]} back={room ? openTable : home} open={openHistory} />
-          : <Home history={()=>openHistory()} openSettings={player ? () => showSettings(true) : undefined} key={player?.player_id ?? 'guest'} invite={invite} openTable={openTable} openPractice={()=>go('/practice')} openProfile={()=>showProfile(true)} installApp={pwa.installed ? undefined : () => showInstall(true)} />}
+          : <Home tools={tools} history={()=>openHistory()} openSettings={player ? () => showSettings(true) : undefined} key={player?.player_id ?? 'guest'} invite={invite} openTable={openTable} openPractice={()=>go('/practice')} openProfile={()=>showProfile(true)} installApp={pwa.installed ? undefined : () => showInstall(true)} />}
       {settings && player && <Dialog title={tr('Player settings')} close={() => showSettings(false)}>
         <button className="button secondary full" onClick={() => { showSettings(false); showProfile(true) }}>{tr('Edit profile')}</button>
         {!onHome && <SoundSettings grouped/>}

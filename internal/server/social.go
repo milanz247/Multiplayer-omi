@@ -11,9 +11,18 @@ func (s *Server) social(r *http.Request, i identity) (any,error) {
  if !s.limits.allow("social:"+i.Player,2,12){return nil,limited}
  ctx,a,b:=r.Context(),i.Player,m.Peer
  if b!="" && (!idPattern.MatchString(b)||a==b){return nil,missing}
- if m.Action!="list"&&b==""{return nil,missing}
+ if m.Action!="list"&&m.Action!="invites"&&b==""{return nil,missing}
  var err error
  switch m.Action {
+ case "invites":
+  var count int
+  err=s.db.QueryRowContext(ctx,`SELECT COUNT(DISTINCT n.sender) FROM private_notes n
+  JOIN rooms r ON r.id=n.invitation AND r.status='WAITING' AND r.expires_at>UTC_TIMESTAMP(6)
+  JOIN club_contacts c ON c.owner_id=n.recipient AND c.friend_id=n.sender
+  JOIN club_contacts d ON d.owner_id=n.sender AND d.friend_id=n.recipient
+  WHERE n.recipient=? AND n.sent>UTC_TIMESTAMP()-INTERVAL 1 HOUR
+  AND NOT EXISTS (SELECT 1 FROM social_preferences x WHERE (x.owner_id=n.recipient AND x.peer_id=n.sender AND (x.muted OR x.blocked)) OR (x.owner_id=n.sender AND x.peer_id=n.recipient AND x.blocked))`,a).Scan(&count)
+  return map[string]int{"count":count},err
  case "list":
  case "remove","reject":
   _,err=s.db.ExecContext(ctx,"DELETE FROM club_contacts WHERE (owner_id=? AND friend_id=?) OR (owner_id=? AND friend_id=?)",a,b,b,a)
@@ -42,7 +51,7 @@ func (s *Server) social(r *http.Request, i identity) (any,error) {
  default:return nil,missing
  }
  if err!=nil{return nil,err}
- type person struct{ID,Name string; Sent,Incoming,Muted,Blocked,Online bool}
+ type person struct{ID,Name,Avatar string; Recent,Chat,Invite bool; Sent,Incoming,Muted,Blocked,Online bool}
  people:=[]person{}
  rows,err:=s.db.QueryContext(ctx,`WITH recent AS (
  SELECT gp.player_id AS pid, MAX(g.started_at) AS played
@@ -54,21 +63,27 @@ func (s *Server) social(r *http.Request, i identity) (any,error) {
  UNION SELECT owner_id FROM club_contacts WHERE friend_id=?
  UNION SELECT peer_id FROM social_preferences WHERE owner_id=? AND (blocked OR muted)
  )
- SELECT p.id,p.display_name,c.friend_id IS NOT NULL,d.friend_id IS NOT NULL,COALESCE(x.muted,0),COALESCE(x.blocked,0)
+ SELECT p.id,p.display_name,c.friend_id IS NOT NULL,d.friend_id IS NOT NULL,COALESCE(x.muted,0),COALESCE(x.blocked,0),COALESCE(av.avatar_id,'auto'),recent.pid IS NOT NULL,
+ EXISTS(SELECT 1 FROM private_notes n WHERE (n.recipient=? AND n.sender=p.id) OR (n.recipient=p.id AND n.sender=?)),
+ EXISTS(SELECT 1 FROM private_notes n JOIN rooms r ON r.id=n.invitation AND r.status='WAITING' AND r.expires_at>UTC_TIMESTAMP(6)
+ WHERE n.recipient=? AND n.sender=p.id AND n.sent>UTC_TIMESTAMP()-INTERVAL 1 HOUR)
  FROM candidates k JOIN players p ON p.id=k.pid
+ LEFT JOIN player_avatars av ON av.player_id=p.id
  LEFT JOIN recent ON recent.pid=p.id
  LEFT JOIN club_contacts c ON c.owner_id=? AND c.friend_id=p.id
  LEFT JOIN club_contacts d ON d.owner_id=p.id AND d.friend_id=?
  LEFT JOIN social_preferences x ON x.owner_id=? AND x.peer_id=p.id
  WHERE p.id<>? AND NOT EXISTS(SELECT 1 FROM social_preferences WHERE owner_id=p.id AND peer_id=? AND blocked)
  AND NOT EXISTS(SELECT 1 FROM bot_players WHERE player_id=p.id)
- ORDER BY d.friend_id IS NOT NULL DESC,c.friend_id IS NOT NULL DESC,recent.played DESC,p.id LIMIT 100`,a,a,a,a,a,a,a,a,a)
+ ORDER BY d.friend_id IS NOT NULL DESC,c.friend_id IS NOT NULL DESC,recent.played DESC,p.id LIMIT 100`,a,a,a,a,a,a,a,a,a,a,a,a)
  if err!=nil{return nil,err}
  defer rows.Close()
  mutual:=false
  for rows.Next(){
   var p person
-  if err=rows.Scan(&p.ID,&p.Name,&p.Sent,&p.Incoming,&p.Muted,&p.Blocked);err!=nil{return nil,err}
+  if err=rows.Scan(&p.ID,&p.Name,&p.Sent,&p.Incoming,&p.Muted,&p.Blocked,&p.Avatar,&p.Recent,&p.Chat,&p.Invite);err!=nil{return nil,err}
+  if !p.Sent||!p.Incoming||p.Blocked{p.Chat=false;p.Invite=false}
+  if p.Muted{p.Invite=false}
   if p.Sent&&p.Incoming&&!p.Blocked{p.Online=s.hub.connection(p.ID)!="";if p.ID==b{mutual=true}}
   people=append(people,p)
  }

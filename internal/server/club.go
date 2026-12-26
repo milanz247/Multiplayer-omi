@@ -47,22 +47,23 @@ func (s *Server) club(r *http.Request, i identity) (any, error) {
 		days:=map[string]bool{}
 		for rows.Next(){var won,current bool;var day string;if err:=rows.Scan(&won,&current,&day);err!=nil{return nil,err};games++;if won{wins++;streak++;best=max(best,streak);days[day]=true;if current{today++}}else{streak=0}}
 		return map[string]int{"games":games,"wins":wins,"streak":streak,"best":best,"today":today,"xp":games*10+wins*20+len(days)*25},rows.Err()
-	case "standings":
-		rows, err := s.db.QueryContext(ctx, `SELECT p.display_name, COUNT(*), SUM(g.winning_team=gp.team_number)
+	case "standings","all_time":
+		rows, err := s.db.QueryContext(ctx, `SELECT p.display_name,COALESCE(a.avatar_id,'auto'),p.id=?, COUNT(*), SUM(g.winning_team=gp.team_number)
  FROM quick_tables q JOIN games g ON g.room_id=q.room_id JOIN game_players gp ON gp.game_id=g.id
- JOIN players p ON p.id=gp.player_id WHERE q.queue_name='ranked' AND g.winning_team IS NOT NULL
- AND g.completed_at>=DATE_SUB(UTC_DATE(),INTERVAL WEEKDAY(UTC_DATE()) DAY)
- GROUP BY p.id,p.display_name ORDER BY 3 DESC,2 ASC,p.id LIMIT 50`)
+ JOIN players p ON p.id=gp.player_id LEFT JOIN player_avatars a ON a.player_id=p.id WHERE q.queue_name='ranked' AND g.winning_team IS NOT NULL
+ AND (? OR g.completed_at>=DATE_SUB(UTC_DATE(),INTERVAL WEEKDAY(UTC_DATE()) DAY))
+ GROUP BY p.id,p.display_name,a.avatar_id ORDER BY 5 DESC,4 ASC,p.id LIMIT 50`,i.Player,in.Action=="all_time")
 		if err != nil { return nil, err }
 		defer rows.Close()
 		type score struct {
-			Name string
+			Name, Avatar string
+			Me bool
 			Games, Wins int
 		}
 		out := []score{}
 		for rows.Next() {
 			var p score
-			if err := rows.Scan(&p.Name,&p.Games,&p.Wins); err != nil { return nil, err }
+			if err := rows.Scan(&p.Name,&p.Avatar,&p.Me,&p.Games,&p.Wins); err != nil { return nil, err }
 			out = append(out,p)
 		}
 		return out,rows.Err()
@@ -78,23 +79,24 @@ func (s *Server) club(r *http.Request, i identity) (any, error) {
 		return nil, missing
 	}
 	rows, err := s.db.QueryContext(ctx, `SELECT p.id,p.display_name,COUNT(g.id),COALESCE(SUM(g.winning_team=gp.team_number),0),
- EXISTS(SELECT 1 FROM club_contacts c WHERE c.owner_id=? AND c.friend_id=p.id)
- FROM players p LEFT JOIN game_players gp ON p.id=gp.player_id
+ EXISTS(SELECT 1 FROM club_contacts c WHERE c.owner_id=? AND c.friend_id=p.id) AND EXISTS(SELECT 1 FROM club_contacts c WHERE c.owner_id=p.id AND c.friend_id=?),COALESCE(a.avatar_id,'auto')
+ FROM players p LEFT JOIN player_avatars a ON a.player_id=p.id LEFT JOIN game_players gp ON p.id=gp.player_id
  LEFT JOIN games g ON g.id=gp.game_id AND g.winning_team IS NOT NULL
  WHERE p.id=? OR p.id IN (SELECT friend_id FROM club_contacts WHERE owner_id=?) OR
  p.id IN (SELECT gp2.player_id FROM game_players gp2 JOIN game_players me ON me.game_id=gp2.game_id WHERE me.player_id=?)
- GROUP BY p.id,p.display_name ORDER BY 5 DESC,4 DESC,p.id LIMIT 100`,i.Player,i.Player,i.Player,i.Player)
+ GROUP BY p.id,p.display_name,a.avatar_id ORDER BY 5 DESC,4 DESC,p.id LIMIT 100`,i.Player,i.Player,i.Player,i.Player,i.Player)
 	if err != nil { return nil, err }
 	defer rows.Close()
 	type entry struct {
 		ID, Name string
 		Games, Wins int
 		Friend bool
+		Avatar string
 	}
 	out := []entry{}
 	for rows.Next() {
 		var p entry
-		if err := rows.Scan(&p.ID,&p.Name,&p.Games,&p.Wins,&p.Friend); err != nil { return nil, err }
+		if err := rows.Scan(&p.ID,&p.Name,&p.Games,&p.Wins,&p.Friend,&p.Avatar); err != nil { return nil, err }
 		out = append(out,p)
 	}
 	return out,rows.Err()

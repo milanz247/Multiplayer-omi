@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronRight, CircleQuestionMark, Download, Info, Menu, Mic, MicOff, PhoneOff, Play, Plus, Settings as Gear, User, UsersRound, Volume2, VolumeX } from 'lucide-react'
+import { Palette, Gamepad2, ArrowLeft, ChevronRight, CircleQuestionMark, Download, Info, Menu, Mic, MicOff, PhoneOff, Play, Plus, Settings as Gear, User, UsersRound, Volume2, VolumeX } from 'lucide-react'
 import { HapticSettings } from './gameplay-ux'
 import { Portrait, Appearance } from './garden'
 import { DeckSettings } from './deck'
@@ -15,9 +15,10 @@ export function Mark({ alone = false }: { alone?: boolean }) {
   return <span className="wordmark"><img className="home-icon" src="/icons/omi-192.png" alt="" />{!alone && 'OMI'}</span>
 }
 export function Avatar({ name, avatarId, seat }: { name: string; avatarId?: string; seat?: number }) {
-  if(seat!==undefined && name!=='·' && (!avatarId||avatarId==='auto')){
-    const index=[0,7,2,1][seat]
-    return <span className="avatar room-portrait" aria-hidden="true" style={{backgroundPosition:(index%3)*50+'% '+Math.floor(index/3)*50+'%'}}/>
+  const chosen=Number(avatarId?.split('-')[1]||0)
+  if(name!=='·' && chosen<=9){
+    const index=chosen?chosen-1:name?[...name].reduce((hash,c)=>(hash*31+c.charCodeAt(0))%9,0):(seat??0)%9
+    return <span className="avatar room-portrait" data-avatar-id={avatarId??"auto"} aria-hidden="true" style={{backgroundPosition:(index%3)*50+'% '+Math.floor(index/3)*50+'%'}}/>
   }
   return <span className="avatar" data-avatar-id={avatarId ?? "auto"} aria-hidden="true">{name === '·' ? '+' : <Portrait name={name} avatarId={avatarId} />}</span>
 }
@@ -107,5 +108,5 @@ export function SoundSettings({grouped=false}:{grouped?:boolean}={}) {
     </div>
     {!availableCues && <p className="muted">No sound effects are installed in this build.</p>}
   </fieldset>
-  return grouped?<><details><summary>{document.documentElement.lang==='si'?'පෙනුම':'Appearance'}</summary><Appearance/><DeckSettings/></details><details><summary>{tr('Sound')}</summary>{audio}</details><details><summary>{document.documentElement.lang==='si'?'ක්‍රීඩාව':'Gameplay'}</summary><HapticSettings/></details></>:<><Appearance/><DeckSettings/>{audio}<HapticSettings/></>
+  return grouped?<><details><summary><Palette/>{document.documentElement.lang==='si'?'පෙනුම':'Appearance'}</summary><Appearance/><DeckSettings/></details><details><summary><Volume2/>{tr('Sound')}</summary>{audio}</details><details><summary><Gamepad2/>{document.documentElement.lang==='si'?'ක්‍රීඩාව':'Gameplay'}</summary><HapticSettings/></details></>:<><Appearance/><DeckSettings/>{audio}<HapticSettings/></>
 }

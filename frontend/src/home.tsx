@@ -1,10 +1,12 @@
+import {createPortal} from 'react-dom'
+import {SlidersHorizontal, Shield, CircleHelp, Info, Accessibility, Download, RotateCcw} from 'lucide-react'
 import {downloadOffline} from './pwa'
 import {House, Layers, Users, Trophy, CircleUser, Settings as Gear, ArrowLeft, ChevronRight, Play, KeyRound} from 'lucide-react'
 import {Progress} from './Progress'
 import {saved} from './offline'
 import {switchLanguage} from './lang'
 import {lazy, Suspense} from 'react'
-import {Social} from './Social'
+import {InviteBadge,Social} from './Social'
 import {Club} from './Club'
 import { LeaveMatch } from './LeaveMatch'
 
@@ -30,6 +32,17 @@ function OfflineDownload(){
   }}>{state==='saved'?say('Ready offline','අන්තර්ජාලය නැතුව සෙල්ලම් කරන්න සූදානම්'):state==='saving'?say('Downloading…','බාගත වෙමින්…'):state==='failed'?say('Download failed · Retry','බාගත වුණේ නැහැ · නැවත උත්සාහ කරන්න'):say('Download for offline play','අන්තර්ජාලය නැතුව සෙල්ලම් කරන්න බාගන්න')}</button>
 }
 
+function MotionSetting(){
+  const [less,change]=useState(document.documentElement.dataset.motion==='reduce')
+  return <label className="toggle-row">{say('Reduce motion','චලන අඩු කරන්න')}<input type="checkbox" checked={less} onChange={e=>{
+    const on=e.target.checked
+    change(on)
+    document.documentElement.dataset.motion=on?'reduce':''
+    try{localStorage.setItem('omi.motion',on?'reduce':'')}catch{/* session only */}
+    window.dispatchEvent(new Event('omi-motion'))
+  }}/></label>
+}
+
 const defaults: Settings = { target_tokens: 10, tie_bonus: 'accumulate' }
 
 export function Splash() {
@@ -40,7 +53,7 @@ export function Splash() {
     </div>
   </div>
 }
-export function Home({ invite, openTable, openPractice, installApp, openProfile, openSettings, history }: { history?:()=>void; openSettings?: () => void; invite: string; openTable: () => void; openPractice?: () => void; installApp?: () => void; openProfile?: () => void }) {
+export function Home({ tools, invite, openTable, openPractice, installApp, openProfile, openSettings, history }: { tools?:HTMLElement|null; history?:()=>void; openSettings?: () => void; invite: string; openTable: () => void; openPractice?: () => void; installApp?: () => void; openProfile?: () => void }) {
   const [info, panel] = useState('')
   const [message, report] = useState('')
   const [rating, rate] = useState(() => { try { return Number(localStorage.getItem('omi.rating')) || 0 } catch { return 0 } })
@@ -65,7 +78,7 @@ export function Home({ invite, openTable, openPractice, installApp, openProfile,
   if(games.indexOf(tab)>1&&player)return <Suspense fallback={loading}><Extra initial={tab} joinOnly={joining} close={()=>go('games')}/></Suspense>
   return <>
     <main className="hub">
-      <section className={'hub-page hub-'+tab} key={tab}>
+      <section className={'hub-page page-'+tab+' '+(tab==='settings'?'settings-page':'hub-'+tab)} key={tab}>
         {tab==='home'?<>
           <div className="brand-fan" aria-hidden="true"><Card card="JC"/><Card card="KH"/><Card card="AS"/></div>
           <h1>OMI</h1>
@@ -78,18 +91,22 @@ export function Home({ invite, openTable, openPractice, installApp, openProfile,
           </>}</>:<>
           <button className="button primary hub-play" onClick={()=>library()}><Play size={20} fill="currentColor"/>{say('Play games','ක්‍රීඩා කරන්න')}</button>
           {player?<button className="button secondary" onClick={()=>library(true)}><KeyRound size={19}/>{say('Join room','කාමරයකට එක්වන්න')}</button>:<button className="text-button practice-entry" aria-label={say('Test Play · Practice with bots','පුහුණු තරගය')} onClick={openPractice}>{say('Practice with bots','පුහුණු තරගය')}</button>}
-          {player&&!!saved('practice')&&<button className="text-button" onClick={openPractice}>{say('Resume Omi practice','ඕමි පුහුණුව දිගටම')}</button>}
-          {!!saved('higanna')&&<button className="text-button" onClick={()=>{join(false);go('Higanna')}}>{say('Resume Higanna','හිඟන්නා දිගටම')}</button>}
+          {((player&&saved('practice'))||saved('higanna'))?<section className="continue-list"><strong>{say('Continue playing','දිගටම සෙල්ලම් කරන්න')}</strong>
+          {player&&!!saved('practice')&&<button className="text-button" onClick={openPractice}><RotateCcw size={17}/>{say('Resume Omi practice','ඕමි පුහුණුව දිගටම')}</button>}
+          {!!saved('higanna')&&<button className="text-button" onClick={()=>{join(false);go('Higanna')}} ><RotateCcw size={17}/>{say('Resume Higanna','හිඟන්නා දිගටම')}</button>}
+          </section>:null}
           </>}
         </>:<>
           <div className="hub-title"><button className="icon-button" aria-label={say('Back','ආපසු')} onClick={()=>go(games.includes(tab)?'games':'home')}><ArrowLeft/></button>
           <h1>{tab==='settings'?tr('Settings'):tab==='games'&&joining?say('Join room','කාමරයකට එක්වන්න'):tabs[keys.indexOf(tab)]??labels[games.indexOf(tab)]}</h1></div>
           {tab==='settings'?<>
-            <details><summary>{say('General','සාමාන්‍ය')}</summary><button className="text-button" onClick={switchLanguage}>{say('සිංහල','English')}</button><OfflineDownload/>{installApp&&<button className="text-button" onClick={installApp}>{tr('Install app')}</button>}</details>
+            <details><summary><SlidersHorizontal/>{say('General','සාමාන්‍ය')}</summary><button className="text-button" onClick={switchLanguage}>{say('සිංහල','English')}</button>{installApp&&<button className="text-button" onClick={installApp}>{tr('Install app')}</button>}</details>
             <SoundSettings grouped/>
-            <details><summary>{say('Privacy','පෞද්ගලිකත්වය')}</summary><button className="text-button" onClick={()=>go('friends')}>{say('Mute or block players','මිතුරන් නිහඬ හෝ අවහිර කරන්න')}</button>{player&&<button className="text-button" onClick={openSettings}>{say('Account & sign out','ගිණුම සහ ඉවත් වීම')}</button>}</details>
-            <button className="hub-link" onClick={()=>library()}>{say('Help · Choose a game for its rules','උදව් · නීති බලන්න ක්‍රීඩාව තෝරන්න')}</button>
-            <button className="hub-link" onClick={()=>panel('2')}>{say('About OMI','OMI ගැන')}</button>
+            <details><summary><Accessibility/>{say('Accessibility','ප්‍රවේශ්‍යතාව')}</summary><MotionSetting/></details>
+            <details><summary><Download/>{say('Offline games','අන්තර්ජාලය නැතිව ක්‍රීඩා')}</summary><OfflineDownload/></details>
+            <details><summary><Shield/>{say('Privacy','පෞද්ගලිකත්වය')}</summary><button className="text-button" onClick={()=>go('friends')}>{say('Mute or block players','මිතුරන් නිහඬ හෝ අවහිර කරන්න')}</button>{player&&<button className="text-button" onClick={openSettings}>{say('Account & sign out','ගිණුම සහ ඉවත් වීම')}</button>}</details>
+            <button className="hub-link" onClick={()=>library()}><CircleHelp/>{say('Help · Choose a game for its rules','උදව් · නීති බලන්න ක්‍රීඩාව තෝරන්න')}</button>
+            <button className="hub-link" onClick={()=>panel('2')}><Info/>{say('About OMI','OMI ගැන')}</button>
           </>:tab==='games'?current?<button className="button primary" onClick={openTable}>{tr('Return to room')}</button>:<>
             {joining&&<small>{say('Choose the game on your invitation','ඇරයුමේ ඇති ක්‍රීඩාව තෝරන්න')}</small>}
             <div className="game-grid">{games.map((game,i)=><button key={game} aria-label={labels[i]} onClick={()=>game==='Omi'&&joining&&player?setModal('join'):go(game)}>
@@ -123,8 +140,8 @@ export function Home({ invite, openTable, openPractice, installApp, openProfile,
           <button className="button secondary" onClick={()=>panel('')}>{say('Back','ආපසු')}</button>
         </Dialog>}
       </section>
-      <nav className="hub-tabs">{[House,Layers,Users,Trophy,CircleUser].map((Symbol,i)=><button key={keys[i]} aria-current={tab===keys[i]?'page':undefined} onClick={()=>i===1?library():go(keys[i])}><Symbol size={21}/>{tabs[i]}</button>)}</nav>
-      <button className="hub-settings icon-button" aria-label={tr('Settings')} onClick={()=>go('settings')}><Gear size={20}/></button>
+      <nav className="hub-tabs">{[House,Layers,Users,Trophy,CircleUser].map((Symbol,i)=><button key={keys[i]} aria-current={tab===keys[i]?'page':undefined} onClick={()=>i===1?library():go(keys[i])}><Symbol size={21}/>{tabs[i]}{player&&i===2&&tab==="home"&&<InviteBadge/>}</button>)}</nav>
+      {tools&&tab!=='settings'&&createPortal(<button className="hub-settings icon-button" aria-label={tr('Settings')} onClick={()=>go('settings')}><Gear size={20}/></button>,tools)}
     </main>
     {modal && player && <RoomDialog mode={modal} invite={invite} close={() => setModal(null)} joined={openTable} />}
   </>

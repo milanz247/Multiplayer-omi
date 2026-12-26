@@ -14,6 +14,7 @@ type Move struct {
 	As      []int
 }
 type Player struct {
+	Avatar string `json:",omitempty"`
 	AwayUntil  int64 `json:",omitempty"`
 	Left       bool  `json:",omitempty"`
 	Name       string
