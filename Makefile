@@ -8,8 +8,10 @@ test:
 race:
 	go test -race ./...
 integration:
+	$(MAKE) profile
 	test -n "$$OMI_TEST_MYSQL_DSN"
 	go test -race -v -count=1 -timeout=10m ./internal/server -run '^TestMySQL'
+	if [ "$$GITHUB_ACTIONS" = true ]; then bash scripts/socket-load.sh; fi
 up:
 	docker compose up --build -d
 

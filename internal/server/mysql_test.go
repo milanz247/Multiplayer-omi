@@ -65,6 +65,10 @@ func (s *simulation) boot(t *testing.T) {
 	cfg.Origins = s.origins
 	cfg.TrustProxy = true
 	cfg.Heartbeat = 5 * time.Second
+	if t.Name() == "TestMySQLSocketLoad" {
+		cfg.MaxConnections = 1024
+		cfg.Heartbeat = time.Minute
+	}
 	s.app = New(cfg, s.db, slog.New(slog.NewJSONHandler(t.Output(), nil)))
 	if err := s.app.Recover(context.Background()); err != nil {
 		t.Fatal(err)
