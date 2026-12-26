@@ -221,9 +221,14 @@ func clonePresidentRoom(old *presidentRoom) *presidentRoom {
 
 // Called with the President lock held. Voice seats stay aligned with the game.
 func (r *presidentRoom) snapshot(seat int) any {
-	seats := slices.Clone(r.ids)
+	seats := r.ids
+	cloned := false
 	for i := range seats {
 		if r.Players[i].Left || r.Players[i].Bot {
+			if !cloned {
+				seats = slices.Clone(seats)
+				cloned = true
+			}
 			seats[i] = ""
 		}
 	}

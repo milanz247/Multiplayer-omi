@@ -278,6 +278,7 @@ export class VoiceMesh {
 export function useVoice(room:string,player:string,online:boolean,members:string[]){
   const key=[...members].sort().join(',')
   const mesh=useMemo(()=>new VoiceMesh(room,player,()=>new Set()),[room,player])
+  const snapshot=useSyncExternalStore(mesh.subscribe,mesh.get,mesh.get)
   useLayoutEffect(()=>mesh.setMembers(key),[mesh,key])
   useEffect(()=>{mesh.listen();return mesh.dispose},[mesh])
   useEffect(()=>{mesh.setOnline(online)},[mesh,online])

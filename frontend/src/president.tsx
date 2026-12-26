@@ -180,6 +180,7 @@ export function President({name,close,initialJoin=false}:{initialJoin?:boolean;n
   const [busy,setBusy]=useState(false)
   const [rules,change]=useState(defaults)
   const [moveLatency,setMoveLatency]=useState<number|null>(null)
+  const previousOnline=useRef(online)
   const ping=useStateSlice(s=>s.latency)
   const [restoring,setRestoring]=useState(()=>!!name&&!!sessionStorage.getItem("president-room"))
   useEffect(()=>{
@@ -247,7 +248,7 @@ export function President({name,close,initialJoin=false}:{initialJoin?:boolean;n
     if(!game||busy||lost||recover||leaving||(!game.Code&&!game.Players[game.Turn]?.Bot))return
     const controller=new AbortController()
     let pending=false
-    const interval=visibleInterval(async()=>{
+    const poll=async()=>{
       if(pending)return
       pending=true
       try{
@@ -264,8 +265,11 @@ export function President({name,close,initialJoin=false}:{initialJoin?:boolean;n
         if(e instanceof ApiError&&e.status===404){setLost(true);report(t('Room closed','කාමරය වැසුණා'))}
         else report(explain(e))
       }finally{pending=false}
-    // Only offline bots need a local timer. Online snapshots arrive over WebSocket.
-    },!game.Code?720:online?8000:1500)
+    }
+    // Immediately reclaim the seat after a network handover.
+    if(game.Code&&online&&!previousOnline.current)void poll()
+    previousOnline.current=online
+    const interval=visibleInterval(poll,!game.Code?720:online?8000:1500)
     return ()=>{interval();controller.abort()}
   },[game,busy,lost,recover,leaving,online])
   useEffect(()=>{setPresidentActive(!!game?.Code&&!lost);return()=>setPresidentActive(false)},[game?.Code,lost])
