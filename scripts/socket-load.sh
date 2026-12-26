@@ -8,4 +8,9 @@ OMI_DISPOSABLE_LOAD=1 go test -count=1 -timeout=5m -v ./internal/server -run '^T
 # Exercise actual rooms separately from the connected-client ping test.
 if [[ "${GITHUB_EVENT_NAME:-}" == pull_request ]]; then
   bash scripts/stability-load.sh 50
+  if [[ "${GITHUB_HEAD_REF:-}" == phase16/stability ]]; then
+    for size in 100 250 500; do
+      bash scripts/stability-load.sh "$size"
+    done
+  fi
 fi
