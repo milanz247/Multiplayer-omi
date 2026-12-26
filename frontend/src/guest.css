@@ -1,0 +1,13 @@
+.app .hub{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+.hub .menu-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.menu-pair .button{min-width:0;padding-inline:6px}
+.hub .guest-id{display:grid;justify-items:center;gap:8px;padding:20px;border:1px solid #fff2;border-radius:22px;background:#ffffff08;overflow-wrap:anywhere;text-align:center}
+.guest-id .avatar{width:72px;height:72px}
+.guest-id strong{font-size:1.35rem}
+.hub .guest-id small{font-size:.8rem}
+.app .hub-home .profile-trigger{max-width:100%;margin-inline:auto}
+.hub-home .profile-trigger strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hub .hub-Omi button.button{justify-content:flex-start;padding-inline:22px;gap:16px;min-height:62px}
+.hub-Omi button svg{flex:none}
+.hub .guest-entry input{font-size:16px}
+@media(max-height:510px){.hub-home .menu-pair{grid-column:1/-1}}

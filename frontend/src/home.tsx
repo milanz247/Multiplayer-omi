@@ -1,12 +1,10 @@
 import {createPortal} from 'react-dom'
 import {SlidersHorizontal, Shield, CircleHelp, Info, Accessibility, Download, RotateCcw} from 'lucide-react'
 import {downloadOffline} from './pwa'
-import {House, Layers, Users, Trophy, CircleUser, Settings as Gear, ArrowLeft, ChevronRight, Play, KeyRound} from 'lucide-react'
+import {BookOpen, Bot, Plus, Trophy, Settings as Gear, ArrowLeft, ChevronRight, Play, KeyRound} from 'lucide-react'
 import {Progress} from './Progress'
-import {saved} from './offline'
 import {switchLanguage} from './lang'
 import {lazy, Suspense} from 'react'
-import {InviteBadge,Social} from './Social'
 import {Club} from './Club'
 import { LeaveMatch } from './LeaveMatch'
 
@@ -15,7 +13,7 @@ import { SoundSettings } from './ui'
 import { tr } from './lang'
 import { useState } from 'react'
 
-import { guest, service } from './api'
+import { offlineGuest, guest, service } from './api'
 import { roomCode, type RoomMode, type Settings } from './protocol'
 import { applyRoom, synchronize, useStateSlice } from './state'
 import { Avatar, Card, Dialog, ErrorLine, FieldSettings, Icon, NameForm, useAction } from './ui'
@@ -63,17 +61,15 @@ export function Home({ tools, invite, openTable, openPractice, installApp, openP
   const disabled = network === 'offline' || network === 'replaced'
   const [leaveOpen,setLeaveOpen]=useState(false)
   const [tab,setTab]=useState('home')
-  const [joining,join]=useState(false)
   const go=(next:string)=>{setTab(next);window.scrollTo(0,0)}
   const games=['Omi','Higanna']
   const labels=[say('Omi','ඕමි'),say('Higanna','හිඟන්නා')]
-  const tabs=[say('Home','මුල් පිටුව'),say('Games','ක්‍රීඩා'),say('Friends','මිතුරන්'),say('Rankings','ශ්‍රේණි'),say('Profile','පැතිකඩ')]
-  const keys=['home','games','friends','ranks','profile']
-  const profile=player&&<button className="home-player profile-trigger" onClick={openProfile}><Avatar name={player.display_name} avatarId={player.avatar_id}/><strong>{player.display_name}</strong><ChevronRight size={17}/></button>
-  const signin=<div className="home-signin">{invite&&<p>{say('Room','කාමරය')} {invite}</p>}{disabled?<p>{tr('Reconnect to the internet to take a seat.')}</p>:<NameForm action={guest} label={tr('Enter the card room')}/>}</div>
-  const library=(inviteOnly=false)=>{join(inviteOnly);go('games')}
+  const active=player ?? (network==='offline'?offlineGuest():null)
+  const named=!!active?.display_name.trim()
+  const profile=player&&<button className="home-player profile-trigger" onClick={()=>go('profile')}><Avatar name={player.display_name} avatarId={player.avatar_id}/><strong>{player.display_name}</strong><ChevronRight size={17}/></button>
+  const signin=<div className="home-signin">{invite&&<p>{say('Room','කාමරය')} {invite}</p>}{!named && disabled?<p>{tr('Reconnect to the internet to take a seat.')}</p>:<NameForm action={guest} label={tr('Enter the card room')}/>}</div>
   const loading = <main className="shell loading" role="status">{tr('Loading table…')}</main>
-  if(tab==='Higanna')return <Suspense fallback={loading}><Higanna initialJoin={joining} name={player?.display_name} close={()=>go('games')}/></Suspense>
+  if(named && tab==='Higanna')return <Suspense fallback={loading}><Higanna initialJoin={false} name={active?.display_name} close={()=>go('games')}/></Suspense>
   return <>
     <main className="hub">
       <section className={'hub-page page-'+tab+' '+(tab==='settings'?'settings-page':'hub-'+tab)} key={tab}>
@@ -81,53 +77,61 @@ export function Home({ tools, invite, openTable, openPractice, installApp, openP
           <div className="brand-fan" aria-hidden="true"><Card card="JC"/><Card card="KH"/><Card card="AS"/></div>
           <h1>OMI</h1>
           <p className="hub-tag">{say('Sri Lankan card room','ශ්‍රී ලාංකික කාඩ් ක්‍රීඩා')}</p>
-          {player?<>{profile}<Progress compact/></>:signin}
+          {!named?signin:<>
+          {profile}
           {current?<><button className="button primary" onClick={openTable}>{current.game_id?tr('Resume game'):tr('Return to room')}</button>
           {current.status==='IN_PROGRESS'&&current.game_id&&<>
             <button className="text-button" onClick={()=>setLeaveOpen(true)}>{tr('Leave match')}</button>
             {leaveOpen&&<Dialog title={tr('Leave this match?')} close={()=>setLeaveOpen(false)}><LeaveMatch gameId={current.game_id} roomId={current.room_id} onLeave={()=>setLeaveOpen(false)}/></Dialog>}
           </>}</>:<>
-          <button className={'button hub-play '+(player?'primary':'secondary')} onClick={()=>library()}><Play size={20} fill="currentColor"/>{say('Play games','ක්‍රීඩා කරන්න')}</button>
-          {player?<button className="button secondary" onClick={()=>library(true)}><KeyRound size={19}/>{say('Join room','කාමරයකට එක්වන්න')}</button>:<button className="text-button practice-entry" aria-label={say('Test Play · Practice with bots','පුහුණු තරගය')} onClick={openPractice}>{say('Practice with bots','පුහුණු තරගය')}</button>}
-          {((player&&saved('practice'))||saved('higanna'))?<section className="continue-list"><strong>{say('Continue playing','දිගටම සෙල්ලම් කරන්න')}</strong>
-          {player&&!!saved('practice')&&<button className="text-button" onClick={openPractice}><RotateCcw size={17}/>{say('Resume Omi practice','ඕමි පුහුණුව දිගටම')}</button>}
-          {!!saved('higanna')&&<button className="text-button" onClick={()=>{join(false);go('Higanna')}} ><RotateCcw size={17}/>{say('Resume Higanna','හිඟන්නා දිගටම')}</button>}
-          </section>:null}
+          <button className="button primary" disabled={disabled || !player} onClick={()=>setModal('join')}><KeyRound size={20}/>{tr('Join room')}</button>
+          <button className="button secondary" onClick={()=>go('games')}><Play size={20}/>{say('Play games','ක්‍රීඩා කරන්න')}</button>
+          </>}
+          <div className="menu-pair">
+            <button className="button secondary" onClick={()=>panel('2')}><Info size={18}/>{say('Credits','නිර්මාණය')}</button>
+            <button className="button secondary" onClick={()=>panel('3')}><CircleHelp size={18}/>{say('Help','උදව්')}</button>
+          </div>
           </>}
         </>:<>
-          <div className="hub-title"><button className="icon-button" aria-label={say('Back','ආපසු')} onClick={()=>go(games.includes(tab)?'games':'home')}><ArrowLeft/></button>
-          <h1>{tab==='settings'?tr('Settings'):tab==='games'&&joining?say('Join room','කාමරයකට එක්වන්න'):tabs[keys.indexOf(tab)]??labels[games.indexOf(tab)]}</h1></div>
+          <div className="hub-title"><button className="icon-button" aria-label={say('Back','ආපසු')} onClick={()=>go(tab==='ranks'?'profile':games.includes(tab)?'games':'home')}><ArrowLeft/></button>
+          <h1>{tab==='settings'?tr('Settings'):tab==='games'?say('Games','ක්‍රීඩා'):tab==='profile'?say('Guest profile','අමුත්තන්ගේ පැතිකඩ'):tab==='ranks'?say('Rankings','ශ්‍රේණි'):labels[games.indexOf(tab)]}</h1></div>
           {tab==='settings'?<>
             <details><summary><SlidersHorizontal/>{say('General','සාමාන්‍ය')}</summary><button className="text-button" onClick={switchLanguage}>{say('සිංහල','English')}</button>{installApp&&<button className="text-button" onClick={installApp}>{tr('Install app')}</button>}</details>
             <SoundSettings grouped/>
             <details><summary><Accessibility/>{say('Accessibility','ප්‍රවේශ්‍යතාව')}</summary><MotionSetting/></details>
             <details><summary><Download/>{say('Offline games','අන්තර්ජාලය නැතිව ක්‍රීඩා')}</summary><OfflineDownload/></details>
-            <details><summary><Shield/>{say('Privacy','පෞද්ගලිකත්වය')}</summary><button className="text-button" onClick={()=>go('friends')}>{say('Mute or block players','මිතුරන් නිහඬ හෝ අවහිර කරන්න')}</button>{player&&<button className="text-button" onClick={openSettings}>{say('Account & sign out','ගිණුම සහ ඉවත් වීම')}</button>}</details>
-            <button className="hub-link" onClick={()=>library()}><CircleHelp/>{say('Help · Choose a game for its rules','උදව් · නීති බලන්න ක්‍රීඩාව තෝරන්න')}</button>
-            <button className="hub-link" onClick={()=>panel('2')}><Info/>{say('About OMI','OMI ගැන')}</button>
-          </>:tab==='games'?current?<button className="button primary" onClick={openTable}>{tr('Return to room')}</button>:<>
-            {joining&&<small>{say('Choose the game on your invitation','ඇරයුමේ ඇති ක්‍රීඩාව තෝරන්න')}</small>}
-            <div className="game-grid">{games.map((game,i)=><button key={game} aria-label={labels[i]} onClick={()=>game==='Omi'&&joining&&player?setModal('join'):go(game)}>
+            <details><summary><Shield/>{say('Privacy','පෞද්ගලිකත්වය')}</summary><p>{say('This browser remembers your guest name and avatar for offline play.','බ්‍රවුසරය ඔබේ නම හා රූපය නොබැඳි ක්‍රීඩා සඳහා මතක තබා ගනී.')}</p>{player&&<button className="text-button" onClick={openSettings}>{say('Account & sign out','ගිණුම සහ ඉවත් වීම')}</button>}</details>
+          </>:!named?signin:tab==='games'?current?<button className="button primary" onClick={openTable}>{tr('Return to room')}</button>:<>
+            <div className="game-grid">{games.map((game,i)=><button key={game} aria-label={labels[i]} onClick={()=>go(game)}>
               <span aria-hidden="true"><Card card={game==='Omi'?'AS':'2H'}/><Card card={game==='Omi'?'KH':'3C'}/></span>
               <strong>{labels[i]}</strong><small>{game==='Omi'?'4':'3–10'} {say('players','දෙනෙක්')} · {say('Online + offline','තනිව / සමඟ')}</small></button>)}</div>
           </>:tab==='Omi'?<>
-            {player?<><button className="button primary" disabled={disabled} onClick={()=>setModal('create')}>{tr('Create room')}</button>
-            <button className="button secondary" disabled={disabled} onClick={()=>setModal('join')}>{tr('Join room')}</button>
-            <Club me={player.player_id} open={openTable} play/></>:signin}
-            <button className="button secondary practice-entry" onClick={openPractice}>{say('Practice with bots','පුහුණු තරගය')}</button>
-            <button className="text-button" onClick={()=>panel('1')}>{say('How to play','සෙල්ලම් කරන හැටි')}</button>
-          </>:!player?signin:tab==='friends'?<Social inline open={openTable}/>:tab==='ranks'?<Club me={player.player_id} open={openTable}/>:<>
-            {profile}<Progress/><button className="button secondary" onClick={history}>{tr('Match history')}</button>
+            <button className="button primary" disabled={!player||disabled} onClick={()=>setModal('create')}><Plus/>{tr('Create room')}</button>
+            <button className="button secondary" disabled={!player||disabled} onClick={()=>setModal('join')}><KeyRound/>{tr('Join room')}</button>
+            <button className="button secondary practice-entry" onClick={openPractice}><Bot/>{say('Practice with bots','බොට් සමඟ පුහුණු වන්න')}</button>
+            <button className="button secondary" onClick={()=>panel('1')}><BookOpen/>{say('How to play','සෙල්ලම් කරන හැටි')}</button>
+          </>:!player?signin:tab==='ranks'?<Club/>:<>
+            <div className="guest-id"><Avatar name={player.display_name} avatarId={player.avatar_id}/><strong>{player.display_name}</strong><small>Guest ID · {player.player_id}</small></div>
+            <button className="button primary" onClick={openProfile}>{tr('Edit profile')}</button>
+            <Progress/>
+            <button className="button secondary" onClick={()=>go('ranks')}><Trophy/>{say('Rankings','ශ්‍රේණි')}</button>
+            <button className="button secondary" onClick={history}>{tr('Match history')}</button>
             <button className="text-button" onClick={openSettings}>{say('Account & sign out','ගිණුම සහ ඉවත් වීම')}</button>
           </>}
         </>}
-        {info && <Dialog title={[say('Settings','සැකසුම්'),say('How to play','සෙල්ලම් කරන හැටි'),say('Credits','නිර්මාණය')][Number(info)]} close={()=>panel('')}>
-          {info==='0'? <SoundSettings /> : info==='1'? <>
+        {info && <Dialog title={[say('Settings','සැකසුම්'),say('How to play','සෙල්ලම් කරන හැටි'),say('Credits','නිර්මාණය'),say('Help','උදව්')][Number(info)]} close={()=>panel('')}>
+          {info==='3'? <>
+            <p>{say('Join room opens the six-digit Omi code. Keep any leading zeros. For Higanna, open Play games → Higanna and choose Join room.','ඕමි කාමරයට එක්වීමට මුල ඇති බිංදු සමඟ ඉලක්ක හයම දාන්න. හිඟන්නා සඳහා ක්‍රීඩා කරන්න → හිඟන්නා තෝරන්න.')}</p>
+            <p>{say('For a solo game choose Play games → Omi → Practice with bots. Tap your name to edit your photo or see rankings.','තනිව පුහුණු වීමට ක්‍රීඩා කරන්න → ඕමි → බොට් සමඟ පුහුණු වන්න තෝරන්න. රූපය වෙනස් කිරීමට හෝ ශ්‍රේණි බලන්න නම ඔබන්න.')}</p>
+            <p>{say('Lost connection? Reopen on the same device and browser, then resume. Signing out can lose access to your guest profile.','සම්බන්ධතාව බිඳුණොත් එම උපාංගයේ එම බ්‍රවුසරය නැවත විවෘත කරන්න. ඉවත් වුණොත් පැතිකඩට නැවත පිවිසීමට නොහැකි විය හැක.')}</p>
+          </> : info==='1'? <>
+            <p>{say('Two teams of two play counterclockwise. Each suit ranks A, K, Q, J, 10, 9, 8, 7. Choose 5 or 10 tokens to win. In duo mode two bots fill the table.','දෙදෙනා බැගින් පිල් දෙකක් වාමාවර්තව ක්‍රීඩා කරයි. බල අනුපිළිවෙළ A, K, Q, J, 10, 9, 8, 7. ඉලක්කය ලකුණු 5 හෝ 10යි. දෙදෙනාගේ ක්‍රමයේ බොට් දෙදෙනෙක් එක්වෙති.')}</p>
+            <p>{say('The player to the dealer’s right calls trump and leads after everyone receives four more cards. Tap a legal card on your turn. The winner leads next.','බෙදන්නාට දකුණේ ක්‍රීඩකයා තුරුම්පු කියයි. තව කාඩ් හතර බැගින් ලැබුණු පසු ඔහු මුලින්ම දමයි. වාරයේදී සුදුසු කාඩ් එක ඔබන්න. ඊළඟ වටය දිනූ අය අරඹයි.')}</p>
             <p>{say('Share the six-digit code with three friends. Sit opposite your partner. Everyone taps Ready, then the host starts.','යහළුවන් තිදෙනාට අංක හයේ කේතය යවන්න. හවුල්කරු ඉදිරිපස අසුනේ ඉඳිය යුතුයි. සැම දෙනා සූදානම් වූ පසු හිමිකරු තරගය අරඹයි.')}</p>
             <p>{say('Choose trump after the first four cards. Follow the led suit if possible. Otherwise play any card. Highest trump wins, or the highest card of the led suit.','මුල් කාඩ් හතර බලා තුරුම්පු තෝරන්න. මුලින් දැමූ වර්ගය අතේ ඇත්නම් එයම දමන්න. නැත්නම් ඕනෑම කාඩ් එකක් දමන්න. වැඩිම තුරුම්පුව හෝ මුල් වර්ගයේ වැඩිම කාඩ් එක දිනයි.')}</p>
             <p>{say('Win 5–7 tricks for 1 token as trump callers or 2 as defenders. All eight earns 3. A tie carries over.','වට 5–7ක් දිනුවොත් තුරුම්පු කී පිලට ලකුණක් හෝ අනෙක් පිලට දෙකක්. කපෝතියට තුනක්. සම වුණොත් ඊළඟ අතට ගෙන යයි.')}</p>
           </> : <>
-            <strong>OMI · Milan Madusanka</strong>
+            <strong>{say('Developed by','නිර්මාණය කළේ')} Milan Madusanka · December 2026</strong>
             <div className="stars" aria-label="Personal rating">{[1,2,3,4,5].map(n=><button key={n} aria-label={String(n)} onClick={()=>{rate(n);try{localStorage.setItem('omi.rating',String(n))}catch{/* session */}}}>{rating>=n?'★':'☆'}</button>)}</div>
             <small>{say('Your rating stays on this device.','ඔබේ ඇගයීම මේ උපාංගයේ පමණක් තබා ගනී.')}</small>
             <button className="button primary" onClick={async()=>{const url=location.origin;try{if(navigator.share) await navigator.share({title:'OMI',url});else {await navigator.clipboard.writeText(url);report(say('Link copied','සබැඳිය පිටපත් කළා'))}}catch{report(url)}}}>{say('Share game','බෙදාගන්න')}</button>
@@ -138,7 +142,6 @@ export function Home({ tools, invite, openTable, openPractice, installApp, openP
           <button className="button secondary" onClick={()=>panel('')}>{say('Back','ආපසු')}</button>
         </Dialog>}
       </section>
-      <nav className="hub-tabs">{[House,Layers,Users,Trophy,CircleUser].map((Symbol,i)=><button key={keys[i]} aria-current={tab===keys[i]?'page':undefined} onClick={()=>i===1?library():go(keys[i])}><Symbol size={21}/>{tabs[i]}{player&&i===2&&tab==="home"&&<InviteBadge/>}</button>)}</nav>
       {tools&&tab!=='settings'&&createPortal(<button className="hub-settings icon-button" aria-label={tr('Settings')} onClick={()=>go('settings')}><Gear size={20}/></button>,tools)}
     </main>
     {modal && player && <RoomDialog mode={modal} invite={invite} close={() => setModal(null)} joined={openTable} />}

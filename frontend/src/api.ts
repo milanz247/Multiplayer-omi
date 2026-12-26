@@ -23,7 +23,7 @@ export function explain(e: unknown) {
 }
 export const requestId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('')
 export const authKey = 'omi.refresh.v1'
-const storedRefresh = z.object({ token: z.string().min(1), expires: z.number() })
+const storedRefresh = z.object({ token: z.string().min(1), expires: z.number(), player: p.profile.optional() })
 const envelope = z.object({ data: z.unknown() })
 let auth: p.Credentials | null = null
 let flight: Promise<p.Credentials> | undefined
@@ -31,6 +31,14 @@ let epoch = 0
 const listeners = new Set<(auth: p.Credentials | null) => void>()
 export const onAuth = (fn: (auth: p.Credentials | null) => void) => { listeners.add(fn); return () => { listeners.delete(fn) } }
 export const currentAuth = () => auth
+// Local display only. Offline practice never grants API credentials.
+export function offlineGuest(){
+  try {
+    const entry=storedRefresh.parse(JSON.parse(localStorage.getItem(authKey) ?? 'null'))
+    if(entry.expires>Date.now() && entry.player?.display_name.trim()) return entry.player
+  } catch { /* no usable saved session */ }
+  return null
+}
 function stored() {
   try {
     const value = storedRefresh.parse(JSON.parse(localStorage.getItem(authKey) ?? 'null'))
@@ -40,7 +48,7 @@ function stored() {
 function setAuth(next: p.Credentials | null) {
   auth = next
   try {
-    if (next) localStorage.setItem(authKey, JSON.stringify({ token: next.refresh_token, expires: Date.parse(next.refresh_expires_at) }))
+    if (next) localStorage.setItem(authKey, JSON.stringify({ token: next.refresh_token, player: next.player, expires: Date.parse(next.refresh_expires_at) }))
     else localStorage.removeItem(authKey)
   } catch { /* in-memory session still works */ }
   listeners.forEach(fn => fn(next))

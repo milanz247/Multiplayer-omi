@@ -241,6 +241,7 @@ test('mobile profile allows name and avatar selection and saves both', async ({ 
     return route.fulfill({ json: { data: { ...players[0], display_name: 'Milan', avatar_id: 'portrait-08' } } })
   })
   await page.locator('.profile-trigger').click()
+  await page.getByRole('button',{name:'Edit profile',exact:true}).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByRole('button', { name: 'Portrait 08' })).toBeVisible()
   await dialog.getByLabel('Display name').fill('Milan')
@@ -250,8 +251,8 @@ test('mobile profile allows name and avatar selection and saves both', async ({ 
   await dialog.getByRole('button', { name: 'Save profile' }).click()
   await expect(dialog).not.toBeVisible()
   expect(submitted).toEqual({ display_name: 'Milan', avatar_id: 'portrait-08' })
-  await expect(page.locator('.profile-trigger')).toContainText('Milan')
-  await expect(page.locator('.profile-trigger .avatar')).toHaveAttribute('data-avatar-id', 'portrait-08')
+  await expect(page.locator('.guest-id')).toContainText('Milan')
+  await expect(page.locator('.guest-id .avatar')).toHaveAttribute('data-avatar-id', 'portrait-08')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy()
 })
 
@@ -302,7 +303,8 @@ test('Sinhala guest menu remains usable on a narrow phone and after rotation', a
   await expect(page.locator('.home-signin button')).toBeEnabled()
   for (const [width,height] of [[320,640],[640,320],[412,915],[915,412]]) {
     await page.setViewportSize({width,height})
-    await expect(page.locator('.practice-entry')).toBeVisible()
+    await expect(page.locator('.practice-entry')).toHaveCount(0)
+    await expect(page.locator('.home-signin')).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   }
   await page.locator('.hub-settings').click()
@@ -342,7 +344,7 @@ test('Team B sees its own live tricks first and keeps tokens across deals', asyn
 test('Games library opens only Omi and Higanna and keeps navigation separate',async({page},info)=>{
   await page.setViewportSize({width:345,height:768})
   await visualFixture(page,'home',0)
-  await expect(page.locator('.hub-tabs button')).toHaveCount(5)
+  await expect(page.locator('.hub-tabs button')).toHaveCount(0)
   await page.screenshot({path:info.outputPath('new-home.png')})
   await page.getByRole('button',{name:'Play games'}).click()
   const grid=page.locator('.game-grid')
@@ -355,17 +357,20 @@ test('Games library opens only Omi and Higanna and keeps navigation separate',as
     await page.getByRole('button',{name:/Back/}).first().click()
     await expect(grid).toBeVisible()
   }
-  for(const tab of ['Friends','Rankings','Profile','Home']){
-    await page.locator('.hub-tabs').getByText(tab,{exact:true}).click()
-    await expect(page.locator('.hub-tabs [aria-current]')).toHaveText(tab)
-    if(tab==='Friends')await expect(page.locator('.person').first()).toContainText('Kavi')
-    if(tab==='Rankings')await expect(page.locator('.podium>div')).toHaveCount(3)
-    if(tab==='Profile')await expect(page.locator('.stats-panel progress')).toHaveAttribute('value','130')
-    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
-    await page.screenshot({path:info.outputPath(tab+'.png')})
+  const back=()=>page.getByRole('button',{name:'Back',exact:true}).first().click()
+  await back()
+  await page.locator('.profile-trigger').click()
+  await expect(page.locator('.stats-panel progress')).toHaveAttribute('value','130')
+  await page.getByRole('button',{name:'Rankings'}).click()
+  await expect(page.locator('.podium>div')).toHaveCount(3)
+  await back()
+  await back()
+  for(const name of ['Credits','Help']){
+    await page.getByRole('button',{name,exact:true}).click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await page.getByRole('dialog').getByText('Back',{exact:true}).click()
   }
   await page.getByRole('button',{name:'Join room'}).click()
-  await grid.getByText('Omi',{exact:true}).click()
   await expect(page.getByLabel('Six-digit room code')).toBeVisible()
 })
 
@@ -397,9 +402,13 @@ test('guest restores the same ID and photo on reload',async({page})=>{
   await page.setViewportSize({width:360,height:780})
   await page.goto('/')
   const signup=page.waitForResponse(r=>r.url().endsWith('/auth/guest')&&r.ok())
-  await page.getByRole('button',{name:'Continue as guest'}).click()
+  await page.getByLabel('Display name').fill('   ')
+  await expect(page.locator('.guest-entry button')).toBeDisabled()
+  await page.getByLabel('Display name').fill('Guest photo')
+  await page.getByRole('button',{name:'Enter the card room'}).click()
   const first=(await (await signup).json()).data.player
   await page.locator('.profile-trigger').click()
+  await page.getByRole('button',{name:'Edit profile',exact:true}).click()
   const editor=page.locator('.profile-editor')
   const image=await page.evaluate(()=>{
     const canvas=document.createElement('canvas')
@@ -411,9 +420,15 @@ test('guest restores the same ID and photo on reload',async({page})=>{
   await editor.locator('input[type=file]').setInputFiles({name:'photo.png',mimeType:'image/png',buffer:Buffer.from(image,'base64')})
   await expect(editor.locator('.player-photo')).toBeVisible()
   await editor.getByRole('button',{name:'Save profile'}).click()
-  await expect(page.locator('.profile-trigger img.player-photo')).toBeVisible()
+  await expect(page.locator('.guest-id img.player-photo')).toBeVisible()
   const refresh=page.waitForResponse(r=>r.url().endsWith('/auth/refresh')&&r.ok())
   await page.reload()
   expect((await (await refresh).json()).data.player.player_id).toBe(first.player_id)
   await expect(page.locator('.profile-trigger img.player-photo')).toBeVisible()
+})
+
+test('practice deep link requires a guest name',async({page})=>{
+  await page.goto('/practice')
+  await expect(page.getByLabel('Display name')).toBeVisible()
+  await expect(page.getByText('Start practice')).toHaveCount(0)
 })

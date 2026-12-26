@@ -1,4 +1,3 @@
-import {Social} from './Social'
 import { tr, sinhala } from './lang'
 import { say } from './garden'
 import { useEffect, useState } from 'react'
@@ -55,7 +54,7 @@ export function Lobby({ room, home }: { room: Room; home: () => void }) {
       <p className="muted">{duo ? say(`2 + 2 Bots · ${humans.length}/2 players`, `බොට්ලා 2ක් · ක්‍රීඩකයන් ${humans.length}/2`) : `${room.members.length} of 4 seated`} · {room.settings.target_tokens} {say('tokens to win','ලකුණු')}</p>
     </div>
     <div className="lobby-board">
-      <Social/>
+
       <div className="invite-box">
         <span>{tr('Room code')}</span><strong data-testid="room-code">{room.room_code}</strong>
         <div className="inline-actions">

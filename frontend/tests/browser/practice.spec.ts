@@ -1,10 +1,15 @@
+import {namedGuest} from './namedGuest'
 import {test,expect} from 'playwright/test'
 
 test.use({reducedMotion:'reduce',serviceWorkers:'block'})
 test('guest practice deals and plays a hand with three bots at mobile dimensions',async({page})=>{
   await page.setViewportSize({width:390,height:844})
+  await namedGuest(page)
   await page.goto('/')
-  await page.getByRole('button',{name:/Test Play/}).click()
+  await page.getByRole('button',{name:'Play games'}).click()
+  await page.getByRole('button',{name:'Omi',exact:true}).click()
+  await expect(page.locator('.hub-Omi .button')).toHaveCount(4)
+  await page.getByRole('button',{name:'Practice with bots'}).click()
   await page.getByRole('button',{name:'Start practice'}).click()
   await expect(page.locator('.hand-button')).toHaveCount(4)
   await page.getByRole('button',{name:'Spades',exact:true}).click()
@@ -25,7 +30,8 @@ test('guest practice deals and plays a hand with three bots at mobile dimensions
 for(const [width,height] of [[320,640],[390,844],[844,390],[1280,720]]){
   test(`practice cards stay on screen at ${width} × ${height}`,async({page})=>{
     await page.setViewportSize({width,height})
-    await page.goto('/practice')
+    await namedGuest(page)
+  await page.goto('/practice')
     await page.getByRole('button',{name:'Start practice'}).click()
     await page.getByRole('button',{name:'Spades',exact:true}).click()
     await page.getByRole('button',{name:/Confirm/}).click()
@@ -39,6 +45,7 @@ for(const [width,height] of [[320,640],[390,844],[844,390],[1280,720]]){
 
 test('long press previews an unplayable and a playable card without playing it', async ({page}) => {
   await page.setViewportSize({width:390,height:844})
+  await namedGuest(page)
   await page.goto('/practice')
   await page.getByRole('button',{name:'Start practice'}).click()
   const cdp = await page.context().newCDPSession(page)
@@ -65,6 +72,7 @@ test('long press previews an unplayable and a playable card without playing it',
 })
 
 test('practice restores a dealt hand',async({page})=>{
+  await namedGuest(page)
   await page.goto('/practice')
   await page.getByText('Start practice').click()
   const hand=page.locator('.hand-slot')
@@ -78,6 +86,7 @@ test('practice restores a dealt hand',async({page})=>{
 })
 
 test('drag a legal card to the table once',async({page})=>{
+  await namedGuest(page)
   await page.goto('/practice')
   await page.getByText('Start practice').click()
   await page.getByRole('button',{name:'Spades',exact:true}).click()
