@@ -137,12 +137,6 @@ function MatchHistory({ id, back, open }: { id?: string; back: () => void; open:
   </main>
 }
 function App() {
-  const [intro, setIntro] = useState(() => location.pathname === '/' && !matchMedia('(prefers-reduced-motion: reduce)').matches)
-  useEffect(() => {
-    if (!intro) return
-    const timer = setTimeout(() => setIntro(false), 1150)
-    return () => clearTimeout(timer)
-  }, [intro])
   const ready = useStateSlice(s => s.ready)
   const player = useStateSlice(s => s.player)
   const network = useStateSlice(s => s.network)
@@ -172,7 +166,7 @@ function App() {
     return ()=>window.removeEventListener('omi-motion',update)
   },[reduceMotion])
   const [tools,setTools]=useState<HTMLDivElement|null>(null)
-  if (!ready || intro) return <LazyMotion features={motionFeatures}><MotionConfig reducedMotion={reduceMotion?"always":"user"}><Splash /></MotionConfig></LazyMotion>
+  if (!ready) return <LazyMotion features={motionFeatures}><MotionConfig reducedMotion={reduceMotion?"always":"user"}><Splash /></MotionConfig></LazyMotion>
   const table = path === '/table' && !!player
   const historyPath = /^\/history(?:\/([0-9a-f-]{36}))?$/.exec(path)
   const practice = path === '/practice' && !room

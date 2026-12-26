@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -65,6 +66,13 @@ func (s *simulation) boot(t *testing.T) {
 	cfg.Origins = s.origins
 	cfg.TrustProxy = true
 	cfg.Heartbeat = 5 * time.Second
+	if t.Name() == "TestMySQLConcurrentRooms" && os.Getenv("OMI_LOAD_ROOMS") != "" {
+		cfg.MaxConnections = 2048
+		cfg.Heartbeat = time.Minute
+		cfg.Turn = 2 * time.Minute
+		s.db.SetMaxOpenConns(24)
+		s.db.SetMaxIdleConns(24)
+	}
 	if t.Name() == "TestMySQLSocketLoad" {
 		cfg.MaxConnections = 1024
 		cfg.Heartbeat = time.Minute
@@ -575,7 +583,15 @@ func TestMySQLConcurrentRooms(t *testing.T) {
 	runtime.ReadMemStats(&before)
 	start := time.Now()
 	var actions atomic.Int64
-	const rooms = 12
+	rooms := 12
+	if size := os.Getenv("OMI_LOAD_ROOMS"); size != "" {
+		switch size {
+		case "50", "100", "250", "500":
+			rooms, _ = strconv.Atoi(size)
+		default:
+			t.Fatal("unsupported room count")
+		}
+	}
 	for i := range rooms {
 		t.Run(fmt.Sprintf("room_%02d", i), func(t *testing.T) {
 			t.Parallel()
