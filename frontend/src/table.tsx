@@ -403,7 +403,7 @@ export function Table({ game, room, home, history }: { game: p.Game; room: p.Roo
       <button className="board-tool board-eye" disabled={!previous.success} aria-label={sinhala?'පසුගිය වටය':'Last trick'} onClick={()=>inspect(true)}>
         <svg viewBox="0 0 32 24" width="26" fill="none" stroke="currentColor" strokeWidth="2.3"><path d="M2 12Q16 -7 30 12Q16 31 2 12Z"/><circle cx="16" cy="12" r="4"/></svg>
       </button>
-      <VoiceControls voice={voice} capacity={room.mode==='duo'?2:4}/>
+      <VoiceControls names={Object.fromEntries(room.members.map(m=>[m.player_id,m.display_name]))} voice={voice} capacity={room.mode==='duo'?2:4}/>
       {review && previous.success && <Dialog title={sinhala?'පසුගිය වටය':'Last trick'} close={()=>inspect(false)}>
         <div className="last-cards">{previous.data.plays.map(play=><div key={play.seat}><Card card={play.card_id}/><small>{previous.data.winning_seat===play.seat?'★ ':''}{game.players.find(person=>person.seat===play.seat)?.display_name}</small></div>)}</div>
       </Dialog>}

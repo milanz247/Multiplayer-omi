@@ -59,3 +59,13 @@ if command -v crontab >/dev/null && (crontab -l >"$backup/schedule" 2>"$backup/c
 else
   echo "Daily cron unavailable"
 fi
+
+# Print configuration presence only. Never write env or credentials to logs.
+if ! "${compose[@]}" config --format json | python3 -c '
+import json,sys
+env=json.load(sys.stdin)["services"]["backend"]["environment"]
+for name,keys in [("TURN",["VOICE_TURN_URLS","VOICE_TURN_SECRET"]),("Metrics",["METRICS_TOKEN"])]:
+    print(name, "configured" if all(env.get(k) for k in keys) else "not configured")
+'; then
+  echo "Optional service configuration check unavailable"
+fi

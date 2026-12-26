@@ -180,6 +180,7 @@ export function President({name,close,initialJoin=false}:{initialJoin?:boolean;n
   const [busy,setBusy]=useState(false)
   const [rules,change]=useState(defaults)
   const [moveLatency,setMoveLatency]=useState<number|null>(null)
+  const previousOnline=useRef(online)
   const ping=useStateSlice(s=>s.latency)
   const [restoring,setRestoring]=useState(()=>!!name&&!!sessionStorage.getItem("president-room"))
   useEffect(()=>{
@@ -247,7 +248,7 @@ export function President({name,close,initialJoin=false}:{initialJoin?:boolean;n
     if(!game||busy||lost||recover||leaving||(!game.Code&&!game.Players[game.Turn]?.Bot))return
     const controller=new AbortController()
     let pending=false
-    const interval=visibleInterval(async()=>{
+    const poll=async()=>{
       if(pending)return
       pending=true
       try{
@@ -264,8 +265,11 @@ export function President({name,close,initialJoin=false}:{initialJoin?:boolean;n
         if(e instanceof ApiError&&e.status===404){setLost(true);report(t('Room closed','කාමරය වැසුණා'))}
         else report(explain(e))
       }finally{pending=false}
-    // Bots advance on poll. Human turns normally arrive over WebSocket.
-    },!game.Code?720:game.Players[game.Turn]?.Bot?780:online?8000:1500)
+    }
+    // Immediately reclaim the seat after a network handover.
+    if(game.Code&&online&&!previousOnline.current)void poll()
+    previousOnline.current=online
+    const interval=visibleInterval(poll,!game.Code?720:online?8000:1500)
     return ()=>{interval();controller.abort()}
   },[game,busy,lost,recover,leaving,online])
   useEffect(()=>{setPresidentActive(!!game?.Code&&!lost);return()=>setPresidentActive(false)},[game?.Code,lost])
@@ -312,8 +316,8 @@ export function President({name,close,initialJoin=false}:{initialJoin?:boolean;n
         <button className="icon-button" aria-label={t('Table menu','මේසයේ මෙනුව')} onClick={()=>showSettings(true)}><EllipsisVertical size={20}/></button></>:!g&&!restoring?<><div className="hg-title"><h1>{t('President / Scum','ප්‍රසිඩන්ට් / ස්කම්')}</h1>
         <small>{t('3–10 players','ක්‍රීඩකයන් 3–10')}</small></div>
         <div className="hg-fan" aria-hidden="true"><Card card="QC"/><Card card="KH"/><Card card="AS"/></div></>:<>
-      {voiceRoom?<VoiceControls voice={voice} capacity={humans.length}/>:<h1>{t('President','ප්‍රසිඩන්ට්')}</h1>}<small>{g?.Code|| (g?labels[0]:'3 – 10')}</small></>}</header>
-    {playing&&voiceRoom&&<div className="hg-comms"><small>{g.Code}</small><VoiceControls voice={voice} capacity={humans.length}/></div>}
+      {voiceRoom?<VoiceControls names={Object.fromEntries(seats.map((id,i)=>[id,g?.Players[i]?.Name??""]))} voice={voice} capacity={humans.length}/>:<h1>{t('President','ප්‍රසිඩන්ට්')}</h1>}<small>{g?.Code|| (g?labels[0]:'3 – 10')}</small></>}</header>
+    {playing&&voiceRoom&&<div className="hg-comms"><small>{g.Code}</small><VoiceControls names={Object.fromEntries(seats.map((id,i)=>[id,g?.Players[i]?.Name??""]))} voice={voice} capacity={humans.length}/></div>}
     {g?.Code&&<div className="hg-network" role="status">
       <span>{online?t('Table connected','මේසය සම්බන්ධයි'):t('Reconnecting…','නැවත සම්බන්ධ වෙමින්…')}</span>
       {online&&ping!==null&&<span>{ping} ms ping</span>}

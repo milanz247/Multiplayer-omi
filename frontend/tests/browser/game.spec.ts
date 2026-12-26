@@ -80,6 +80,20 @@ test('four independent browsers play a complete match and rematch', async ({ bro
     expect(new Set(watches.slice(0, 4).flatMap(w => w.game()!.private.hand)).size).toBe(16)
     const outside = await contexts[4].request.get(`/api/v1/games/${initial.game_id}/state`, { headers: { Authorization: `Bearer ${tokens[4]}` } })
     expect(outside.status()).toBe(404)
+    // Use real peer connections and isolated synthetic tracks in all four seats.
+    for (const page of players) {
+      await page.evaluate(() => {
+        const ac = new AudioContext()
+        const out = ac.createMediaStreamDestination()
+        const oscillator = ac.createOscillator()
+        oscillator.connect(out)
+        oscillator.start()
+        navigator.mediaDevices.getUserMedia = async () => out.stream
+      })
+      await page.locator('.voice-join').click()
+    }
+    await Promise.all(players.map(page => expect(page.locator('.voice-status')).toHaveText('Voice · 4/4', {timeout:20000})))
+    await Promise.all(players.map(page => page.getByLabel('Leave voice chat',{exact:true}).click()))
     const restoreIndex = ids.indexOf(initial.players.find(p => p.seat === initial.public.turn_seat)!.player_id)
     const hand = watches[restoreIndex].game()!.private.hand
     await contexts[restoreIndex].setOffline(true)

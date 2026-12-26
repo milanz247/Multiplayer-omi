@@ -82,3 +82,47 @@ it('restarts only the failed peer and cancels recovery when removed', async () =
     expect(vi.getTimerCount()).toBe(0)
   } finally { vi.useRealTimers() }
 })
+
+it('prunes only the departed peer and retains mute and mic consent', async()=>{
+  const {track,getUserMedia}=mockMic()
+  const mesh=new VoiceMesh(room,player,()=>new Set())
+  const retained={pc:{close:vi.fn()},connected:true}
+  const departed={pc:{close:vi.fn()},connected:true}
+  const state=mesh as unknown as {remotes:Map<string,typeof retained>}
+  try{
+    mesh.setOnline(true)
+    await mesh.start()
+    mesh.toggleMute()
+    state.remotes.set('a',retained)
+    state.remotes.set('b',departed)
+    mesh.setMembers(player+',a')
+    expect(departed.pc.close).toHaveBeenCalledOnce()
+    expect(retained.pc.close).not.toHaveBeenCalled()
+    expect(mesh.get().connected).toBe(1)
+    expect(mesh.get().muted).toBe(true)
+    expect(track.stop).not.toHaveBeenCalled()
+    expect(getUserMedia).toHaveBeenCalledOnce()
+  }finally{mesh.dispose()}
+})
+
+it('supports nine distinct remote seats and releases push to talk on disconnect',async()=>{
+  const {track}=mockMic()
+  vi.stubGlobal('RTCPeerConnection',class { addTrack(){} close(){} })
+  const ids=Array.from({length:10},(_,i)=>String(i))
+  const mesh=new VoiceMesh(room,player,()=>new Set(ids))
+  try{
+    mesh.setOnline(true)
+    await mesh.start()
+    const state=mesh as unknown as {ice:RTCIceServer[];createPeer:(id:string,session:string)=>unknown}
+    state.ice=[]
+    for(const id of ids)state.createPeer(id,'test')
+    expect(mesh.get().peers).toBe(9)
+    mesh.pushMode(true)
+    expect(track.enabled).toBe(false)
+    mesh.hold(true)
+    expect(track.enabled).toBe(true)
+    mesh.setOnline(false)
+    mesh.setOnline(true)
+    expect(track.enabled).toBe(false)
+  }finally{mesh.dispose()}
+})

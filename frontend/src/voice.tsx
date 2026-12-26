@@ -1,10 +1,10 @@
 import {visibleInterval} from './visible'
-import { useEffect, useMemo, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { z } from 'zod'
 import type { Packet } from './protocol'
 import { onVoice, sendVoice } from './state'
 import { say } from './garden'
-import { Icon } from './ui'
+import { Dialog, Icon } from './ui'
 
 const voicePeer = z.object({ player_id:z.uuid(), session:z.uuid(), joined:z.boolean() })
 const description = z.object({ type:z.enum(['offer','answer']), sdp:z.string().min(1).max(6500) })
@@ -13,13 +13,13 @@ const configPacket = z.object({ session:z.uuid(), ice_servers:z.array(z.object({
   urls:z.array(z.string()).max(8), username:z.string().optional(), credential:z.string().optional(),
 })).max(2) })
 type Status = 'off' | 'permission' | 'joining' | 'active' | 'reconnecting' | 'error'
-type VoiceSnapshot = { status: Status; muted:boolean; deaf:boolean; peers:number; connected:number; speaking:string[]; error:string; playback:boolean }
+type VoiceSnapshot = { status: Status; muted:boolean; deaf:boolean; peers:number; connected:number; speaking:string[]; error:string; playback:boolean; weak?:boolean; push?:boolean; volume?:number }
 // One upstream per remote seat in a mesh. Leave congestion control to WebRTC
 // below this ceiling and avoid changing codecs or rewriting SDP.
 export function voiceCeiling(peers:number, constrained:boolean){
   return constrained ? 18000 : peers>=6 ? 22000 : peers>=3 ? 28000 : 36000
 }
-type Remote = { recovery?:ReturnType<typeof setTimeout>; watchdog?:ReturnType<typeof setTimeout>; restarting?:boolean; tuning?:boolean; session:string; pc:RTCPeerConnection; audio?:HTMLAudioElement; analyser?:AnalyserNode; source?:MediaStreamAudioSourceNode; connected:boolean }
+type Remote = { recovery?:ReturnType<typeof setTimeout>; watchdog?:ReturnType<typeof setTimeout>; restarting?:boolean; tuning?:boolean; session:string; pc:RTCPeerConnection; audio?:HTMLAudioElement; analyser?:AnalyserNode; source?:MediaStreamAudioSourceNode; connected:boolean; weak?:boolean }
 const initial:VoiceSnapshot={status:'off',muted:false,deaf:false,peers:0,connected:0,speaking:[],error:'',playback:false}
 
 // Wait for ICE gathering, so each offer or answer has its candidates. No ICE
@@ -39,7 +39,8 @@ export class VoiceMesh {
   private snapshot=initial
   private listeners=new Set<()=>void>()
   private remotes=new Map<string,Remote>()
-  private quiet(id:string){try{return localStorage.getItem("omi.quiet."+this.player+"."+id)==="1"}catch{return false}}
+  private overrides=new Map<string,boolean>()
+  quiet(id:string){if(this.overrides.has(id))return this.overrides.get(id)!;try{return localStorage.getItem("omi.quiet."+this.player+"."+id)==="1"}catch{return false}}
   private stream?:MediaStream
   private local?:AnalyserNode
   private context?:AudioContext
@@ -62,6 +63,7 @@ export class VoiceMesh {
   setOnline=(online:boolean)=>{
     if(this.online===online)return
     this.online=online
+    if(!online&&this.snapshot.push)this.hold(false)
     if(!this.stream)return
     this.stream.getAudioTracks().forEach(t=>{t.enabled=online&&!this.snapshot.muted})
     if(!online){this.clearPeers();this.patch({status:'reconnecting',speaking:[]});clearTimeout(this.joinTimeout)}
@@ -81,6 +83,7 @@ export class VoiceMesh {
       this.stream=stream
       this.local=this.makeMeter(stream)?.analyser
       stream.getAudioTracks().forEach(track=>{track.enabled=this.online;track.addEventListener('ended',()=>{if(this.stream===stream){this.stop();this.patch({status:'error',error:say('Microphone disconnected. Join voice again.','මයික්‍රොෆෝනය විසන්ධි විය. නැවත සම්බන්ධ වන්න.')})}})})
+      if(typeof document!=='undefined')document.addEventListener('visibilitychange',this.onVisibility)
       if(this.context)this.stopMeter=visibleInterval(()=>this.measure(),180)
       this.tuneTimer=setInterval(()=>this.adjustSenders(),12000)
       if(this.online)this.join()
@@ -102,7 +105,15 @@ export class VoiceMesh {
     const delay=Math.max(4500,12000-(Date.now()-this.lastRetry))
     this.retry=setTimeout(()=>{this.retry=undefined;if(this.online&&this.stream){this.lastRetry=Date.now();this.join()}},delay)
   }
+  private onVisibility=()=>{
+    if(document.hidden&&this.snapshot.push)this.hold(false)
+    if(!document.hidden&&this.stream&&this.online){
+      void this.context?.resume().catch(()=>undefined)
+      this.remotes.forEach(r=>{if(r.audio?.paused)void r.audio.play().catch(()=>this.patch({playback:true}))})
+    }
+  }
   stop=()=>{
+    if(typeof document!=='undefined')document.removeEventListener('visibilitychange',this.onVisibility)
     ++this.epoch
     clearTimeout(this.retry);this.retry=undefined;clearTimeout(this.joinTimeout);this.stopMeter?.();this.stopMeter=undefined;clearInterval(this.tuneTimer)
     if(this.session)sendVoice('voice.leave',this.room,{session:this.session})
@@ -117,6 +128,27 @@ export class VoiceMesh {
   toggleMute=()=>{
     const muted=!this.snapshot.muted
     this.stream?.getAudioTracks().forEach(t=>{t.enabled=!muted&&this.online})
+    this.patch({muted})
+  }
+  mutePeer(id:string,value:boolean){
+    this.overrides.set(id,value)
+    try{localStorage.setItem("omi.quiet."+this.player+"."+id,value?"1":"0")}catch{/* Session only */}
+    const audio=this.remotes.get(id)?.audio
+    if(audio)audio.muted=value||this.snapshot.deaf
+    this.patch({})
+  }
+  participants(){return [...this.remotes.keys()]}
+  volume(value:number){
+    this.remotes.forEach(r=>{if(r.audio)r.audio.volume=value})
+    this.patch({volume:value})
+  }
+  pushMode(push:boolean){
+    this.patch({push})
+    this.hold(false)
+  }
+  hold(down:boolean){
+    const muted=!(this.snapshot.push&&down&&this.online)
+    this.stream?.getAudioTracks().forEach(t=>{t.enabled=!muted})
     this.patch({muted})
   }
   toggleSpeaker=()=>{
@@ -134,13 +166,19 @@ export class VoiceMesh {
     const r=this.remotes.get(id);if(!r)return
     clearTimeout(r.recovery);clearTimeout(r.watchdog)
     this.remotes.delete(id)
+    if(this.snapshot.speaking.includes(id))this.patch({speaking:this.snapshot.speaking.filter(p=>p!==id)})
     r.pc.ontrack=null;r.pc.onconnectionstatechange=null;r.pc.close()
     r.audio?.pause();if(r.audio){r.audio.srcObject=null;r.audio.remove()}
     r.source?.disconnect()
     this.updateCounts()
   }
+  setMembers=(key:string)=>{
+    const roster=new Set(key.split(',').filter(Boolean))
+    this.allowed=()=>roster
+    this.prune()
+  }
   prune=()=>{const allowed=this.allowed();for(const id of this.remotes.keys())if(!allowed.has(id))this.remove(id)}
-  private updateCounts(){this.patch({peers:this.remotes.size,connected:[...this.remotes.values()].filter(r=>r.connected).length})}
+  private updateCounts(){this.patch({weak:[...this.remotes.values()].some(r=>r.connected&&r.weak),peers:this.remotes.size,connected:[...this.remotes.values()].filter(r=>r.connected).length})}
   private adjustSenders(){
     const connection=(navigator as Navigator & {connection?:{saveData?:boolean;effectiveType?:string}}).connection
     const limited=!!connection?.saveData||connection?.effectiveType?.endsWith('2g')===true
@@ -152,10 +190,13 @@ export class VoiceMesh {
       const sender=r.pc.getSenders().find(s=>s.track?.kind==='audio')
       if(!sender)return
       const stats=await r.pc.getStats()
+      let weak=false
       stats.forEach(report=>{
-        if(report.type==='remote-inbound-rtp' && (report.fractionLost>=.05||report.roundTripTime>.35||report.jitter>.06))limited=true
+        if(report.type==='remote-inbound-rtp' && (report.fractionLost>=.05||report.roundTripTime>.35||report.jitter>.06))weak=true
       })
       if(!r.connected||r.pc.connectionState!=='connected')return
+      if(r.weak!==weak){r.weak=weak;this.updateCounts()}
+      limited=limited||weak
       const params=sender.getParameters(),encoding=params.encodings?.[0]
       const maxBitrate=voiceCeiling(this.remotes.size,limited)
       if(!encoding||encoding.maxBitrate===maxBitrate)return
@@ -206,7 +247,7 @@ export class VoiceMesh {
     }
   }
   private createPeer(id:string,session:string){
-    if(!this.stream||!this.ice||this.remotes.size>=4)return
+    if(!this.stream||!this.ice||this.remotes.size>=9||id===this.player||!this.allowed().has(id))return
     try{
       const pc=new RTCPeerConnection({iceServers:this.ice})
       const r:Remote={pc,session,connected:false}
@@ -217,7 +258,7 @@ export class VoiceMesh {
         const stream=event.streams[0]??new MediaStream([event.track])
         r.audio?.remove();r.source?.disconnect()
         const audio=document.createElement('audio');audio.autoplay=true;audio.setAttribute('playsinline','');audio.muted=this.snapshot.deaf||this.quiet(id);audio.srcObject=stream
-        audio.hidden=true;document.body.append(audio);r.audio=audio
+        audio.volume=this.snapshot.volume??1;audio.hidden=true;document.body.append(audio);r.audio=audio
         const meter=this.makeMeter(stream);r.source=meter?.source;r.analyser=meter?.analyser
         void audio.play().catch(()=>this.patch({playback:true}))
       }
@@ -267,25 +308,38 @@ export class VoiceMesh {
 }
 
 export function useVoice(room:string,player:string,online:boolean,members:string[]){
-  // Recreate the session when membership changes so departed players cannot
-  // retain a media connection. The user can opt in again.
   const key=[...members].sort().join(',')
-  const mesh=useMemo(()=>new VoiceMesh(room,player,()=>new Set(key.split(','))),[room,player,key])
+  const mesh=useMemo(()=>new VoiceMesh(room,player,()=>new Set()),[room,player])
   const snapshot=useSyncExternalStore(mesh.subscribe,mesh.get,mesh.get)
+  useLayoutEffect(()=>mesh.setMembers(key),[mesh,key])
   useEffect(()=>{mesh.listen();return mesh.dispose},[mesh])
   useEffect(()=>{mesh.setOnline(online)},[mesh,online])
   return{mesh,snapshot}
 }
-export function VoiceControls({voice,capacity=4}:{voice:ReturnType<typeof useVoice>;capacity?:number}){
+export function VoiceControls({voice,capacity=4,names={}}:{names?:Record<string,string>;voice:ReturnType<typeof useVoice>;capacity?:number}){
+  const [options,show]=useState(false)
   const {mesh,snapshot:s}=voice
   const active=!['off','error','permission'].includes(s.status)
   const busy=s.status==='permission'
   const status=s.status==='joining'?say('Joining voice…','හඬ සම්බන්ධ වෙමින්…'):s.status==='reconnecting'?say('Voice reconnecting…','හඬ නැවත සම්බන්ධ වෙමින්…'):s.status==='active'?say(`Voice · ${s.connected+1}/${capacity}`,`හඬ · ${s.connected+1}/${capacity}`):''
   return <div className="voice-controls">
-    {(s.error||status)&&<small className={s.error?'voice-error':'voice-status'} role="status">{s.error||status}</small>}
+    {s.error?<small className="voice-error" role="status">{s.error}</small>:status&&<button type="button" className="voice-status" aria-label={say('Voice settings','හඬ සැකසුම්')} style={{background:'transparent',border:0,padding:'4px 8px',textDecoration:'underline'}} onClick={()=>show(true)}>{status}</button>}
+    {options&&active&&<Dialog title={say('Voice settings','හඬ සැකසුම්')} close={()=>show(false)}>
+      <label>{say('Volume','ශබ්දය')} <input type="range" min="0" max="1" step="0.05" value={s.volume??1} onChange={e=>mesh.volume(e.currentTarget.valueAsNumber)}/></label>
+      <label><input type="checkbox" checked={!!s.push} onChange={e=>mesh.pushMode(e.target.checked)}/> {say('Hold to talk','කතා කිරීමට ඔබාගෙන සිටින්න')}</label>
+      {mesh.participants().map(id=><label key={id} style={{display:'block',paddingBlock:8}}><input type="checkbox" checked={mesh.quiet(id)} onChange={e=>mesh.mutePeer(id,e.target.checked)}/> {say('Mute','නිහඬ කරන්න')} · {names[id]??say('Player','ක්‍රීඩකයා')}</label>)}
+    </Dialog>}
+    {active&&s.weak&&<small role="status">{say('Weak audio link','හඬ සම්බන්ධතාව දුර්වලයි')}</small>}
     <div className="voice-buttons">
       {!active?<button className="voice-join" type="button" disabled={busy} onClick={()=>void mesh.start()}><Icon name="mic"/>{busy?say('Allow mic…','අවසර දෙන්න…'):say('Voice','හඬ')}</button>:<>
-        <button className={`voice-tool ${s.muted?'voice-muted':'voice-on'}`} type="button" aria-label={s.muted?say('Unmute microphone','මයික් සක්‍රිය කරන්න'):say('Mute microphone','මයික් නිහඬ කරන්න')} aria-pressed={!s.muted} onClick={mesh.toggleMute}><Icon name={s.muted?'mic-off':'mic'}/></button>
+        {s.push?<button type="button" className={s.muted?'voice-tool voice-muted':'voice-tool voice-on'} style={{touchAction:'none',userSelect:'none'}}
+          aria-label={say('Hold to talk','කතා කිරීමට ඔබාගෙන සිටින්න')} aria-pressed={!s.muted}
+          onPointerDown={e=>{if(e.isPrimary&&e.button===0){e.currentTarget.setPointerCapture(e.pointerId);mesh.hold(true)}}}
+          onPointerUp={()=>mesh.hold(false)} onLostPointerCapture={()=>mesh.hold(false)} onPointerCancel={()=>mesh.hold(false)}
+          onBlur={()=>mesh.hold(false)} onContextMenu={e=>e.preventDefault()}
+          onKeyDown={e=>{if(!e.repeat&&(e.key===' '||e.key==='Enter'))mesh.hold(true)}}
+          onKeyUp={()=>mesh.hold(false)}><Icon name={s.muted?'mic-off':'mic'}/></button>:
+        <button className={`voice-tool ${s.muted?'voice-muted':'voice-on'}`} type="button" aria-label={s.muted?say('Unmute microphone','මයික් සක්‍රිය කරන්න'):say('Mute microphone','මයික් නිහඬ කරන්න')} aria-pressed={!s.muted} onClick={mesh.toggleMute}><Icon name={s.muted?'mic-off':'mic'}/></button>}
         <button className="voice-tool" type="button" aria-label={s.deaf?say('Enable voice audio','හඬ සක්‍රිය කරන්න'):say('Mute voice audio','හඬ නිහඬ කරන්න')} aria-pressed={!s.deaf} onClick={mesh.toggleSpeaker}><Icon name={s.deaf?'mute':'sound'}/></button>
         <button className="voice-tool voice-leave" type="button" aria-label={say('Leave voice chat','හඬ සම්බන්ධයෙන් ඉවත් වන්න')} onClick={mesh.stop}><Icon name="phone-off"/></button>
       </>}

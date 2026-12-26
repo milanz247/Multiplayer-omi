@@ -3,6 +3,7 @@ package server
 import (
 	"fmt"
 	"io"
+	"runtime/metrics"
 	"sync/atomic"
 	"time"
 )
@@ -37,6 +38,20 @@ func (m *latencyHistogram) write(w io.Writer, name string) {
 	fmt.Fprintf(w, "%s_seconds_bucket{le=\"+Inf\"} %d\n%s_seconds_count %d\n%s_seconds_sum %.9f\n%s_failed_total %d\n", name, n, name, n, name, float64(m.nanos.Load())/1e9, name, m.failed.Load())
 }
 func (s *Server) writePresidentMetrics(w io.Writer) {
+	samples := []metrics.Sample{
+		{Name: "/gc/heap/allocs:bytes"},
+		{Name: "/gc/heap/live:bytes"},
+		{Name: "/gc/cycles/total:gc-cycles"},
+		{Name: "/sched/goroutines:goroutines"},
+	}
+	metrics.Read(samples)
+	for i, name := range []string{"omi_heap_alloc_bytes_total", "omi_heap_live_bytes", "omi_gc_cycles_total", "omi_goroutines"} {
+		if v := samples[i].Value; v.Kind() == metrics.KindUint64 {
+			fmt.Fprintf(w, "%s %d\n", name, v.Uint64())
+		}
+	}
+	fmt.Fprintf(w, "omi_voice_turn_urls %d\n", len(s.cfg.VoiceTURN))
+	s.presidentBotMetrics.write(w, "omi_president_bot_commit")
 	s.presidentMetrics.write(w, "omi_higanna_request")
 	s.presidentMoveMetrics.write(w, "omi_higanna_move")
 	s.president.Lock()
