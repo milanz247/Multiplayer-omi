@@ -282,7 +282,8 @@ function useBriefEvent(event: p.Packet | undefined, offset: number, duration: nu
 
 function Latency() {
   const latency = useStateSlice(s => s.latency)
-  return latency === null ? null : <small className={`game-latency ${latency >= 250 ? "latency-slow" : ""}`} title={say("Server round-trip latency","සේවාදායක ප්‍රතිචාර කාලය")}>{latency} ms{latency >= 250 ? " · "+say("Slow","මන්දගාමී") : ""}</small>
+  const jitter = useStateSlice(s => s.jitter ?? 0)
+  return latency === null ? null : <small className={`game-latency ${latency >= 250 ? "latency-slow" : ""}`} title={say("Latency variation","ප්‍රමාදයේ වෙනස") + ": " + jitter + " ms"}>{latency} ms{latency >= 250 ? " · "+say("Slow","මන්දගාමී") : jitter > 80 ? " · "+say("Unstable","අස්ථාවරයි") : ""}</small>
 }
 
 export function Table({ game, room, home, history }: { game: p.Game; room: p.Room; home: () => void; history: () => void }) {

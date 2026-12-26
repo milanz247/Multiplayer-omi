@@ -14,10 +14,10 @@ export function recordTiming(name: 'omi.ping' | 'omi.play' | 'higanna.play', sta
 
 type Network = 'connecting' | 'online' | 'offline' | 'replaced'
 type Model = {
-  ready: boolean; player: p.Profile | null; network: Network; latency: number | null; room: p.Room | null;
+  ready: boolean; player: p.Profile | null; network: Network; latency: number | null; jitter?: number; room: p.Room | null;
   game: p.Game | null; pending: string | null; notice: string; offset: number; effects: p.Packet[];
 }
-const initial: Model = { ready: false, player: null, network: 'connecting', latency: null, room: null, game: null, pending: null, notice: '', offset: 0, effects: [] }
+const initial: Model = { ready: false, player: null, network: 'connecting', latency: null, jitter: 0, room: null, game: null, pending: null, notice: '', offset: 0, effects: [] }
 const seen = new Set<string>()
 const removed = new Map<string, number>()
 const subscribers = new Set<() => void>()
@@ -314,7 +314,7 @@ function disconnect() {
 }
 function retry() {
   if (!model.player || stopped || replaced || timer) return
-  set({ network: navigator.onLine ? 'connecting' : 'offline', latency: null })
+  set({ network: navigator.onLine ? 'connecting' : 'offline', latency: null, jitter: 0 })
   if (!navigator.onLine) return
   const delay = Math.min(5000, 180 * 2 ** Math.min(attempts++, 5)) * (0.8 + Math.random() * 0.4)
   timer = setTimeout(() => { timer = undefined; void connect() }, delay)
@@ -334,7 +334,7 @@ function monitorConnection() {
   // A silent TCP connection can survive a Wi-Fi/mobile handover without a
   // close event. Probe the application and replace only the stale socket.
   if (probe && now - probe.sent >= 4500) { restart(); return }
-  if (!probe && now - lastProbe >= (model.room?.game_id || higannaActive ? 3000 : 10000)) pingNow()
+  if (!probe && now - lastProbe >= (model.room?.game_id || higannaActive ? ((model.jitter ?? 0) > 80 ? 2000 : 3000) : 10000)) pingNow()
 }
 function markReady(ws: WebSocket) {
   if (socket !== ws || model.network === 'online') return
@@ -417,7 +417,9 @@ async function connect() {
         const rtt = recordTiming('omi.ping', probe.started)
         const offset = Date.parse(event.server_time) - (probe.sent + rtt / 2)
         probe = undefined
-        set({ latency: rtt, ...(Math.abs(offset - model.offset) > 150 ? { offset } : {}) })
+        const delta = model.latency === null ? 0 : Math.abs(rtt - model.latency)
+        const jitter = Math.round((model.jitter ?? 0) * .75 + delta * .25)
+        set({ latency: rtt, jitter, ...(Math.abs(offset - model.offset) > 150 ? { offset } : {}) })
         return
       }
       if (event.type === 'connection.replaced') {
@@ -450,7 +452,7 @@ export function restart() {
   replaced = false
   attempts = 0
   disconnect()
-  set({ network: navigator.onLine ? 'connecting' : 'offline', latency: null })
+  set({ network: navigator.onLine ? 'connecting' : 'offline', latency: null, jitter: 0 })
   void connect()
 }
 
@@ -474,7 +476,7 @@ export function begin() {
     if (rotated || playerChanged) {
       if (auth) {
         if (!replaced || playerChanged) restart()
-      } else { disconnect(); set({ network: navigator.onLine ? 'connecting' : 'offline', latency: null }) }
+      } else { disconnect(); set({ network: navigator.onLine ? 'connecting' : 'offline', latency: null, jitter: 0 }) }
     }
   })
   const retryRestore = () => {
@@ -486,7 +488,7 @@ export function begin() {
   addEventListener('online', () => { notify(''); if (model.player && !replaced) restart(); else if (!model.player) retryRestore() }, { signal })
   addEventListener('offline', () => {
     disconnect()
-    set({ network: 'offline', latency: null })
+    set({ network: 'offline', latency: null, jitter: 0 })
   }, { signal })
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible' || !model.player || replaced) return
@@ -507,7 +509,7 @@ export function begin() {
     else if (!probe) pingNow()
   }, { signal })
   stopped = false
-  set({ network: navigator.onLine ? 'connecting' : 'offline', latency: null })
+  set({ network: navigator.onLine ? 'connecting' : 'offline', latency: null, jitter: 0 })
   retryRestore()
   return () => { stopped = true; lifecycle?.abort(); off(); disconnect(); if (pending) uncertain() }
 }
