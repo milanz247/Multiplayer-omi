@@ -351,12 +351,6 @@
  .result-page h1{animation:win-in .48s ease-out}
  @keyframes win-in{from{opacity:0;transform:translateY(12px) scale(.92)}}
 }
-.extras{display:flex;flex-direction:column;gap:14px;max-width:620px;overflow-wrap:anywhere;--card-w:clamp(48px,14vw,78px);padding-bottom:60px}
-.extra-cards,.extras fieldset{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
-.extra-cards button{padding:0;background:none;border:0}
-.extra-cards button[aria-pressed=true]{outline:3px solid var(--lime);translate:0 -6px}
-.extras fieldset{border:none;position:sticky;bottom:0;background:#05281e;padding:10px}
-.extras fieldset button,.extras select{min-width:44px;min-height:44px;padding:8px;background:#ffe098;color:#142419;border-radius:12px}
 
 /* Card room navigation */
 .app:has(.hub) .header-inner {position:relative}
@@ -489,13 +483,3 @@
 html[data-motion=reduce] *,html[data-motion=reduce] *::after,html[data-motion=reduce] *::before{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 .hub-tabs button{position:relative}
 .invite-count{position:absolute;left:56%;top:0;background:#f3d27a;color:#031711;border-radius:20px;font-weight:800;padding:1px 5px;font-size:11px}
-.extras .text-button{align-self:flex-start;min-height:48px}
-.extras h1{font-size:26px;margin:0}
-.extras details,.extras input,.extras>label{border:1px solid #ffffff21;background:#0b2d22;padding:12px 14px;border-radius:14px;line-height:1.6;color:inherit}
-.extras summary{cursor:pointer;color:#ffe49e}
-.extras>label{display:flex;align-items:center;justify-content:space-between}
-.extras input{min-width:0;max-width:100%;font-size:16px}
-.extras fieldset{min-width:0;z-index:2;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
-.extra-seats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-.extra-seats span{background:#ffffff0a;border-radius:12px;padding:8px}
-.extra-seats [data-turn=true]{color:#ffe19b;outline:1px solid}

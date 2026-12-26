@@ -21,7 +21,6 @@ import { applyRoom, synchronize, useStateSlice } from './state'
 import { Avatar, Card, Dialog, ErrorLine, FieldSettings, Icon, NameForm, useAction } from './ui'
 
 const Higanna = lazy(() => import('./higanna').then(m => ({default:m.Higanna})))
-const Extra = lazy(() => import('./Extra').then(m => ({default:m.Extra})))
 
 function OfflineDownload(){
   const [state,setState]=useState<'idle'|'saving'|'saved'|'failed'>('idle')
@@ -66,8 +65,8 @@ export function Home({ tools, invite, openTable, openPractice, installApp, openP
   const [tab,setTab]=useState('home')
   const [joining,join]=useState(false)
   const go=(next:string)=>{setTab(next);window.scrollTo(0,0)}
-  const games=['Omi','Higanna','304','29','28','Bluff','Crazy Eights','Rummy']
-  const labels=[say('Omi','ඕමි'),say('Higanna','හිඟන්නා'),...games.slice(2)]
+  const games=['Omi','Higanna']
+  const labels=[say('Omi','ඕමි'),say('Higanna','හිඟන්නා')]
   const tabs=[say('Home','මුල් පිටුව'),say('Games','ක්‍රීඩා'),say('Friends','මිතුරන්'),say('Rankings','ශ්‍රේණි'),say('Profile','පැතිකඩ')]
   const keys=['home','games','friends','ranks','profile']
   const profile=player&&<button className="home-player profile-trigger" onClick={openProfile}><Avatar name={player.display_name} avatarId={player.avatar_id}/><strong>{player.display_name}</strong><ChevronRight size={17}/></button>
@@ -75,7 +74,6 @@ export function Home({ tools, invite, openTable, openPractice, installApp, openP
   const library=(inviteOnly=false)=>{join(inviteOnly);go('games')}
   const loading = <main className="shell loading" role="status">{tr('Loading table…')}</main>
   if(tab==='Higanna')return <Suspense fallback={loading}><Higanna initialJoin={joining} name={player?.display_name} close={()=>go('games')}/></Suspense>
-  if(games.indexOf(tab)>1)return <Suspense fallback={loading}><Extra signedIn={!!player} initial={tab} joinOnly={joining} close={()=>go('games')}/></Suspense>
   return <>
     <main className="hub">
       <section className={'hub-page page-'+tab+' '+(tab==='settings'?'settings-page':'hub-'+tab)} key={tab}>
@@ -110,8 +108,8 @@ export function Home({ tools, invite, openTable, openPractice, installApp, openP
           </>:tab==='games'?current?<button className="button primary" onClick={openTable}>{tr('Return to room')}</button>:<>
             {joining&&<small>{say('Choose the game on your invitation','ඇරයුමේ ඇති ක්‍රීඩාව තෝරන්න')}</small>}
             <div className="game-grid">{games.map((game,i)=><button key={game} aria-label={labels[i]} onClick={()=>game==='Omi'&&joining&&player?setModal('join'):go(game)}>
-              <span aria-hidden="true"><Card card={['AS','2H','JC','9D','JS','QC','8H','7S'][i]}/><Card card={['KH','3C','9H','JH','9C','QS','8S','8S'][i]}/></span>
-              <strong>{labels[i]}</strong><small>{['4','3–10','4','4','4','3–8','2–6','2–6'][i]} {say('players','දෙනෙක්')} · {say('Online + offline','තනිව / සමඟ')}</small></button>)}</div>
+              <span aria-hidden="true"><Card card={game==='Omi'?'AS':'2H'}/><Card card={game==='Omi'?'KH':'3C'}/></span>
+              <strong>{labels[i]}</strong><small>{game==='Omi'?'4':'3–10'} {say('players','දෙනෙක්')} · {say('Online + offline','තනිව / සමඟ')}</small></button>)}</div>
           </>:tab==='Omi'?<>
             {player?<><button className="button primary" disabled={disabled} onClick={()=>setModal('create')}>{tr('Create room')}</button>
             <button className="button secondary" disabled={disabled} onClick={()=>setModal('join')}>{tr('Join room')}</button>
