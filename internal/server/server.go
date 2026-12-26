@@ -20,7 +20,9 @@ import (
 	"omi/internal/config"
 )
 
-type stripes [256]sync.Mutex
+// Keep independent seats and rooms from queuing behind unrelated slow transactions.
+// Two 8192-slot arrays use 128 KiB per server with 8-byte mutexes.
+type stripes [8192]sync.Mutex
 
 func (s *stripes) lock(key string) func() {
 	hash := fnv.New32a()
