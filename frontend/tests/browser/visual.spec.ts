@@ -339,16 +339,16 @@ test('Team B sees its own live tricks first and keeps tokens across deals', asyn
   await expect(page.getByTestId('score-0')).toHaveText('4')
 })
 
-test('Games library opens all eight games and keeps navigation separate',async({page},info)=>{
+test('Games library opens only Omi and Higanna and keeps navigation separate',async({page},info)=>{
   await page.setViewportSize({width:345,height:768})
   await visualFixture(page,'home',0)
   await expect(page.locator('.hub-tabs button')).toHaveCount(5)
   await page.screenshot({path:info.outputPath('new-home.png')})
   await page.getByRole('button',{name:'Play games'}).click()
   const grid=page.locator('.game-grid')
-  await expect(grid.locator('button')).toHaveCount(8)
+  await expect(grid.locator('button')).toHaveCount(2)
   await page.screenshot({path:info.outputPath('games.png'),fullPage:true})
-  for(const name of ['Omi','Higanna','304','29','28','Bluff','Crazy Eights','Rummy']){
+  for(const name of ['Omi','Higanna']){
     await grid.getByRole('button',{name,exact:true}).click()
     await expect(page.getByRole('heading',{name,exact:true}).first()).toBeVisible()
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)

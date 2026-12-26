@@ -2,7 +2,6 @@ import wasm from './generated/higanna.wasm?url'
 declare global {
   interface Window {
     Go:new()=>{importObject:WebAssembly.Imports;run(instance:WebAssembly.Instance):Promise<void>}
-    soloMove:(move:string)=>string
     higannaMove:(move:string)=>string
   }
 }

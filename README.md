@@ -70,11 +70,7 @@ Protected Prometheus metrics include `omi_higanna_request_seconds` and `omi_higa
 
 Import docs/monitoring.json into Grafana with the default Prometheus datasource scraping the protected /metrics endpoint. Server command latency excludes network travel. The 32-room concurrent write regression uses blocked persistence callbacks. Run go test -race ./internal/server -run TestIndependentHigannaWrites -count=10 alongside the disposable MySQL suite.
 
-## Additional online tables
-Signed-in players can create a private table or join by its six-digit code in the additional games menu. These tables run on one process, use a separate code space and expire after an hour without moves or on restart. Save the code before leaving. Seats are reserved for the same guest. No automatic substitution. These are single-deal house variants, separate from Omi rankings.
-- 304, 28 and 29 use opposite teams, one bidding pass around the table, visible trump and mandatory follow-suit. Minimum contracts are 160, 15 and 15 respectively. Only 29 counts a final trick point.
-- Bluff allows any claimed rank and only the next seat can challenge.
-- Crazy Eights allows draw-and-end and a wild eight changes suit.
-- Rummy uses seven cards, ace high, no laying off and no jokers. A player can go out by melding or discarding.
+## Social features and operations
+
 - Social messages are stored in MySQL. Only mutual contacts can send. Blocking removes the contact, muting hides incoming chat and silences subsequent audio on this device.
 - Import docs/monitoring.json into Grafana, load docs/alerts.yml through Prometheus rule_files and connect Alertmanager to your operator channel. Rejection volume is a review signal only. Deployment attempts to register a 03:17 server-local cron dump. Check the deploy user's crontab and daily.log. Keep an independent offsite copy.
