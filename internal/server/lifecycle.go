@@ -235,6 +235,9 @@ func (s *Server) sweep(ctx context.Context) {
 		s.report("scheduled_room_query", err)
 		return
 	}
+	if len(ids) == 0 {
+		return
+	}
 	var group sync.WaitGroup
 	jobs := make(chan string, len(ids))
 	for _, id := range ids {

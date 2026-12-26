@@ -42,6 +42,13 @@ docker tag "omi-backend:$sha" omi-backend:local
 "${compose[@]}" run --rm -T --no-deps --pull never migrate
 "${compose[@]}" up -d --no-build --no-deps --force-recreate --wait --wait-timeout 120 backend
 "${compose[@]}" ps -a
+# Check through the published loopback port as well as the container healthcheck.
+endpoint=$("${compose[@]}" port backend 8080)
+[[ "$endpoint" =~ ^127\.0\.0\.1:[0-9]+$ ]] || { echo "Expected loopback-only binding"; exit 1; }
+for path in health/ready index.html sw.js; do
+  curl --noproxy "*" -fsS --max-time 10 --retry 2 "http://$endpoint/$path" -o /dev/null
+done
+echo "Readiness and PWA routes verified"
 echo "Deployed $sha; database backup retained at $snapshot"
 if command -v crontab >/dev/null && (crontab -l >"$backup/schedule" 2>"$backup/cron-error" || grep -q 'no crontab' "$backup/cron-error"); then
   if ! grep -Fq 'omi-deploy/scripts/daily.sh' "$backup/schedule"; then

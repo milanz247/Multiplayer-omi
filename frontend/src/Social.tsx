@@ -1,3 +1,4 @@
+import {visibleInterval} from './visible'
 import {useStateSlice} from './state'
 import {useEffect,useState} from 'react'
 import {api,service,explain} from './api'
@@ -16,8 +17,8 @@ export function Social({open,inline=false}:{inline?:boolean;open?:()=>void}){
   const controller=new AbortController()
   const refresh=()=>{if(!document.hidden)void api('/social',schema,{method:'POST',body:{Action:'list',Peer:peer},signal:controller.signal}).then(d=>{if(!controller.signal.aborted)set(d)}).catch(e=>{if(!controller.signal.aborted)fail(explain(e))})}
   refresh()
-  const timer=setInterval(refresh,5000)
-  return ()=>{controller.abort();clearInterval(timer)}
+  const timer=visibleInterval(refresh,5000)
+  return ()=>{controller.abort();timer()}
  },[show,peer,busy])
  async function act(Action:string,Peer:string,Text=''){
   wait(true);fail('')

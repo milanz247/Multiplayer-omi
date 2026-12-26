@@ -25,6 +25,7 @@ func TestRoutesAndCache(t *testing.T) {
 		status            int
 	}{
 		{"/", "text/html", "no-cache", 200},
+		{"/index.html", "text/html", "no-cache", 200},
 		{"/table", "text/html", "no-cache", 200},
 		{"/practice", "text/html", "no-cache", 200},
 		{"/history/30000000-0000-4000-8000-000000000000", "text/html", "no-cache", 200},
@@ -67,6 +68,30 @@ func TestBuiltPWA(t *testing.T) {
 		}
 		if item.route == "/sw.js" && strings.Contains(response.Body.String(), "/api/v1") {
 			t.Fatal("API paths appeared in service worker cache configuration")
+		}
+	}
+}
+
+func TestEngineEncoding(t *testing.T) {
+	const name = "assets/higanna-abcde123.wasm"
+	app := withFiles(http.NotFoundHandler(), fstest.MapFS{
+		"index.html": &fstest.MapFile{},
+		name:         &fstest.MapFile{Data: []byte("original")},
+		name + ".gz": &fstest.MapFile{Data: []byte("compressed")},
+	})
+	for _, tc := range []struct{ accept, encoding, body string }{
+		{"br, gzip", "gzip", "compressed"},
+		{"GZIP; q=0.5", "gzip", "compressed"},
+		{"br, gzip;q=0", "", "original"},
+		{"", "", "original"},
+	} {
+		req := httptest.NewRequest("GET", "/"+name, nil)
+		req.Header.Set("Accept-Encoding", tc.accept)
+		w := httptest.NewRecorder()
+		app.ServeHTTP(w, req)
+		if w.Code != 200 || w.Body.String() != tc.body || w.Header().Get("Content-Encoding") != tc.encoding ||
+			w.Header().Get("Vary") != "Accept-Encoding" || w.Header().Get("Content-Type") != "application/wasm" {
+			t.Fatalf("%q: %d %v %q", tc.accept, w.Code, w.Header(), w.Body.String())
 		}
 	}
 }

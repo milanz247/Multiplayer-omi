@@ -2,6 +2,16 @@ import { useSyncExternalStore } from 'react'
 import * as p from './protocol'
 import { ApiError, authKey, currentAuth, explain, forgetSession, onAuth, refresh, requestId, restore, service } from './api'
 
+// Keep only the latest duration per operation in the browser's Performance timeline.
+export function recordTiming(name: 'omi.ping' | 'omi.play' | 'higanna.play', start: number) {
+  const end = performance.now()
+  try {
+    performance.clearMeasures(name)
+    performance.measure(name, { start, end })
+  } catch { /* Older WebViews may lack User Timing Level 3. */ }
+  return Math.round(end - start)
+}
+
 type Network = 'connecting' | 'online' | 'offline' | 'replaced'
 type Model = {
   ready: boolean; player: p.Profile | null; network: Network; latency: number | null; room: p.Room | null;
@@ -12,9 +22,16 @@ const seen = new Set<string>()
 const removed = new Map<string, number>()
 const subscribers = new Set<() => void>()
 let model = initial
+let batching = false
+let dirty = false
+function flush() {
+  dirty = false
+  subscribers.forEach(fn => fn())
+}
 function set(patch: Partial<Model>) {
   model = { ...model, ...patch }
-  subscribers.forEach(fn => fn())
+  dirty = true
+  if (!batching) flush()
 }
 const subscribe = (fn: () => void) => { subscribers.add(fn); return () => { subscribers.delete(fn) } }
 export const state = () => model
@@ -99,7 +116,7 @@ export function synchronize() {
 const syncQuietly = () => { void synchronize().catch(() => undefined) }
 
 type Outgoing = { protocol_version: 1; type: string; request_id: string; room_id?: string; game_id?: string; state_version?: number; payload: unknown }
-type Pending = { action: Outgoing; resolve: () => void; reject: (error: ApiError) => void; timer: ReturnType<typeof setTimeout>; retried: boolean; deadline: number }
+type Pending = { started: number; action: Outgoing; resolve: () => void; reject: (error: ApiError) => void; timer: ReturnType<typeof setTimeout>; retried: boolean; deadline: number }
 let pending: Pending | undefined
 let socket: WebSocket | undefined
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -115,7 +132,7 @@ let watchdog: ReturnType<typeof setInterval> | undefined
 let recoveryTimer: ReturnType<typeof setTimeout> | undefined
 let higannaActive=false
 export function setHigannaActive(active:boolean){higannaActive=active}
-let probe: { id: string; sent: number } | undefined
+let probe: { id: string; sent: number; started: number } | undefined
 let lastProbe = 0
 let readyFallback: ReturnType<typeof setTimeout> | undefined
 let lastOffset = 0
@@ -185,7 +202,7 @@ function submit(action: Outgoing): Promise<void> {
   if (pending) return Promise.reject(new ApiError('connection_required'))
   return new Promise((resolve, reject) => {
     try { transmit(action) } catch (error) { reject(error); return }
-    pending = { action, resolve, reject, timer: setTimeout(() => {}, 0), retried: false, deadline: Date.now() + 20000 }
+    pending = { started: performance.now(), action, resolve, reject, timer: setTimeout(() => {}, 0), retried: false, deadline: Date.now() + 20000 }
     armPending()
     set({ pending: action.request_id })
   })
@@ -237,6 +254,7 @@ export function ingest(packet: p.Packet) {
     const ack = p.receipt.safeParse(packet.payload)
     if (!ack.success) return
     if (ack.data.game_id && ack.data.state_version) acknowledgedGame = { id: ack.data.game_id, version: ack.data.state_version }
+    if (pending && pending.action.type === 'game.card.play') recordTiming('omi.play', pending.started)
     complete()
     if (!model.room || ack.data.room_version > model.room.room_version) syncQuietly()
     return
@@ -307,7 +325,7 @@ function pingNow() {
   try {
     transmit({ protocol_version: 1, type: 'ping', request_id: id, payload: {} })
     lastProbe = Date.now()
-    probe = { id, sent: lastProbe }
+    probe = { id, sent: lastProbe, started: performance.now() }
   } catch { restart() }
 }
 function monitorConnection() {
@@ -343,13 +361,28 @@ async function connect() {
     const url = new URL('/api/v1/ws', location.href)
     url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
     url.searchParams.set('ticket', result.ticket)
+    url.searchParams.set('batch', '1')
     const ws = new WebSocket(url)
     socket = ws
     handshake = setTimeout(() => { if (socket === ws && model.network !== 'online') ws.close() }, 6500)
     ws.addEventListener('message', (message: MessageEvent<unknown>) => {
-      if (socket !== ws || typeof message.data !== 'string' || message.data.length > 96000) return
+      if (socket !== ws || typeof message.data !== 'string' || message.data.length > 8 * 96000) return
       let wire: unknown
       try { wire = JSON.parse(message.data) } catch { return }
+      if (!Array.isArray(wire)) { receive(wire); return }
+      if (wire.length > 8) return
+      batching = true
+      try {
+        for (const item of wire) {
+          if (socket !== ws) break
+          receive(item)
+        }
+      } finally {
+        batching = false
+        if (dirty) flush()
+      }
+    })
+    function receive(wire: unknown) {
       const parsed = p.packet.safeParse(wire)
       if (!parsed.success) return
       const event = parsed.data
@@ -381,7 +414,7 @@ async function connect() {
         return
       }
       if (event.type === 'pong' && probe && event.request_id === probe.id) {
-        const rtt = Math.max(0, Date.now() - probe.sent)
+        const rtt = recordTiming('omi.ping', probe.started)
         const offset = Date.parse(event.server_time) - (probe.sent + rtt / 2)
         probe = undefined
         set({ latency: rtt, ...(Math.abs(offset - model.offset) > 150 ? { offset } : {}) })
@@ -396,7 +429,7 @@ async function connect() {
       }
       if (event.type === 'connection.closing') { ws.close(); return }
       ingest(event)
-    })
+    }
     ws.addEventListener('error', () => { if (socket === ws) ws.close() })
     ws.addEventListener('close', () => {
       if (socket !== ws) return

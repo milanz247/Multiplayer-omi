@@ -74,6 +74,8 @@ for(const mixed of [true,false])test('Higanna private table '+(mixed?'mixed':'on
     await pages[0].locator('.hg-hand button').first().click()
     await pages[0].getByRole('button',{name:/^Play [1-9]/}).click()
     await expect(pages[1].getByText('Your turn')).toBeVisible()
+    await expect.poll(()=>pages[0].evaluate(()=>performance.getEntriesByName('higanna.play','measure').length)).toBe(1)
+    console.log('Higanna last play ms',await pages[0].evaluate(()=>performance.getEntriesByName('higanna.play','measure')[0].duration))
     await pages[1].getByText('Pass',{exact:true}).click()
     await expect(pages[mixed?0:2].getByText('Your turn')).toBeVisible({timeout:25000})
     await pages[0].getByLabel('Leave voice chat').click()

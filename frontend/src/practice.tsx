@@ -1,3 +1,4 @@
+import {useOfflineAssets} from './pwa'
 import {save,saved} from './offline'
 import {z} from 'zod'
 import {practiceDeck} from './practice-engine'
@@ -35,6 +36,7 @@ function players(name?:string, avatarId?:string):Game['players'] {
   }))
 }
 export function PracticePage({home,name,avatarId}:{home:()=>void;name?:string;avatarId?:string}) {
+  useOfflineAssets(true, 'practice')
   const [tips,coach]=useState<string[]>([])
   const [level,setLevel]=useState('normal')
   const [settings,setSettings]=useState<Settings>({target_tokens:5,tie_bonus:'accumulate'})

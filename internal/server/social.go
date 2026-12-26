@@ -44,14 +44,25 @@ func (s *Server) social(r *http.Request, i identity) (any,error) {
  if err!=nil{return nil,err}
  type person struct{ID,Name string; Sent,Incoming,Muted,Blocked,Online bool}
  people:=[]person{}
- rows,err:=s.db.QueryContext(ctx,`SELECT p.id,p.display_name,c.friend_id IS NOT NULL,d.friend_id IS NOT NULL,COALESCE(x.muted,0),COALESCE(x.blocked,0)
- FROM players p LEFT JOIN club_contacts c ON c.owner_id=? AND c.friend_id=p.id LEFT JOIN club_contacts d ON d.owner_id=p.id AND d.friend_id=?
+ rows,err:=s.db.QueryContext(ctx,`WITH recent AS (
+ SELECT gp.player_id AS pid, MAX(g.started_at) AS played
+ FROM game_players me JOIN games g ON g.id=me.game_id JOIN game_players gp ON gp.game_id=me.game_id
+ WHERE me.player_id=? GROUP BY gp.player_id
+ ), candidates AS (
+ SELECT pid FROM recent
+ UNION SELECT friend_id FROM club_contacts WHERE owner_id=?
+ UNION SELECT owner_id FROM club_contacts WHERE friend_id=?
+ UNION SELECT peer_id FROM social_preferences WHERE owner_id=? AND (blocked OR muted)
+ )
+ SELECT p.id,p.display_name,c.friend_id IS NOT NULL,d.friend_id IS NOT NULL,COALESCE(x.muted,0),COALESCE(x.blocked,0)
+ FROM candidates k JOIN players p ON p.id=k.pid
+ LEFT JOIN recent ON recent.pid=p.id
+ LEFT JOIN club_contacts c ON c.owner_id=? AND c.friend_id=p.id
+ LEFT JOIN club_contacts d ON d.owner_id=p.id AND d.friend_id=?
  LEFT JOIN social_preferences x ON x.owner_id=? AND x.peer_id=p.id
- WHERE p.id<>? AND (c.friend_id IS NOT NULL OR d.friend_id IS NOT NULL OR x.blocked OR x.muted OR p.id IN
- (SELECT gp.player_id FROM game_players gp JOIN game_players me ON gp.game_id=me.game_id WHERE me.player_id=?))
- AND NOT EXISTS(SELECT 1 FROM social_preferences WHERE owner_id=p.id AND peer_id=? AND blocked)
+ WHERE p.id<>? AND NOT EXISTS(SELECT 1 FROM social_preferences WHERE owner_id=p.id AND peer_id=? AND blocked)
  AND NOT EXISTS(SELECT 1 FROM bot_players WHERE player_id=p.id)
- ORDER BY d.friend_id IS NOT NULL DESC,c.friend_id IS NOT NULL DESC,(SELECT MAX(g.started_at) FROM games g JOIN game_players u ON u.game_id=g.id JOIN game_players v ON v.game_id=g.id WHERE u.player_id=? AND v.player_id=p.id) DESC LIMIT 100`,a,a,a,a,a,a,a)
+ ORDER BY d.friend_id IS NOT NULL DESC,c.friend_id IS NOT NULL DESC,recent.played DESC,p.id LIMIT 100`,a,a,a,a,a,a,a,a,a)
  if err!=nil{return nil,err}
  defer rows.Close()
  mutual:=false
@@ -65,8 +76,12 @@ func (s *Server) social(r *http.Request, i identity) (any,error) {
  type note struct{Mine bool; Text,Code string}
  notes:=[]note{}
  if mutual{
-  messages,e:=s.db.QueryContext(ctx,`SELECT n.sender=?,n.body,COALESCE(r.active_code,'') FROM private_notes n LEFT JOIN rooms r ON r.id=n.invitation AND r.status='WAITING' AND n.sent>UTC_TIMESTAMP()-INTERVAL 1 HOUR
- WHERE (n.sender=? AND n.recipient=?) OR (n.sender=? AND n.recipient=?)
+  messages,e:=s.db.QueryContext(ctx,`SELECT n.sender=?,n.body,COALESCE(r.active_code,'') FROM (
+ (SELECT id,sender,body,invitation,sent FROM private_notes WHERE recipient=? AND sender=? ORDER BY id DESC LIMIT 40)
+ UNION ALL
+ (SELECT id,sender,body,invitation,sent FROM private_notes WHERE recipient=? AND sender=? ORDER BY id DESC LIMIT 40)
+ ) n LEFT JOIN rooms r ON r.id=n.invitation AND r.status='WAITING' AND n.sent>UTC_TIMESTAMP()-INTERVAL 1 HOUR
+
  ORDER BY n.id DESC LIMIT 40`,a,a,b,b,a)
   if e!=nil{return nil,e}
   defer messages.Close()

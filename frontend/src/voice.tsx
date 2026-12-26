@@ -1,3 +1,4 @@
+import {visibleInterval} from './visible'
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { z } from 'zod'
 import type { Packet } from './protocol'
@@ -13,7 +14,12 @@ const configPacket = z.object({ session:z.uuid(), ice_servers:z.array(z.object({
 })).max(2) })
 type Status = 'off' | 'permission' | 'joining' | 'active' | 'reconnecting' | 'error'
 type VoiceSnapshot = { status: Status; muted:boolean; deaf:boolean; peers:number; connected:number; speaking:string[]; error:string; playback:boolean }
-type Remote = { session:string; pc:RTCPeerConnection; audio?:HTMLAudioElement; analyser?:AnalyserNode; source?:MediaStreamAudioSourceNode; connected:boolean }
+// One upstream per remote seat in a mesh. Leave congestion control to WebRTC
+// below this ceiling and avoid changing codecs or rewriting SDP.
+export function voiceCeiling(peers:number, constrained:boolean){
+  return constrained ? 18000 : peers>=6 ? 22000 : peers>=3 ? 28000 : 36000
+}
+type Remote = { tuning?:boolean; session:string; pc:RTCPeerConnection; audio?:HTMLAudioElement; analyser?:AnalyserNode; source?:MediaStreamAudioSourceNode; connected:boolean }
 const initial:VoiceSnapshot={status:'off',muted:false,deaf:false,peers:0,connected:0,speaking:[],error:'',playback:false}
 
 // Wait for ICE gathering, so each offer or answer has its candidates. No ICE
@@ -43,7 +49,9 @@ export class VoiceMesh {
   private epoch=0
   private retry?:ReturnType<typeof setTimeout>
   private joinTimeout?:ReturnType<typeof setTimeout>
-  private meter?:ReturnType<typeof setInterval>
+  private stopMeter?:()=>void
+  private tuneTimer?:ReturnType<typeof setInterval>
+  private samples=new Uint8Array(256)
   private lastRetry=0
   private unsub?:()=>void
   constructor(private room:string,private player:string,private allowed:()=>Set<string>){}
@@ -68,12 +76,13 @@ export class VoiceMesh {
     try{
       const Audio=window.AudioContext || (window as typeof window & {webkitAudioContext?:typeof AudioContext}).webkitAudioContext
       if(Audio){this.context=new Audio();void this.context.resume().catch(()=>undefined)}
-      const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false})
+      const stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:{ideal:1},echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false})
       if(epoch!==this.epoch){stream.getTracks().forEach(t=>t.stop());return}
       this.stream=stream
       this.local=this.makeMeter(stream)?.analyser
       stream.getAudioTracks().forEach(track=>{track.enabled=this.online;track.addEventListener('ended',()=>{if(this.stream===stream){this.stop();this.patch({status:'error',error:say('Microphone disconnected. Join voice again.','මයික්‍රොෆෝනය විසන්ධි විය. නැවත සම්බන්ධ වන්න.')})}})})
-      this.meter=setInterval(()=>this.measure(),180)
+      if(this.context)this.stopMeter=visibleInterval(()=>this.measure(),180)
+      this.tuneTimer=setInterval(()=>this.adjustSenders(),12000)
       if(this.online)this.join()
       else this.patch({status:'reconnecting'})
     }catch{if(epoch===this.epoch){this.stop();this.patch({status:'error',error:say('Microphone permission is needed for voice chat.','කතා කිරීමට මයික්‍රොෆෝන අවසරය අවශ්‍යයි.')})}}
@@ -95,7 +104,7 @@ export class VoiceMesh {
   }
   stop=()=>{
     ++this.epoch
-    clearTimeout(this.retry);this.retry=undefined;clearTimeout(this.joinTimeout);clearInterval(this.meter)
+    clearTimeout(this.retry);this.retry=undefined;clearTimeout(this.joinTimeout);this.stopMeter?.();this.stopMeter=undefined;clearInterval(this.tuneTimer)
     if(this.session)sendVoice('voice.leave',this.room,{session:this.session})
     this.session=''
     this.clearPeers()
@@ -131,12 +140,35 @@ export class VoiceMesh {
   }
   prune=()=>{const allowed=this.allowed();for(const id of this.remotes.keys())if(!allowed.has(id))this.remove(id)}
   private updateCounts(){this.patch({peers:this.remotes.size,connected:[...this.remotes.values()].filter(r=>r.connected).length})}
+  private adjustSenders(){
+    const connection=(navigator as Navigator & {connection?:{saveData?:boolean;effectiveType?:string}}).connection
+    const limited=!!connection?.saveData||connection?.effectiveType?.endsWith('2g')===true
+    for(const r of this.remotes.values())if(r.connected&&!r.tuning)void this.tune(r,limited)
+  }
+  private async tune(r:Remote, limited:boolean){
+    r.tuning=true
+    try{
+      const sender=r.pc.getSenders().find(s=>s.track?.kind==='audio')
+      if(!sender)return
+      const stats=await r.pc.getStats()
+      stats.forEach(report=>{
+        if(report.type==='remote-inbound-rtp' && (report.fractionLost>=.05||report.roundTripTime>.35))limited=true
+      })
+      if(!r.connected||r.pc.connectionState!=='connected')return
+      const params=sender.getParameters(),encoding=params.encodings?.[0]
+      const maxBitrate=voiceCeiling(this.remotes.size,limited)
+      if(!encoding||encoding.maxBitrate===maxBitrate)return
+      encoding.maxBitrate=maxBitrate
+      await sender.setParameters(params)
+    }catch{/* Older browsers can keep the negotiated defaults. */}
+    finally{r.tuning=false}
+  }
   private makeMeter(stream:MediaStream){
     try{if(!this.context)return;const source=this.context.createMediaStreamSource(stream);const analyser=this.context.createAnalyser();analyser.fftSize=256;source.connect(analyser);return{source,analyser}}catch{return}
   }
   private speaking(analyser?:AnalyserNode){
     if(!analyser||this.context?.state!=='running')return false
-    const samples=new Uint8Array(analyser.fftSize);analyser.getByteTimeDomainData(samples)
+    const samples=this.samples;analyser.getByteTimeDomainData(samples)
     return Math.sqrt(samples.reduce((sum,n)=>sum+((n-128)/128)**2,0)/samples.length)>.045
   }
   private measure(){
@@ -191,6 +223,7 @@ export class VoiceMesh {
       pc.onconnectionstatechange=()=>{
         if(this.remotes.get(id)!==r)return
         r.connected=pc.connectionState==='connected';this.updateCounts()
+        if(r.connected)void this.tune(r,false)
         if(pc.connectionState==='failed')this.scheduleRetry()
         else if(pc.connectionState==='disconnected')setTimeout(()=>{if(this.remotes.get(id)===r&&pc.connectionState==='disconnected')this.scheduleRetry()},6000)
       }

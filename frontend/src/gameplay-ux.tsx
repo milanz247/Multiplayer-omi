@@ -1,3 +1,4 @@
+import {visibleInterval} from './visible'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { say } from './garden'
 
@@ -21,8 +22,7 @@ export type TurnTiming = { deadline: string; durationMs: number; offset: number 
 export function CountdownRing({ deadline, durationMs, offset }: TurnTiming) {
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
-    const interval = setInterval(() => setNow(Date.now()), 200)
-    return () => clearInterval(interval)
+    return visibleInterval(() => setNow(Date.now()), 200)
   }, [])
   const { fraction, seconds } = turnProgress(deadline, durationMs, offset, now)
   const tone = seconds <= 5 ? 'urgent' : seconds <= 10 ? 'warning' : 'normal'

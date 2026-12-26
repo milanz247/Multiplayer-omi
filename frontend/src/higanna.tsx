@@ -1,13 +1,15 @@
+import {visibleInterval} from './visible'
+import {useOfflineAssets} from './pwa'
 import {playSound} from './sound'
 import {saved,save} from './offline'
 import {HigannaHand} from './HigannaHand'
 import {Crown, Medal, ArrowDownCircle} from 'lucide-react'
 import {Maximize2, Minimize2, Lightbulb, Layers, EllipsisVertical, Bot, Globe, UsersRound, Plus, Play, ChevronDown, BookOpen} from 'lucide-react'
 import {HigannaJoker,jokerName} from './HigannaJoker'
-import {useEffect,useState} from 'react'
+import {memo,useEffect,useState} from 'react'
 import {useVoice,VoiceControls} from './voice'
 import {Card,cardName} from './deck'
-import {onHiganna,setHigannaActive,useStateSlice} from './state'
+import {recordTiming,onHiganna,setHigannaActive,useStateSlice} from './state'
 import {z} from 'zod'
 import {api,ApiError,explain} from './api'
 import {say as t} from './garden'
@@ -23,6 +25,9 @@ const view=z.object({
   VoiceID:z.uuid().optional(), VoiceSeats:z.array(z.union([z.uuid(),z.literal('')])).optional(),
   Hand:cards, Played:cards.optional(), Pile:cards, Hint:cards, Order:cards, Previous:cards,
 })
+const choices=z.object({Options:z.array(z.array(z.number())).nullable().transform(v=>v??[])})
+const pollResult=z.union([z.object({Unchanged:z.number()}),view])
+const jokerResult=z.union([choices,view])
 function localMove(raw:string){
   const data=JSON.parse(raw)
   const next=view.parse(data)
@@ -38,9 +43,12 @@ declare global {
 }
 let engine:Promise<void>|undefined
 async function load(){
-  await import('./generated/wasm_exec.js')
+  const [response]=await Promise.all([fetch(wasm),import('./generated/wasm_exec.js')])
+  if(!response.ok)throw new Error('Offline engine unavailable')
   const go=new window.Go()
-  const mod=await WebAssembly.instantiate(await (await fetch(wasm)).arrayBuffer(),go.importObject)
+  const mod=typeof WebAssembly.instantiateStreaming==='function' && response.headers.get('content-type')?.split(';')[0]==='application/wasm'
+    ?await WebAssembly.instantiateStreaming(response,go.importObject)
+    :await WebAssembly.instantiate(await response.arrayBuffer(),go.importObject)
   void go.run(mod.instance)
 }
 const ranks='3 4 5 6 7 8 9 10 J Q K A 2'.split(' ')
@@ -55,7 +63,7 @@ function pileCards(pile:number[],played:number[]){
   }).map(item=>({...item,id:item.id??remaining.shift()??item.value}))
 }
 const cardId=(c:number)=>ranks[Math.floor(c/4)]+'CDHS'[c%4]
-function Paper({id:physical}:{id:number}){
+const Paper=memo(function Paper({id:physical}:{id:number}){
   const id=face(physical)
   if(id>=52)return <HigannaJoker id={id}/>
   const rank=ranks[Math.floor(id/4)], suit='♣♦♥♠'[id%4]
@@ -63,11 +71,11 @@ function Paper({id:physical}:{id:number}){
     <Card card={cardId(id)}/>
     <span className="hg-index" aria-hidden="true">{rank}<span>{suit}</span></span>
   </span>
-}
+})
 function AwayClock({until}:{until:number}){
   const offset=useStateSlice(s=>s.offset)
   const [now,tick]=useState(()=>Date.now())
-  useEffect(()=>{const timer=setInterval(()=>tick(Date.now()),1000);return()=>clearInterval(timer)},[])
+  useEffect(()=>visibleInterval(()=>tick(Date.now()),1000),[])
   const left=Math.max(0,Math.ceil((until-now-offset)/1000))
   return <small className="hg-away">{Math.floor(left/60)}:{String(left%60).padStart(2,'0')}</small>
 }
@@ -124,6 +132,7 @@ export function Higanna({name,close,initialJoin=false}:{initialJoin?:boolean;nam
   const [mode,setMode]=useState(()=>initialJoin||name&&sessionStorage.getItem("higanna-room")?1:0)
   const [code,setCode]=useState(()=>sessionStorage.getItem('higanna-room')??'')
   const [game,setGame]=useState<Game>()
+  useOfflineAssets(mode===0 && (screen==="create" || !!game))
   const [selected,select]=useState<number[]>([])
   const [busy,setBusy]=useState(false)
   const [options,setOptions]=useState<number[][]>([])
@@ -150,13 +159,16 @@ export function Higanna({name,close,initialJoin=false}:{initialJoin?:boolean;nam
     const body={Kind:kind,Name:mode===0?(name||t('You','ඔබ')):undefined,Size:size,Packs:packs,Bots:mode===2?bots:0,Code:game?.Code||code,Version:game?.Version??0,Cards:selected,As:as}
     const start=performance.now()
     try{
+      let committed:Game|undefined
       if(kind==='play'&&game?.Phase==='play'&&selected.some(isWild)&&!as){
-        const schema=z.object({Options:z.array(z.array(z.number())).nullable().transform(v=>v??[])})
-        const query={...body,Kind:'options'}
-        const result=mode===0?schema.parse(JSON.parse(window.higannaMove(JSON.stringify(query)))):await api('/higanna',schema,{method:'POST',body:query})
-        if(!result.Options.length){report(invalid());return}
-        if(result.Options.length>1){setOptions(result.Options);return}
-        body.As=result.Options[0]
+        const result=mode===0
+          ?choices.parse(JSON.parse(window.higannaMove(JSON.stringify({...body,Kind:'options'}))))
+          :await api('/higanna',jokerResult,{method:'POST',body:{...body,Kind:'play_or_options'}})
+        if('Options' in result){
+          if(!result.Options.length){report(invalid());return}
+          if(result.Options.length>1){setOptions(result.Options);return}
+          body.As=result.Options[0]
+        }else committed=result
       }
       let next:Game
       if(mode===0||kind==="restore"){
@@ -167,11 +179,11 @@ export function Higanna({name,close,initialJoin=false}:{initialJoin?:boolean;nam
         next=localMove(raw)
       }else{
         if(kind==='leave'){await api('/higanna',z.unknown(),{method:'POST',body});finish();return}
-        next=await api('/higanna',view,{method:'POST',body})
+        next=committed??await api('/higanna',view,{method:'POST',body})
         sessionStorage.setItem('higanna-room',next.Code)
       }
       setGame(old=>old && old.Version>next.Version?old:next);select([]);setOptions([])
-      if(mode!==0&&kind==="play")setMoveLatency(Math.round(performance.now()-start))
+      if(mode!==0&&kind==="play")setMoveLatency(recordTiming('higanna.play',start))
     }catch(e){
       if(mode===0)engine=undefined
       report(e instanceof ApiError&&e.code==='illegal_move'?invalid():explain(e))
@@ -192,11 +204,12 @@ export function Higanna({name,close,initialJoin=false}:{initialJoin?:boolean;nam
     if(!game||busy||lost||leaving||(!game.Code&&!game.Players[game.Turn]?.Bot))return
     const controller=new AbortController()
     let pending=false
-    const interval=setInterval(async()=>{
+    const interval=visibleInterval(async()=>{
       if(pending)return
       pending=true
       try{
-        const next=game.Code?await api('/higanna',view,{method:'POST',body:{Kind:'poll',Code:game.Code},signal:controller.signal}):localMove(window.higannaMove('{"Kind":"poll"}'))
+        const next=game.Code?await api('/higanna',pollResult,{method:'POST',body:{Kind:'poll',Code:game.Code,Version:game.Version},signal:controller.signal}):localMove(window.higannaMove('{"Kind":"poll"}'))
+        if('Unchanged' in next)return
         if(!controller.signal.aborted&&next.Version>game.Version){setGame(old=>old && old.Version>=next.Version?old:next);select([]);setOptions([]);report('')}
       }catch(e){
         if(controller.signal.aborted)return
@@ -205,7 +218,7 @@ export function Higanna({name,close,initialJoin=false}:{initialJoin?:boolean;nam
       }finally{pending=false}
     // Bots advance on poll. Human turns normally arrive over WebSocket.
     },!game.Code?720:game.Players[game.Turn]?.Bot?780:online?8000:1500)
-    return ()=>{clearInterval(interval);controller.abort()}
+    return ()=>{interval();controller.abort()}
   },[game,busy,lost,leaving,online])
   useEffect(()=>{setHigannaActive(!!game?.Code&&!lost);return()=>setHigannaActive(false)},[game?.Code,lost])
   const g=game

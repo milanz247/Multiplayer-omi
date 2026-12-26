@@ -1,12 +1,13 @@
+import {downloadOffline} from './pwa'
 import {House, Layers, Users, Trophy, CircleUser, Settings as Gear, ArrowLeft, ChevronRight, Play, KeyRound} from 'lucide-react'
 import {Progress} from './Progress'
 import {saved} from './offline'
 import {switchLanguage} from './lang'
-import {Extra} from './Extra'
+import {lazy, Suspense} from 'react'
 import {Social} from './Social'
 import {Club} from './Club'
 import { LeaveMatch } from './LeaveMatch'
-import { Higanna } from "./higanna"
+
 import { say } from './garden'
 import { SoundSettings } from './ui'
 import { tr } from './lang'
@@ -16,6 +17,18 @@ import { guest, service } from './api'
 import { roomCode, type RoomMode, type Settings } from './protocol'
 import { applyRoom, synchronize, useStateSlice } from './state'
 import { Avatar, Card, Dialog, ErrorLine, FieldSettings, Icon, NameForm, useAction } from './ui'
+
+const Higanna = lazy(() => import('./higanna').then(m => ({default:m.Higanna})))
+const Extra = lazy(() => import('./Extra').then(m => ({default:m.Extra})))
+
+function OfflineDownload(){
+  const [state,setState]=useState<'idle'|'saving'|'saved'|'failed'>('idle')
+  if(!import.meta.env.PROD||!('serviceWorker' in navigator))return null
+  return <button className="text-button" disabled={state==='saving'||state==='saved'} onClick={()=>{
+    setState('saving')
+    void downloadOffline().then(()=>setState('saved'),()=>setState('failed'))
+  }}>{state==='saved'?say('Ready offline','අන්තර්ජාලය නැතුව සෙල්ලම් කරන්න සූදානම්'):state==='saving'?say('Downloading…','බාගත වෙමින්…'):state==='failed'?say('Download failed · Retry','බාගත වුණේ නැහැ · නැවත උත්සාහ කරන්න'):say('Download for offline play','අන්තර්ජාලය නැතුව සෙල්ලම් කරන්න බාගන්න')}</button>
+}
 
 const defaults: Settings = { target_tokens: 10, tie_bonus: 'accumulate' }
 
@@ -47,8 +60,9 @@ export function Home({ invite, openTable, openPractice, installApp, openProfile,
   const profile=player&&<button className="home-player profile-trigger" onClick={openProfile}><Avatar name={player.display_name} avatarId={player.avatar_id}/><strong>{player.display_name}</strong><ChevronRight size={17}/></button>
   const signin=<div className="home-signin">{invite&&<p>{say('Room','කාමරය')} {invite}</p>}{disabled?<p>{tr('Reconnect to the internet to take a seat.')}</p>:<NameForm action={guest} label={tr('Enter the card room')}/>}</div>
   const library=(inviteOnly=false)=>{join(inviteOnly);go('games')}
-  if(tab==='Higanna')return <Higanna initialJoin={joining} name={player?.display_name} close={()=>go('games')}/>
-  if(games.indexOf(tab)>1&&player)return <Extra initial={tab} joinOnly={joining} close={()=>go('games')}/>
+  const loading = <main className="shell loading" role="status">{tr('Loading table…')}</main>
+  if(tab==='Higanna')return <Suspense fallback={loading}><Higanna initialJoin={joining} name={player?.display_name} close={()=>go('games')}/></Suspense>
+  if(games.indexOf(tab)>1&&player)return <Suspense fallback={loading}><Extra initial={tab} joinOnly={joining} close={()=>go('games')}/></Suspense>
   return <>
     <main className="hub">
       <section className={'hub-page hub-'+tab} key={tab}>
@@ -71,7 +85,7 @@ export function Home({ invite, openTable, openPractice, installApp, openProfile,
           <div className="hub-title"><button className="icon-button" aria-label={say('Back','ආපසු')} onClick={()=>go(games.includes(tab)?'games':'home')}><ArrowLeft/></button>
           <h1>{tab==='settings'?tr('Settings'):tab==='games'&&joining?say('Join room','කාමරයකට එක්වන්න'):tabs[keys.indexOf(tab)]??labels[games.indexOf(tab)]}</h1></div>
           {tab==='settings'?<>
-            <details><summary>{say('General','සාමාන්‍ය')}</summary><button className="text-button" onClick={switchLanguage}>{say('සිංහල','English')}</button>{installApp&&<button className="text-button" onClick={installApp}>{tr('Install app')}</button>}</details>
+            <details><summary>{say('General','සාමාන්‍ය')}</summary><button className="text-button" onClick={switchLanguage}>{say('සිංහල','English')}</button><OfflineDownload/>{installApp&&<button className="text-button" onClick={installApp}>{tr('Install app')}</button>}</details>
             <SoundSettings grouped/>
             <details><summary>{say('Privacy','පෞද්ගලිකත්වය')}</summary><button className="text-button" onClick={()=>go('friends')}>{say('Mute or block players','මිතුරන් නිහඬ හෝ අවහිර කරන්න')}</button>{player&&<button className="text-button" onClick={openSettings}>{say('Account & sign out','ගිණුම සහ ඉවත් වීම')}</button>}</details>
             <button className="hub-link" onClick={()=>library()}>{say('Help · Choose a game for its rules','උදව් · නීති බලන්න ක්‍රීඩාව තෝරන්න')}</button>

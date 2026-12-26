@@ -123,3 +123,21 @@ func TestIndependentHigannaWrites(t *testing.T) {
 	}
 	release = nil
 }
+
+// Exercise the same private hand rendering and JSON encoding used by pushHiganna.
+func BenchmarkHigannaDelivery(b *testing.B) {
+	g := higanna.NewTable("host", 10, 9, 4)
+	g.Players[0].Ready = true
+	if !g.Apply(0, higanna.Move{Kind: "start"}) {
+		b.Fatal("could not start table")
+	}
+	r := &higRoom{Game: g, ids: make([]string, 10)}
+	b.ReportAllocs()
+	for b.Loop() {
+		for seat := range g.Players {
+			if _, err := json.Marshal(r.snapshot(seat)); err != nil {
+				b.Fatal(err)
+			}
+		}
+	}
+}

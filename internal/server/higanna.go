@@ -43,7 +43,7 @@ func (s *Server) applyHiganna(r *http.Request, i identity, save func(context.Con
 	if err := readBody(r, &m, false); err != nil {
 		return nil, err
 	}
-	if m.Kind == "play" {
+	if m.Kind == "play" || m.Kind == "play_or_options" {
 		start := time.Now()
 		defer func() { s.higMoveMetrics.observe(start, err) }()
 	}
@@ -114,17 +114,25 @@ func (s *Server) applyHiganna(r *http.Request, i identity, save func(context.Con
 		return nil, missing
 	}
 	returning := seat >= 0 && room.Players[seat].AwayUntil != 0 && (m.Kind == "join" || m.Kind == "poll" && s.hub.connection(i.Player) != "")
-	if m.Kind == "options" {
+	if m.Kind == "options" || m.Kind == "play_or_options" {
 		if seat < 0 {
 			return nil, missing
 		}
 		if room.Version != m.Version {
 			return nil, conflict("stale_state")
 		}
-		return map[string]any{"Options": room.Options(seat, m.Cards)}, nil
+		options := room.Options(seat, m.Cards)
+		if m.Kind == "options" || len(options) != 1 {
+			return map[string]any{"Options": options}, nil
+		}
+		// Apply resolves the unique interpretation under the same room lock.
+		m.Kind, m.As = "play", nil
 	}
 	// Read-only polls don't serialize or write a full room on every heartbeat.
 	if !returning && m.Kind == "poll" && seat >= 0 && (room.Turn < 0 || !room.Players[room.Turn].Bot || now.Before(room.botAt)) && room.expires.Sub(now) > 59*time.Minute {
+		if m.Version > 0 && m.Version == room.Version {
+			return map[string]int{"Unchanged": room.Version}, nil
+		}
 		data, err := json.Marshal(room.snapshot(seat))
 		return json.RawMessage(data), err
 	}
