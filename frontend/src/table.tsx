@@ -2,7 +2,7 @@ import {visibleInterval} from './visible'
 import {Crown} from 'lucide-react'
 import { LeaveMatch } from './LeaveMatch'
 import { tr, sinhala } from './lang'
-import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type PointerEvent, type KeyboardEvent } from 'react'
+import { memo, useMemo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type PointerEvent, type KeyboardEvent } from 'react'
 import { AnimatePresence, m, useReducedMotion } from 'motion/react'
 import * as p from './protocol'
 import { service } from './api'
@@ -13,9 +13,9 @@ import { CountdownRing, KapothiCelebration, isKapothi, sortHand, useTurnHaptic, 
 import { say } from './garden'
 import { Avatar, Card, Dialog, ErrorLine, Icon, Mark, SoundButton, SoundSettings, cardName, suits, useAction } from './ui'
 
-const slideTime = 190
-const collectionDelay = 360
-const collectionTime = 190
+const slideTime = 165
+const collectionDelay = 255
+const collectionTime = 155
 const dealOrigins: Record<string, readonly [number, number]> = { left: [-62, 0], right: [62, 0], top: [0, -48], bottom: [0, 48] }
 const tableEase = [.2, .65, .26, 1] as const
 
@@ -75,7 +75,7 @@ export function TrumpPicker({ select, disabled }: { select: (suit: p.Suit) => vo
 export const Hand = memo(function Hand({ hand, legal, selected, disabled, choose, dealKey, dealDelay = 0, dealFrom = [0, -34] }: {
   hand: string[]; legal: string[]; selected?: string; disabled: boolean; choose: (card: string) => void; dealKey?: string; dealDelay?: number; dealFrom?: readonly [number, number]
 }) {
-  const ordered = sortHand(hand)
+  const ordered = useMemo(() => sortHand(hand), [hand])
   const [preview, setPreview] = useState<string>()
   const hold = useRef<{ card: string; x: number; y: number; pointer: number; timer: ReturnType<typeof setTimeout> } | undefined>(undefined)
   const swallowed = useRef(false)
@@ -301,7 +301,12 @@ export function Table({ game, room, home, history }: { game: p.Game; room: p.Roo
   const local = game.players.find(ply => ply.player_id === player?.player_id)
   const connected = network === 'online' && room.members.some(ply => ply.player_id === player?.player_id && ply.connected)
   const disabled = !connected || !!pending || busy
-  const getEffect = (type: string) => effects.findLast(e => e.game_id === game.game_id && e.type === type)
+  const latest = useMemo(() => {
+    const events = new Map<string, p.Packet>()
+    for (const event of effects) if (event.game_id === game.game_id) events.set(event.type, event)
+    return events
+  }, [effects, game.game_id])
+  const getEffect = (type: string) => latest.get(type)
   const playingEvent = getEffect('game.card.played')
   const trickEvent = getEffect('game.trick.completed')
   const handEvent = getEffect('game.hand.completed')
@@ -313,7 +318,7 @@ export function Table({ game, room, home, history }: { game: p.Game; room: p.Roo
   const currentSeat = current.turn_seat
   const wonEvent = useBriefEvent(trickEvent, offset, collectionDelay + collectionTime + 25)
   const summaryEvent = useBriefEvent(handEvent, offset, 2600)
-  const handOutcome = p.handDone.safeParse(summaryEvent?.payload)
+  const handOutcome = useMemo(() => p.handDone.safeParse(summaryEvent?.payload), [summaryEvent])
   const kapothi = handOutcome.success && isKapothi(handOutcome.data.tricks_won, handOutcome.data.winning_team) ? { won: handOutcome.data.winning_team === local?.team, tokens: handOutcome.data.tokens_earned } : undefined
   useTurnHaptic(connected && local?.seat === currentSeat && ['PLAYING','SELECTING_TRUMP'].includes(current.phase) && game.turn_deadline ? `${game.game_id}:${game.turn_deadline}` : undefined)
   const liveDeal = useBriefEvent(recentDeal, offset, 520)
@@ -334,7 +339,7 @@ export function Table({ game, room, home, history }: { game: p.Game; room: p.Roo
     if (fresh(trumpEvent)) playSound('select', trumpEvent?.event_id)
     if (fresh(matchEnd) && current.phase === 'MATCH_COMPLETED') playSound('finish', matchEnd?.event_id)
   }, [connected, current.phase, currentSeat, local?.seat, matchEnd, matchStart, offset, playingEvent, recentDeal, reduced, trickEvent, trumpEvent, turnEvent])
-  const won = p.trickDone.safeParse(wonEvent?.payload)
+  const won = useMemo(() => p.trickDone.safeParse(wonEvent?.payload), [wonEvent])
   const showWin = won.success && current.current_trick.length === 0 &&
     ((won.data.hand_number === current.hand_number && won.data.trick_number + 1 === current.trick_number) ||
       (won.data.trick_number === 8 && won.data.hand_number + 1 === current.hand_number))
@@ -353,7 +358,7 @@ export function Table({ game, room, home, history }: { game: p.Game; room: p.Roo
   ]
   const dealDelay = (seat: number) => dealApplies ? ((seat - dealing.data.first_seat + 4) % 4) * .085 : 0
   const previous = p.trickDone.safeParse(trickEvent?.payload)
-  const summary = p.handDone.safeParse(summaryEvent?.payload)
+  const summary = handOutcome
   const isTurn = currentSeat === local.seat
   // Preview the tap without committing a move or advancing the turn.
   const preview = connected && selected && isTurn && game.private.legal_cards.includes(selected)
