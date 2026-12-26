@@ -13,7 +13,12 @@ type Move struct {
 	Version int
 	As      []int
 }
+type RoundStats struct {
+	Moves, Passed, Cards, Runs, Sets, Jokers, Largest int
+}
+
 type Player struct {
+	Stats RoundStats
 	Avatar string `json:",omitempty"`
 	AwayUntil  int64 `json:",omitempty"`
 	Left       bool  `json:",omitempty"`
@@ -81,6 +86,7 @@ func (g *Game) deal() {
 	}
 	for i, h := range g.Hands {
 		sortHand(h)
+		g.Players[i].Stats = RoundStats{}
 		g.Players[i].Count = len(h)
 	}
 	g.Round++
@@ -277,6 +283,7 @@ func (g *Game) Apply(i int, m Move) bool {
 		if g.Phase != "play" || i != g.Turn || len(g.Pile) == 0 {
 			return false
 		}
+		g.Players[i].Stats.Passed++
 		g.Passes++
 		g.Turn = g.next(i)
 		needed := len(g.Hands) - len(g.Order)
@@ -321,6 +328,20 @@ func (g *Game) Apply(i int, m Move) bool {
 			g.Streak = 1
 		} else {
 			g.Streak = 0
+		}
+		stats := &g.Players[i].Stats
+		stats.Moves++
+		stats.Cards += len(physical)
+		stats.Largest = max(stats.Largest, len(physical))
+		if run(c) {
+			stats.Runs++
+		} else if len(c) > 1 {
+			stats.Sets++
+		}
+		for _, id := range physical {
+			if face(id) >= 52 {
+				stats.Jokers++
+			}
 		}
 		g.Played = physical
 		g.Pile = c
@@ -425,11 +446,58 @@ func (g *Game) hint() []int {
 	}
 	return fallback
 }
+// Choose from our own hand only. Prefer going out, then shed the largest
+// natural combination without spending wild cards or breaking ties high.
+func (g *Game) botMove() []int {
+	if g.Phase != "play" {
+		return g.hint()
+	}
+	h := g.Hands[g.Turn]
+	if (len(g.Pile) == 0 || len(h) == len(g.Pile)) && g.legal(h) {
+		return h
+	}
+	if len(g.Pile) != 0 {
+		return g.hint()
+	}
+	var groups [13][]int
+	var suited [4][13]int
+	for _, id := range h {
+		f := face(id)
+		if f < 52 {
+			groups[f/4] = append(groups[f/4], id)
+			suited[f%4][f/4] = id+1
+		}
+	}
+	var best []int
+	for _, group := range groups {
+		if len(group) > len(best) {
+			best = group
+		}
+	}
+	for _, suit := range suited {
+		var seq []int
+		for _, id := range suit {
+			if id == 0 {
+				seq = nil
+				continue
+			}
+			seq = append(seq, id-1)
+			if len(seq) > len(best) || len(seq) == len(best) && face(seq[0])/4 < face(best[0])/4 {
+				best = seq
+			}
+		}
+	}
+	if len(best) > 0 && g.legal(best) {
+		return best
+	}
+	return g.hint()
+}
+
 func (g *Game) Bot() bool {
 	if g.Turn < 0 || !g.Players[g.Turn].Bot {
 		return false
 	}
-	c := g.hint()
+	c := g.botMove()
 	kind := "play"
 	if len(c) == 0 {
 		kind = "pass"
