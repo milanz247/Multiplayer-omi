@@ -181,7 +181,7 @@ function App() {
           {!table && <button className="language-switch" onClick={switchLanguage} lang={sinhala ? 'en' : 'si'}>{sinhala ? 'English' : 'සිංහල'}</button>}
           {player && <>
             <span className={`connection connection-${network}`} role="status"><i />{network === 'online' ? tr('Connected') : network === 'offline' ? tr('Offline') : network === 'replaced' ? tr('Session moved') : tr('Connecting')}</span>
-            {(!table || !playing) && <button className="text-button history-nav" onClick={() => openHistory()}>{tr('History')}</button>}
+            {(!onHome && !playing) && <button className="text-button history-nav" onClick={() => openHistory()}>{tr('History')}</button>}
             {!onHome && <button className="settings-button profile-header" onClick={() => showProfile(true)} aria-label={tr('Edit profile')}><Avatar name={player.display_name} avatarId={player.avatar_id}/></button>}
             {!onHome && <button className="settings-button" onClick={() => showSettings(true)} aria-label={tr('Settings')}><Icon name="settings" /></button>}
           </>}
@@ -200,10 +200,11 @@ function App() {
           <main className="shell loading"><p role="status">{tr('Restoring the table…')}</p><button className="button secondary" onClick={() => void action.run(synchronize)}>{tr('Retry')}</button><ErrorLine error={action.error} /></main>
         : <Lobby key={room.room_id} room={room} home={home} />
         : historyPath && player ? <MatchHistory key={path} id={historyPath[1]} back={room ? openTable : home} open={openHistory} />
-          : <Home openSettings={player ? () => showSettings(true) : undefined} key={player?.player_id ?? 'guest'} invite={invite} openTable={openTable} openPractice={()=>go('/practice')} openProfile={()=>showProfile(true)} installApp={pwa.installed ? undefined : () => showInstall(true)} />}
+          : <Home history={()=>openHistory()} openSettings={player ? () => showSettings(true) : undefined} key={player?.player_id ?? 'guest'} invite={invite} openTable={openTable} openPractice={()=>go('/practice')} openProfile={()=>showProfile(true)} installApp={pwa.installed ? undefined : () => showInstall(true)} />}
       {settings && player && <Dialog title={tr('Player settings')} close={() => showSettings(false)}>
         <button className="button secondary full" onClick={() => { showSettings(false); showProfile(true) }}>{tr('Edit profile')}</button>
-        <SoundSettings />
+        {!onHome && <SoundSettings grouped/>}
+
         <div className="settings-links"><button className="text-button" onClick={() => { showSettings(false); openHistory() }}>{tr('Match history')}</button>
           {!pwa.installed && <button className="text-button" onClick={() => { showSettings(false); showInstall(true) }}>{tr('Install app')}</button>}
           <button className="text-button" disabled={action.busy} onClick={() => void action.run(async () => {

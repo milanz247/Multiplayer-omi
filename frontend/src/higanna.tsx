@@ -111,17 +111,17 @@ function extend(hand:number[],anchor:number,limit:number,run:boolean){
   return group
 }
 function invalid(){return t('Check the rank, suit and number of cards. Try Hint.','අංකය, වංශය සහ කාඩ් ගණන බලන්න. ඉඟිය බලන්න.')}
-export function Higanna({name,close}:{name?:string;close:()=>void}){
+export function Higanna({name,close,initialJoin=false}:{initialJoin?:boolean;name?:string;close:()=>void}){
   const online=useStateSlice(s=>s.network==='online')
   const [checkpoint]=useState(()=>saved('higanna'))
   const [expanded,expand]=useState(false)
   const [settings,showSettings]=useState(false)
   const [bySuit,sortBySuit]=useState(false)
-  const [screen,setScreen]=useState<'menu'|'create'|'join'>('menu')
+  const [screen,setScreen]=useState<'menu'|'create'|'join'>(initialJoin?'join':'menu')
   const [packs,setPacks]=useState(1)
   const [size,setSize]=useState(4)
   const [bots,setBots]=useState(1)
-  const [mode,setMode]=useState(()=>name&&sessionStorage.getItem("higanna-room")?1:0)
+  const [mode,setMode]=useState(()=>initialJoin||name&&sessionStorage.getItem("higanna-room")?1:0)
   const [code,setCode]=useState(()=>sessionStorage.getItem('higanna-room')??'')
   const [game,setGame]=useState<Game>()
   const [selected,select]=useState<number[]>([])

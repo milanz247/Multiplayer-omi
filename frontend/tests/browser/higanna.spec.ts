@@ -4,6 +4,7 @@ test.use({reducedMotion:'reduce'})
 test('Higanna offline uses a full deck and plays a legal lead',async({page},info)=>{
   await page.setViewportSize({width:360,height:780})
   await page.goto('/')
+  await page.getByRole('button',{name:'Play games'}).click()
   await page.getByRole('button',{name:/Higanna/}).click()
   await page.getByRole('button',{name:/^New match/}).click()
   await page.getByRole('combobox',{name:'Players',exact:true}).selectOption('3')
@@ -28,12 +29,14 @@ test('Higanna offline uses a full deck and plays a legal lead',async({page},info
 for(const mixed of [true,false])test('Higanna private table '+(mixed?'mixed':'online'),async({browser})=>{
   test.skip(process.env.OMI_E2E_DISPOSABLE!=='1','Requires isolated server')
   const pages=await Promise.all(Array.from({length:mixed?2:5},()=>browser.newPage()))
+  for(const page of pages)page.setDefaultTimeout(15000)
   try{
     for(const [i,page] of pages.entries()){
       await page.goto('/')
       await page.getByLabel('Display name').fill('Higanna '+i)
       await page.getByText('Enter the card room').click()
-      await expect(page.getByRole('button',{name:'Create room'})).toBeVisible()
+      await expect(page.locator('.home-player')).toContainText('Higanna '+i)
+      await page.getByRole('button',{name:'Play games'}).click()
       await page.getByRole('button',{name:/Higanna/}).click()
       await page.getByRole('button',{name:i===0?/^New match/:/^Join room/}).click()
       if(i===0){
@@ -82,6 +85,7 @@ for(const mixed of [true,false])test('Higanna private table '+(mixed?'mixed':'on
 test('Higanna offline deals four packs to ten seats',async({page})=>{
   await page.setViewportSize({width:320,height:680})
   await page.goto('/')
+  await page.getByRole('button',{name:'Play games'}).click()
   await page.getByRole('button',{name:/Higanna/}).click()
   await page.getByRole('button',{name:/^New match/}).click()
   await page.getByRole('combobox',{name:'Players',exact:true}).selectOption('10')
@@ -95,6 +99,7 @@ test('Higanna offline deals four packs to ten seats',async({page})=>{
 test('Higanna keeps selection and actions accessible across a 72-card hand',async({page})=>{
   await page.setViewportSize({width:320,height:568})
   await page.goto('/')
+  await page.getByRole('button',{name:'Play games'}).click()
   await page.getByRole('button',{name:/Higanna/}).click()
   await page.getByRole('button',{name:/^New match/}).click()
   await page.getByRole('combobox',{name:'Players'}).selectOption('3')
@@ -118,6 +123,7 @@ test('Arrange, overlap and reset leave card selection intact',async({page},info)
   await page.setViewportSize({width:360,height:740})
   await page.goto('/')
   await page.screenshot({path:info.outputPath('home.png')})
+  await page.getByRole('button',{name:'Play games'}).click()
   await page.getByRole('button',{name:/Higanna/}).click()
   await page.getByRole('button',{name:/^New match/}).click()
   await page.getByText('Play with bots').click()
@@ -144,7 +150,7 @@ test('Arrange, overlap and reset leave card selection intact',async({page},info)
 
 test('offline Higanna restores the same physical cards after reload',async({page})=>{
   await page.goto('/')
-  const enter=()=>page.getByRole('button',{name:/Higanna/}).click()
+  const enter=async()=>{await page.getByRole('button',{name:'Play games'}).click();await page.getByRole('button',{name:/Higanna/}).click()}
   await enter()
   await page.getByRole('button',{name:/^New match/}).click()
   await page.getByText('Play with bots').click()
