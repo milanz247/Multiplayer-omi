@@ -29,14 +29,15 @@ test('Higanna offline uses a full deck and plays a legal lead',async({page},info
 for(const mixed of [true,false])test('Higanna private table '+(mixed?'mixed':'online'),async({browser})=>{
   test.skip(process.env.OMI_E2E_DISPOSABLE!=='1','Requires isolated server')
   const pages=await Promise.all(Array.from({length:mixed?2:5},()=>browser.newPage()))
+  for(const page of pages)page.setDefaultTimeout(15000)
   try{
     for(const [i,page] of pages.entries()){
       await page.goto('/')
       await page.getByLabel('Display name').fill('Higanna '+i)
       await page.getByText('Enter the card room').click()
-      await expect(page.getByRole('button',{name:'Play games'})).toBeVisible()
+      await expect(page.locator('.home-player')).toContainText('Higanna '+i)
       await page.getByRole('button',{name:'Play games'}).click()
-  await page.getByRole('button',{name:/Higanna/}).click()
+      await page.getByRole('button',{name:/Higanna/}).click()
       await page.getByRole('button',{name:i===0?/^New match/:/^Join room/}).click()
       if(i===0){
         await page.getByText(mixed?'Mixed':'Online',{exact:true}).click()
