@@ -34,8 +34,12 @@ func mysqlLockError(err error) bool {
 // Room transactions may be retried only after a lock error during a statement
 // and a successful rollback. In particular, 1205 may roll back just the failed
 // statement. A commit error is always returned to the caller as-is.
-func (s *Server) roomTransaction(ctx context.Context, operation string, work func(*sql.Tx) error) error {
-	defer s.observeDatabase(time.Now())
+func (s *Server) roomTransaction(ctx context.Context, operation string, work func(*sql.Tx) error) (result error) {
+	start := time.Now()
+	defer func() {
+		s.observeDatabase(start)
+		s.roomLatency.observe(start, result)
+	}()
 	const maxAttempts = 3
 	for attempt := 1; ; attempt++ {
 		if err := ctx.Err(); err != nil {

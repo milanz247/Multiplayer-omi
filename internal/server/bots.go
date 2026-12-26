@@ -126,6 +126,7 @@ func (s *Server) processDue(r *room, now time.Time) ([]game.Event, error) {
 		return nil, nil
 	}
 	m := r.Match
+	s.botLag.observe(*m.TurnDeadline, nil)
 	seat := r.Members[index].Seat
 	choice, err := game.ChooseBotAction(m.State.Public(), m.State.Private(seat), seat)
 	if err != nil {
