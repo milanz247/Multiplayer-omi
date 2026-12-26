@@ -1,4 +1,4 @@
-import {useState,useRef,type ReactNode} from 'react'
+import {useMemo,useState,useRef,type ReactNode} from 'react'
 import {m} from 'motion/react'
 import {Grip, Layers, Move, Check} from 'lucide-react'
 import {say as t} from './garden'
@@ -45,8 +45,22 @@ export function HigannaHand({hand,pile,streak,selected,exchange,tribute,enabled,
   const drag=useRef<number|undefined>(undefined)
   const [drop,mark]=useState<number>()
   const moved=useRef(false)
-  const sorted=[...hand].sort((a,b)=>suit&&!wild(a)&&!wild(b)?(face(a)%4-face(b)%4)||face(a)-face(b):face(a)-face(b))
-  const cards=custom.length?[...custom.filter(c=>hand.includes(c)),...sorted.filter(c=>!custom.includes(c))]:sorted
+  const {groups,highest}=useMemo(()=>{
+    const groups=Array.from({length:54},()=>[] as number[])
+    for(const c of hand)groups[face(c)].push(c)
+    return {groups,highest:Math.max(...hand.map(rank))}
+  },[hand])
+  const cards=useMemo(()=>{
+    const sorted=[...hand].sort((a,b)=>suit&&!wild(a)&&!wild(b)?(face(a)%4-face(b)%4)||face(a)-face(b):face(a)-face(b))
+    if(!custom.length)return sorted
+    const held=new Set(hand),ordered=new Set(custom)
+    return [...custom.filter(c=>held.has(c)),...sorted.filter(c=>!ordered.has(c))]
+  },[hand,suit,custom])
+  // Every physical copy has the same legal face. Compute hints once per face.
+  const validFaces=useMemo(()=>groups.map(copies=>{
+    const c=copies[0]
+    return !copies.length||!enabled||editing||(exchange?!tribute||rank(c)===highest:fits(hand,[...selected,c],pile,streak))
+  }),[groups,enabled,editing,exchange,tribute,highest,hand,selected,pile,streak])
   function move(from:number,to:number){
     const next=cards.slice()
     const index=next.indexOf(to)
@@ -64,9 +78,9 @@ export function HigannaHand({hand,pile,streak,selected,exchange,tribute,enabled,
     <div className="hg-hand" role="group" aria-label={t('Your hand','ඔබේ අත')} data-fan={fan} data-edit={editing}>
       {cards.map((c,i)=>{
         const chosen=selected.includes(c)
-        const valid=chosen||!enabled||editing||(exchange?!tribute||rank(c)===Math.max(...hand.map(rank)) : fits(hand,[...selected,c],pile,streak))
-        const copies=hand.filter(x=>face(x)===face(c))
-        return <m.button layout="position" transition={{duration:.16}} key={c} data-id={c} data-fit={valid} data-moving={source===c} data-drop={drop===c}
+        const valid=chosen||validFaces[face(c)]
+        const copies=groups[face(c)]
+        return <m.button layout={editing||cards.length<=24?"position":false} transition={{duration:.16}} key={c} data-id={c} data-fit={valid} data-moving={source===c} data-drop={drop===c}
           disabled={!editing&&!enabled} aria-label={label(c)} aria-pressed={chosen}
           onPointerDown={e=>{if(editing){drag.current=c;moved.current=false;e.currentTarget.setPointerCapture(e.pointerId)}}}
           onPointerMove={e=>{

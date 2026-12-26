@@ -1,3 +1,4 @@
+import {visibleInterval} from './visible'
 import {useEffect,useState} from 'react'
 import {z} from 'zod'
 import {api,explain,ApiError} from './api'
@@ -26,7 +27,7 @@ export function Extra({close,initial,joinOnly}:{initial:string;joinOnly:boolean;
   if(!id||busy||v?.Phase==='done')return
   const c=new AbortController()
   let pending=false
-  const timer=setInterval(async()=>{
+  const timer=visibleInterval(async()=>{
    if(document.hidden||pending)return
    pending=true
    try{
@@ -34,7 +35,7 @@ export function Extra({close,initial,joinOnly}:{initial:string;joinOnly:boolean;
     if(!c.signal.aborted)set(old=>old&&old.v.Version<next.v.Version?next:old)
    }catch(e){if(!c.signal.aborted)fail(explain(e))}finally{pending=false}
   },1400)
-  return ()=>{clearInterval(timer);c.abort()}
+  return ()=>{timer();c.abort()}
  },[id,busy,v?.Phase])
  const k=v?.Kind??kind
  const rules=k==='Bluff'?'Claim any rank for 1–4 face-down cards. Next player accepts or challenges. Loser takes the pile. Empty your hand to win.':k==='Rummy'?'Draw or take the discard. Meld 3+ of a rank or consecutive suited cards (ace high). Discard one. Empty your hand to win.':k==='Crazy Eights'?'Match rank or suit. Eights choose a suit. Draw one to end your turn. First out wins.':'Opposite seats partner. One bid each on four cards. First must bid. Highest bidder picks open trump and leads. Follow suit. J 9 A 10 K Q 8 7. '+(k==='304'?'30/20/11/10/3/2/0/0 points.':'3/2/1/1/0/0/0/0 points.')+(k==='29'?' Last trick +1.':'')+' Make the contract in eight tricks.'

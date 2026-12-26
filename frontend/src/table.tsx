@@ -1,3 +1,4 @@
+import {visibleInterval} from './visible'
 import {Crown} from 'lucide-react'
 import { LeaveMatch } from './LeaveMatch'
 import { tr, sinhala } from './lang'
@@ -21,8 +22,7 @@ const tableEase = [.2, .65, .26, 1] as const
 const Clock = memo(function Clock({ deadline, offset, recovery }: { deadline: string; offset: number; recovery?: boolean }) {
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 250)
-    return () => clearInterval(timer)
+    return visibleInterval(() => setNow(Date.now()), 250)
   }, [])
   return <span className="turn-clock" aria-label={recovery ? 'Recovery time remaining' : 'Turn time remaining'}>
     {p.secondsLeft(deadline, offset, now)}<small>s</small>

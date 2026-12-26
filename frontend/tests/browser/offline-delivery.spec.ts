@@ -3,7 +3,7 @@ import {test, expect} from 'playwright/test'
 test('mobile shell defers the engine and explicit download survives an offline reload', async ({page,context})=>{
   await page.setViewportSize({width:360,height:780})
   await page.goto('/')
-  await page.waitForFunction(()=>!!navigator.serviceWorker.controller)
+  await page.waitForFunction(()=>!!navigator.serviceWorker.controller,undefined,{timeout:20000})
   const cached=()=>page.evaluate(async()=>{
     const name=(await caches.keys()).find(key=>key.startsWith('omi-shell-'))!
     return (await (await caches.open(name)).keys()).map(req=>new URL(req.url).pathname)

@@ -49,8 +49,8 @@ func withFiles(api http.Handler, files fs.FS) http.Handler {
 		name := strings.TrimPrefix(url, "/")
 		cache := "no-cache"
 		switch {
-		case url == "/" || url == "/table" || url == "/practice" || historyRoute.MatchString(url):
-			if url != "/" && !strings.Contains(r.Header.Get("Accept"), "text/html") {
+		case url == "/" || url == "/index.html" || url == "/table" || url == "/practice" || historyRoute.MatchString(url):
+			if url != "/" && url != "/index.html" && !strings.Contains(r.Header.Get("Accept"), "text/html") {
 				http.NotFound(w, r)
 				return
 			}

@@ -25,6 +25,7 @@ func TestRoutesAndCache(t *testing.T) {
 		status            int
 	}{
 		{"/", "text/html", "no-cache", 200},
+		{"/index.html", "text/html", "no-cache", 200},
 		{"/table", "text/html", "no-cache", 200},
 		{"/practice", "text/html", "no-cache", 200},
 		{"/history/30000000-0000-4000-8000-000000000000", "text/html", "no-cache", 200},

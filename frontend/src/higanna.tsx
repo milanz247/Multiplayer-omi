@@ -1,3 +1,4 @@
+import {visibleInterval} from './visible'
 import {useOfflineAssets} from './pwa'
 import {playSound} from './sound'
 import {saved,save} from './offline'
@@ -5,7 +6,7 @@ import {HigannaHand} from './HigannaHand'
 import {Crown, Medal, ArrowDownCircle} from 'lucide-react'
 import {Maximize2, Minimize2, Lightbulb, Layers, EllipsisVertical, Bot, Globe, UsersRound, Plus, Play, ChevronDown, BookOpen} from 'lucide-react'
 import {HigannaJoker,jokerName} from './HigannaJoker'
-import {useEffect,useState} from 'react'
+import {memo,useEffect,useState} from 'react'
 import {useVoice,VoiceControls} from './voice'
 import {Card,cardName} from './deck'
 import {recordTiming,onHiganna,setHigannaActive,useStateSlice} from './state'
@@ -62,7 +63,7 @@ function pileCards(pile:number[],played:number[]){
   }).map(item=>({...item,id:item.id??remaining.shift()??item.value}))
 }
 const cardId=(c:number)=>ranks[Math.floor(c/4)]+'CDHS'[c%4]
-function Paper({id:physical}:{id:number}){
+const Paper=memo(function Paper({id:physical}:{id:number}){
   const id=face(physical)
   if(id>=52)return <HigannaJoker id={id}/>
   const rank=ranks[Math.floor(id/4)], suit='♣♦♥♠'[id%4]
@@ -70,11 +71,11 @@ function Paper({id:physical}:{id:number}){
     <Card card={cardId(id)}/>
     <span className="hg-index" aria-hidden="true">{rank}<span>{suit}</span></span>
   </span>
-}
+})
 function AwayClock({until}:{until:number}){
   const offset=useStateSlice(s=>s.offset)
   const [now,tick]=useState(()=>Date.now())
-  useEffect(()=>{const timer=setInterval(()=>tick(Date.now()),1000);return()=>clearInterval(timer)},[])
+  useEffect(()=>visibleInterval(()=>tick(Date.now()),1000),[])
   const left=Math.max(0,Math.ceil((until-now-offset)/1000))
   return <small className="hg-away">{Math.floor(left/60)}:{String(left%60).padStart(2,'0')}</small>
 }
@@ -203,7 +204,7 @@ export function Higanna({name,close,initialJoin=false}:{initialJoin?:boolean;nam
     if(!game||busy||lost||leaving||(!game.Code&&!game.Players[game.Turn]?.Bot))return
     const controller=new AbortController()
     let pending=false
-    const interval=setInterval(async()=>{
+    const interval=visibleInterval(async()=>{
       if(pending)return
       pending=true
       try{
@@ -217,7 +218,7 @@ export function Higanna({name,close,initialJoin=false}:{initialJoin?:boolean;nam
       }finally{pending=false}
     // Bots advance on poll. Human turns normally arrive over WebSocket.
     },!game.Code?720:game.Players[game.Turn]?.Bot?780:online?8000:1500)
-    return ()=>{clearInterval(interval);controller.abort()}
+    return ()=>{interval();controller.abort()}
   },[game,busy,lost,leaving,online])
   useEffect(()=>{setHigannaActive(!!game?.Code&&!lost);return()=>setHigannaActive(false)},[game?.Code,lost])
   const g=game
