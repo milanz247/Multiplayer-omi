@@ -25,8 +25,24 @@ func TestMySQLHigannaRestart(t *testing.T) {
 	b.http("POST", "/higanna", ready, 200, &second)
 	c.http("POST", "/higanna", ready, 200, &third)
 	a.http("POST", "/higanna", map[string]any{"Kind": "start", "Code": code, "Version": third.Version}, 200, &first)
-	a.http("POST", "/higanna", map[string]any{"Kind": "play", "Code": code, "Version": first.Version, "Cards": first.Hand[:1]}, 200, &first)
-	b.http("POST", "/higanna", map[string]any{"Kind": "poll", "Code": code}, 200, &second)
+	var check map[string]int
+	a.http("POST", "/higanna", map[string]any{"Kind": "poll", "Code": code, "Version": first.Version}, 200, &check)
+	if len(check) != 1 || check["Unchanged"] != first.Version {
+		t.Fatal("unchanged poll returned a full hand")
+	}
+	var card int
+	for _, id := range first.Hand {
+		if id%54 < 52 {
+			card = id
+			break
+		}
+	}
+	before := first.Version
+	a.http("POST", "/higanna", map[string]any{"Kind": "play_or_options", "Code": code, "Version": first.Version, "Cards": []int{card}}, 200, &first)
+	if first.Version != before+1 || len(first.Hand) != 35 {
+		t.Fatal("single interpretation should commit exactly once")
+	}
+	b.http("POST", "/higanna", map[string]any{"Kind": "poll", "Code": code, "Version": before}, 200, &second)
 	outsider.http("POST", "/higanna", map[string]any{"Kind": "poll", "Code": code}, 404, nil)
 	s.stop()
 	s.boot(t)

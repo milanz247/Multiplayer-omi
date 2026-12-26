@@ -9,16 +9,21 @@ test.use({ reducedMotion: 'reduce', serviceWorkers: 'block' })
 function monitor(page: Page) {
   let game: Game | undefined
   const events = new Set<string>()
+  const counts = {frames: 0, packets: 0}
   page.on('websocket', socket => {
     if (!new URL(socket.url()).pathname.endsWith('/api/v1/ws')) return
     socket.on('framereceived', frame => {
       if (typeof frame.payload !== 'string') return
-      const packet = JSON.parse(frame.payload) as Packet
-      if (packet.type === 'game.state.snapshot') game = packet.payload as Game
-      events.add(packet.type)
+      const wire = JSON.parse(frame.payload) as Packet | Packet[]
+      counts.frames++
+      counts.packets += Array.isArray(wire) ? wire.length : 1
+      for (const packet of Array.isArray(wire) ? wire : [wire]) {
+        if (packet.type === 'game.state.snapshot') game = packet.payload as Game
+        events.add(packet.type)
+      }
     })
   })
-  return { game: () => game, events }
+  return { game: () => game, events, counts }
 }
 
 test('four independent browsers play a complete match and rematch', async ({ browser }) => {
@@ -117,6 +122,9 @@ test('four independent browsers play a complete match and rematch', async ({ bro
     await expect.poll(() => watches[0].game()?.public.phase).toBe('MATCH_COMPLETED')
     expect(watches[0].events.has('game.trick.completed')).toBe(true)
     expect(watches[0].events.has('game.score.updated')).toBe(true)
+    const timings = await players[0].evaluate(() => ['omi.ping','omi.play'].map(name => performance.getEntriesByName(name,'measure').at(-1)?.duration))
+    expect(timings).toEqual([expect.any(Number),expect.any(Number)])
+    console.log('Omi profile', JSON.stringify({counts:watches[0].counts,pingMs:timings[0],playMs:timings[1]}))
     for (const page of players) await page.getByRole('button', { name: 'Vote for rematch' }).click()
     await expect.poll(() => watches[0].game()?.game_id).not.toBe(initial.game_id)
     expect(watches[0].game()?.public.scores).toEqual([0, 0])

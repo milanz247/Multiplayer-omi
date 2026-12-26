@@ -7,7 +7,7 @@ import {HigannaJoker,jokerName} from './HigannaJoker'
 import {useEffect,useState} from 'react'
 import {useVoice,VoiceControls} from './voice'
 import {Card,cardName} from './deck'
-import {onHiganna,setHigannaActive,useStateSlice} from './state'
+import {recordTiming,onHiganna,setHigannaActive,useStateSlice} from './state'
 import {z} from 'zod'
 import {api,ApiError,explain} from './api'
 import {say as t} from './garden'
@@ -23,6 +23,9 @@ const view=z.object({
   VoiceID:z.uuid().optional(), VoiceSeats:z.array(z.union([z.uuid(),z.literal('')])).optional(),
   Hand:cards, Played:cards.optional(), Pile:cards, Hint:cards, Order:cards, Previous:cards,
 })
+const choices=z.object({Options:z.array(z.array(z.number())).nullable().transform(v=>v??[])})
+const pollResult=z.union([z.object({Unchanged:z.number()}),view])
+const jokerResult=z.union([choices,view])
 function localMove(raw:string){
   const data=JSON.parse(raw)
   const next=view.parse(data)
@@ -150,13 +153,16 @@ export function Higanna({name,close,initialJoin=false}:{initialJoin?:boolean;nam
     const body={Kind:kind,Name:mode===0?(name||t('You','ඔබ')):undefined,Size:size,Packs:packs,Bots:mode===2?bots:0,Code:game?.Code||code,Version:game?.Version??0,Cards:selected,As:as}
     const start=performance.now()
     try{
+      let committed:Game|undefined
       if(kind==='play'&&game?.Phase==='play'&&selected.some(isWild)&&!as){
-        const schema=z.object({Options:z.array(z.array(z.number())).nullable().transform(v=>v??[])})
-        const query={...body,Kind:'options'}
-        const result=mode===0?schema.parse(JSON.parse(window.higannaMove(JSON.stringify(query)))):await api('/higanna',schema,{method:'POST',body:query})
-        if(!result.Options.length){report(invalid());return}
-        if(result.Options.length>1){setOptions(result.Options);return}
-        body.As=result.Options[0]
+        const result=mode===0
+          ?choices.parse(JSON.parse(window.higannaMove(JSON.stringify({...body,Kind:'options'}))))
+          :await api('/higanna',jokerResult,{method:'POST',body:{...body,Kind:'play_or_options'}})
+        if('Options' in result){
+          if(!result.Options.length){report(invalid());return}
+          if(result.Options.length>1){setOptions(result.Options);return}
+          body.As=result.Options[0]
+        }else committed=result
       }
       let next:Game
       if(mode===0||kind==="restore"){
@@ -167,11 +173,11 @@ export function Higanna({name,close,initialJoin=false}:{initialJoin?:boolean;nam
         next=localMove(raw)
       }else{
         if(kind==='leave'){await api('/higanna',z.unknown(),{method:'POST',body});finish();return}
-        next=await api('/higanna',view,{method:'POST',body})
+        next=committed??await api('/higanna',view,{method:'POST',body})
         sessionStorage.setItem('higanna-room',next.Code)
       }
       setGame(old=>old && old.Version>next.Version?old:next);select([]);setOptions([])
-      if(mode!==0&&kind==="play")setMoveLatency(Math.round(performance.now()-start))
+      if(mode!==0&&kind==="play")setMoveLatency(recordTiming('higanna.play',start))
     }catch(e){
       if(mode===0)engine=undefined
       report(e instanceof ApiError&&e.code==='illegal_move'?invalid():explain(e))
@@ -196,7 +202,8 @@ export function Higanna({name,close,initialJoin=false}:{initialJoin?:boolean;nam
       if(pending)return
       pending=true
       try{
-        const next=game.Code?await api('/higanna',view,{method:'POST',body:{Kind:'poll',Code:game.Code},signal:controller.signal}):localMove(window.higannaMove('{"Kind":"poll"}'))
+        const next=game.Code?await api('/higanna',pollResult,{method:'POST',body:{Kind:'poll',Code:game.Code,Version:game.Version},signal:controller.signal}):localMove(window.higannaMove('{"Kind":"poll"}'))
+        if('Unchanged' in next)return
         if(!controller.signal.aborted&&next.Version>game.Version){setGame(old=>old && old.Version>=next.Version?old:next);select([]);setOptions([]);report('')}
       }catch(e){
         if(controller.signal.aborted)return
