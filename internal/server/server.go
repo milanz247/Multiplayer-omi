@@ -78,6 +78,7 @@ type Server struct {
 	president                    presidentRooms
 	quick                  sync.Mutex
 	presidentMetrics             latencyHistogram
+	presidentBotMetrics          latencyHistogram
 	presidentMoveMetrics         latencyHistogram
 	actionLatency          latencyHistogram
 	roomLatency            latencyHistogram

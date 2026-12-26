@@ -116,7 +116,7 @@ func (s *Server) applyPresident(r *http.Request, i identity, save func(context.C
 	}
 	returning := seat >= 0 && room.Players[seat].AwayUntil != 0 && (m.Kind == "join" || m.Kind == "poll" && s.hub.connection(i.Player) != "")
 	// Read-only polls don't serialize or write a full room on every heartbeat.
-	if !returning && m.Kind == "poll" && seat >= 0 && (room.Turn < 0 || !room.Players[room.Turn].Bot || now.Before(room.botAt)) && room.expires.Sub(now) > 59*time.Minute {
+	if !returning && m.Kind == "poll" && seat >= 0 && room.expires.Sub(now) > 59*time.Minute {
 		if m.Version > 0 && m.Version == room.Version {
 			return map[string]int{"Unchanged": room.Version}, nil
 		}
@@ -159,11 +159,7 @@ func (s *Server) applyPresident(r *http.Request, i identity, save func(context.C
 		} else {
 			room.markAway(seat, now, true)
 		}
-	case "join", "create":
-	case "poll":
-		if now.After(room.botAt) && room.Bot() {
-			room.botAt = now.Add(750 * time.Millisecond)
-		}
+	case "join", "create", "poll":
 	default:
 		// Other seats can confirm simultaneously without invalidating this intent.
 		if m.Kind == "ready" || m.Kind == "unready" {
@@ -175,7 +171,7 @@ func (s *Server) applyPresident(r *http.Request, i identity, save func(context.C
 		if !room.Apply(seat, m.Move) {
 			return nil, invalid("illegal_move")
 		}
-		room.botAt = now.Add(750 * time.Millisecond)
+		room.botAt = now.Add(presidentThink)
 	}
 	room.expires = now.Add(time.Hour)
 	// Reserve only this code while MySQL commits the private copy.
@@ -225,11 +221,17 @@ func clonePresidentRoom(old *presidentRoom) *presidentRoom {
 
 // Called with the President lock held. Voice seats stay aligned with the game.
 func (r *presidentRoom) snapshot(seat int) any {
+	seats := slices.Clone(r.ids)
+	for i := range seats {
+		if r.Players[i].Left || r.Players[i].Bot {
+			seats[i] = ""
+		}
+	}
 	return struct {
 		president.Snapshot
 		VoiceID    string
 		VoiceSeats []string
-	}{r.Snapshot(seat), r.voiceID, r.ids}
+	}{r.Snapshot(seat), r.voiceID, seats}
 }
 func (s *Server) closePresidentRoom(code string, r *presidentRoom) {
 	for _, id := range r.ids {
@@ -245,7 +247,13 @@ func (r *presidentRoom) voiceView(player string, now time.Time) (RoomView, bool)
 		return RoomView{}, false
 	}
 	room := RoomView{ID: r.voiceID}
-	for _, id := range r.ids {
+	for i, id := range r.ids {
+		if i >= len(r.Players) || r.Players[i].Left || r.Players[i].Bot {
+			if id == player {
+				return RoomView{}, false
+			}
+			continue
+		}
 		if id != "" {
 			room.Members = append(room.Members, MemberView{profile: profile{ID: id}})
 		}

@@ -264,8 +264,8 @@ export function President({name,close,initialJoin=false}:{initialJoin?:boolean;n
         if(e instanceof ApiError&&e.status===404){setLost(true);report(t('Room closed','කාමරය වැසුණා'))}
         else report(explain(e))
       }finally{pending=false}
-    // Bots advance on poll. Human turns normally arrive over WebSocket.
-    },!game.Code?720:game.Players[game.Turn]?.Bot?780:online?8000:1500)
+    // Only offline bots need a local timer. Online snapshots arrive over WebSocket.
+    },!game.Code?720:online?8000:1500)
     return ()=>{interval();controller.abort()}
   },[game,busy,lost,recover,leaving,online])
   useEffect(()=>{setPresidentActive(!!game?.Code&&!lost);return()=>setPresidentActive(false)},[game?.Code,lost])

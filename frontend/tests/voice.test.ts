@@ -82,3 +82,25 @@ it('restarts only the failed peer and cancels recovery when removed', async () =
     expect(vi.getTimerCount()).toBe(0)
   } finally { vi.useRealTimers() }
 })
+
+it('prunes only the departed peer and retains mute and mic consent', async()=>{
+  const {track,getUserMedia}=mockMic()
+  const mesh=new VoiceMesh(room,player,()=>new Set())
+  const retained={pc:{close:vi.fn()},connected:true}
+  const departed={pc:{close:vi.fn()},connected:true}
+  const state=mesh as unknown as {remotes:Map<string,typeof retained>}
+  try{
+    mesh.setOnline(true)
+    await mesh.start()
+    mesh.toggleMute()
+    state.remotes.set('a',retained)
+    state.remotes.set('b',departed)
+    mesh.setMembers(player+',a')
+    expect(departed.pc.close).toHaveBeenCalledOnce()
+    expect(retained.pc.close).not.toHaveBeenCalled()
+    expect(mesh.get().connected).toBe(1)
+    expect(mesh.get().muted).toBe(true)
+    expect(track.stop).not.toHaveBeenCalled()
+    expect(getUserMedia).toHaveBeenCalledOnce()
+  }finally{mesh.dispose()}
+})

@@ -203,6 +203,12 @@ func (s *Server) ids(ctx context.Context, query string, args ...any) ([]string, 
 // Run handles only indexed due rows and caps work per pass. Availability
 // depends on durable absolute deadlines, with no goroutine or timer per room.
 func (s *Server) Run(ctx context.Context) {
+	botsDone := make(chan struct{})
+	go func() {
+		defer close(botsDone)
+		s.runPresidentBots(ctx)
+	}()
+	defer func() { <-botsDone }()
 	ticker := time.NewTicker(100 * time.Millisecond)
 	defer ticker.Stop()
 	presence := time.NewTicker(time.Second)
