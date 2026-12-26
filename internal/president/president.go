@@ -135,7 +135,7 @@ func (g *Game) deal(){
         sortHand(h)
         g.Players[i].Stats=RoundStats{}
         g.Players[i].Count=len(h)
-        if g.Rules.Revolution && (quartet(h,0)||quartet(h,12)){g.Revolt=true}
+        if !g.Opening && g.Rules.Revolution && (quartet(h,0)||quartet(h,12)){g.Revolt=true}
     }
     if !g.Opening {
         if g.Revolt {slices.Reverse(g.Previous)}

@@ -53,11 +53,11 @@ func validSave(g *president.Game) bool {
 		return false
 	}
 	n := len(g.Players)
-	if n < 3 || n > 10 || len(g.Hands) != n || g.Turn < 0 || g.Turn >= n || len(g.Hands[g.Turn]) == 0 ||
+	if n < 3 || n > 10 || len(g.Hands) != n || g.Phase != "done" && (g.Turn < 0 || g.Turn >= n || len(g.Hands[g.Turn]) == 0) ||
 		g.Last < -1 || g.Last >= n || len(g.Pile) != len(g.Played) || (len(g.Pile) > 0) != (g.Last >= 0) {
 		return false
 	}
-	if g.Phase != "play" && g.Phase != "exchange" || g.Phase == "exchange" && len(g.Previous) != n {
+	if g.Phase != "done" && g.Phase != "play" && g.Phase != "exchange" || g.Phase == "exchange" && len(g.Previous) != n {
 		return false
 	}
 	for _, seats := range [][]int{g.Order, g.Previous} {
@@ -89,6 +89,9 @@ func validSave(g *president.Game) bool {
 		if id < 0 || id >= 52*g.Packs {
 			return false
 		}
+	}
+	if g.Phase == "done" {
+		return !g.Complete && g.Turn == -1 && len(g.Order) == n && active == 1
 	}
 	if g.Phase == "exchange" && (g.Tax < 1 || g.Tax > 2 || len(g.Hands[g.Turn]) < g.Tax || g.Recipient < 0 || g.Recipient >= n) { return false }
 	if g.Penalty >= 0 {

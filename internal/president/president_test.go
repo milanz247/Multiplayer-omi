@@ -100,3 +100,23 @@ func TestTax(t *testing.T){
     move(t,g,"play",5)
     if g.Turn!=0||g.Phase!="play"||!slices.Equal(g.Hands[3],[]int{3,5,7}){t.Fatal()}
 }
+
+func TestOpeningAndRevolution(t *testing.T){
+    g:=table([]int{0,52,1},[]int{2,4},[]int{6,8})
+    g.Opening=true
+    if g.Apply(0,Move{Kind:"play",Cards:[]int{52}}){t.Fatal("wrong pack opened")}
+    move(t,g,"play",0,52)
+    if !quartet([]int{0,53,2,55},0)||quartet([]int{0,52,1,2},0){t.Fatal("quartet suits")}
+    if NewTable("A",2,0,1)!=nil||NewTable("A",11,0,2)!=nil||NewTable("A",5,0,3)!=nil{t.Fatal("table bounds")}
+}
+
+func TestScores(t *testing.T){
+    g:=table([]int{0},[]int{4},[]int{8},[]int{12})
+    g.Round=1
+    g.Rules=Rules{Mode:"penalty",Limit:1}
+    for i:=0;i<3;i++ {move(t,g,"play",4*i)}
+    for i,want:=range []int{3,2,1,-3} {
+        if g.Players[i].Score!=want{t.Fatal(g.Players)}
+    }
+    if !g.Complete||g.Winner!=0 {t.Fatal(g.View)}
+}

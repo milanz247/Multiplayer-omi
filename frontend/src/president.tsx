@@ -38,7 +38,7 @@ function monitorFault(category:string){
 function localMove(raw:string){
   const data=JSON.parse(raw)
   const next=view.parse(data)
-  if(data.State&&!save('president',next.Phase==='done'?null:data.State))monitorFault('checkpoint')
+  if(data.State&&!save('president',next.Complete?null:data.State))monitorFault('checkpoint')
   return next
 }
 type Game=z.infer<typeof view>
@@ -129,7 +129,7 @@ function TableSeats({game:g,speaking}:{game:Game;speaking:string[]}){
     return <div key={i} className="hg-seat" data-seat={i} data-active={g.Turn===i} data-speaking={speaking.includes(g.VoiceSeats?.[i]??'')}>
       <span aria-hidden="true" className="hg-photo"><Avatar name={p.Name} avatarId={avatar}/></span>
       <div><strong title={p.Name}>{p.Name}</strong>
-        {p.AwayUntil&&!p.Bot?<AwayClock until={p.AwayUntil}/>:offset!==0&&<small>{place===0?<Crown size={14}/>:place>=0?'#'+(place+1):<><Layers size={12}/>{p.Count}{p.Bot?' Bot':p.AwayUntil?' …':''}</>}</small>}
+        {p.AwayUntil&&!p.Bot?<AwayClock until={p.AwayUntil}/>:offset!==0&&<small>{place===0?<Crown size={14}/>:place>=0?'#'+(place+1):<><Layers size={12}/>{p.Count}{p.Passed?' · '+t('Pass','පාස්'):p.Bot?' Bot':p.AwayUntil?' …':''}</>}</small>}
       </div>
     </div>
   }
@@ -363,7 +363,7 @@ export function President({name,close,initialJoin=false}:{initialJoin?:boolean;n
               <label>{t('Match end','තරග අවසානය')}<select value={rules.Mode} onChange={e=>change({...rules,Mode:e.target.value})}>
                 <option value="rounds">{t('Fixed rounds','අත් ගණන')}</option><option value="points">{t('Target points','ලකුණු ඉලක්කය')}</option>
                 <option value="penalty">{t('Final Scum −3','අවසාන ස්කම් −3')}</option></select></label>
-              <label>{rules.Mode==='points'?t('Points','ලකුණු'):t('Rounds','අත්')}<select value={rules.Limit} onChange={e=>change({...rules,Limit:Number(e.target.value)})}>{Array.from({length:50},(_,i)=><option key={i}>{i+1}</option>)}</select></label>
+              <label>{rules.Mode==='points'?t('Points','ලකුණු'):t('Rounds','අත්')}<select aria-label={rules.Mode==='points'?t('Points','ලකුණු'):t('Rounds','අත්')} value={rules.Limit} onChange={e=>change({...rules,Limit:Number(e.target.value)})}>{Array.from({length:50},(_,i)=><option key={i}>{i+1}</option>)}</select></label>
             </div>
             {(Object.keys(ruleLabels()) as (keyof ReturnType<typeof ruleLabels>)[]).map(k=><label key={k}><input type="checkbox" checked={rules[k]} onChange={e=>change({...rules,[k]:e.target.checked})}/>{ruleLabels()[k]}</label>)}
           </details>
@@ -418,7 +418,7 @@ export function President({name,close,initialJoin=false}:{initialJoin?:boolean;n
         <div className="hg-board">
         <TableMotion game={g}/><TableSeats game={g} speaking={voice.snapshot.speaking}/>
         <div className="hg-felt" data-turn={g.Turn===g.Me}>
-          <small>{g.Last>=0?g.Players[g.Last].Name:t('New pile','අලුත් ගොඩක්')} {g.Passes>0&&' · '+t('Passed','පාස්')+' '+g.Passes}</small>
+          <small>{g.Last>=0?g.Players[g.Last].Name:g.Opening?t('Lead ★ 3♣','★ 3♣ දමන්න'):t('New pile','අලුත් ගොඩක්')} {g.Passes>0&&' · '+t('Passed','පාස්')+' '+g.Passes}</small>
           <div className="hg-pile" key={played.join(',')} ref={el=>{
             if(!el||el.dataset.dealt||!played.length||document.hidden||document.documentElement.dataset.motion==='reduce'||matchMedia('(prefers-reduced-motion: reduce)').matches)return
             const seat=el.closest('.hg-board')?.querySelector('[data-seat="'+g.Last+'"]')
@@ -428,8 +428,8 @@ export function President({name,close,initialJoin=false}:{initialJoin?:boolean;n
             el.animate([{transform:'translate('+(a.x+a.width/2-b.x-b.width/2)+'px,'+(a.y+a.height/2-b.y-b.height/2)+'px) scale(.45) rotate(-12deg)',opacity:.45},{transform:'none',opacity:1}],{duration:280,easing:'ease-out'})
           }}>{played.map(id=><Paper key={id} id={id}/>          )}</div>
         </div>
-          <strong className="hg-turn" role="status">{g.Opening?'3♣ · ':g.Event==='burn'?t('Burn · ','ගොඩ ඉවතට · '):g.Event==='skip'?t('Skip · ','මඟ හැරුණා · '):''}{g.Turn===g.Me?t('Your turn','ඔබේ වාරය'):g.Players[g.Turn].Name+t("’s turn","ගේ වාරය")}</strong>
-          {exchange&&<p>{g.Revolt?'↕ ':''}{t('Return','ආපසු දෙන්න')} {g.Tax} → {g.Players[g.Recipient].Name}</p>}
+          <strong className="hg-turn" role="status">{g.Opening?'★ 3♣ · ':g.Event==='burn'?t('Burn · ','ගොඩ ඉවතට · '):g.Event==='skip'?t('Skip · ','මඟ හැරුණා · '):''}{g.Turn===g.Me?t('Your turn','ඔබේ වාරය'):g.Players[g.Turn].Name+t("’s turn","ගේ වාරය")}</strong>
+          {exchange&&<p>{g.Revolt?t('Revolt · ','පෙරළිය · '):''}{t('Return','ආපසු දෙන්න')} {g.Tax} → {g.Players[g.Recipient].Name}</p>}
         </div>
         {g.Hand.length?<><div className="hg-rack">
         <div className="hg-tools">
@@ -446,7 +446,8 @@ export function President({name,close,initialJoin=false}:{initialJoin?:boolean;n
         {selected.length>0&&<div className="hg-chosen">{selected.map(id=><button key={id} onClick={()=>{select(selected.filter(x=>x!==id));report('')}} aria-label={t('Remove ','ඉවත් කරන්න ')+(cardName(cardId(face(id))))}>{ranks[Math.floor(face(id)/4)]+'♣♦♥♠'[face(id)%4]} ×</button>)}</div>}
         <PresidentHand key={g.Round+'-'+bySuit} hand={g.Hand} pile={g.Pile} equal={g.Rules.EqualSkip} selected={selected} suit={bySuit}
           enabled={!!myTurn} exchange={exchange} tax={g.Tax}
-          label={c=>cardName(cardId(face(c)))} render={c=><Paper id={c}/>}
+          label={c=>cardName(cardId(face(c)))+(g.Opening&&c===0?t(' · Lead',' · මුලින්'): '')}
+          render={c=><><Paper id={c}/>{g.Opening&&c===0&&<span className="lead-mark" aria-hidden="true">★</span>}</>}
           choose={c=>{playSound('select');report('');select(selected.includes(c)?selected.filter(x=>x!==c):exchange&&selected.length>=g.Tax?[c]:[...selected,c])}}/>
         </div>
         <div className="hg-actions">
