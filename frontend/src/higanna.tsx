@@ -6,7 +6,7 @@ import {HigannaHand} from './HigannaHand'
 import {Crown, Medal, ArrowDownCircle} from 'lucide-react'
 import {Maximize2, Minimize2, Lightbulb, Layers, EllipsisVertical, Bot, Globe, UsersRound, Plus, Play, ChevronDown, BookOpen} from 'lucide-react'
 import {HigannaJoker,jokerName} from './HigannaJoker'
-import {memo,useEffect,useState} from 'react'
+import {memo,useEffect,useRef,useState} from 'react'
 import {useVoice,VoiceControls} from './voice'
 import {Card,cardName} from './deck'
 import {recordTiming,onHiganna,setHigannaActive,useStateSlice} from './state'
@@ -21,17 +21,26 @@ const cards=z.array(z.number()).nullable().transform(a=>a??[])
 const view=z.object({
   Packs:z.number().optional(),Code:z.string(), Phase:z.string(), Version:z.number(), Me:z.number(), Turn:z.number(),
   Round:z.number(), Last:z.number(), Streak:z.number(), Passes:z.number(),
-  Players:z.array(z.object({Avatar:z.string().optional(),Name:z.string(),Bot:z.boolean(),AwayUntil:z.number().optional(),Ready:z.boolean().optional(),Count:z.number()})),
+  Players:z.array(z.object({Stats:z.object({Moves:z.number(),Passed:z.number(),Cards:z.number(),Runs:z.number(),Sets:z.number(),Jokers:z.number(),Largest:z.number()}).optional(),Avatar:z.string().optional(),Name:z.string(),Bot:z.boolean(),AwayUntil:z.number().optional(),Ready:z.boolean().optional(),Count:z.number()})),
   VoiceID:z.uuid().optional(), VoiceSeats:z.array(z.union([z.uuid(),z.literal('')])).optional(),
   Hand:cards, Played:cards.optional(), Pile:cards, Hint:cards, Order:cards, Previous:cards,
 })
 const choices=z.object({Options:z.array(z.array(z.number())).nullable().transform(v=>v??[])})
 const pollResult=z.union([z.object({Unchanged:z.number()}),view])
 const jokerResult=z.union([choices,view])
+// Keep only the latest fault category and count, never cards, names or codes.
+function monitorFault(category:string){
+  console.warn('Higanna', category)
+  try{
+    const count=Number(sessionStorage.getItem('hg.failures'))||0
+    sessionStorage.setItem('hg.failures',String(count+1))
+    sessionStorage.setItem('hg.lastFault',category+' '+new Date().toISOString())
+  }catch{ /* Storage can be unavailable in private mode. */ }
+}
 function localMove(raw:string){
   const data=JSON.parse(raw)
   const next=view.parse(data)
-  if(data.State)save('higanna',next.Phase==='done'?null:data.State)
+  if(data.State&&!save('higanna',next.Phase==='done'?null:data.State))monitorFault('checkpoint')
   return next
 }
 type Game=z.infer<typeof view>
@@ -80,15 +89,69 @@ function AwayClock({until}:{until:number}){
   return <small className="hg-away">{Math.floor(left/60)}:{String(left%60).padStart(2,'0')}</small>
 }
 
+// Resolve collisions in seat order so every client sees the same portraits.
+function tablePortraits(players:Game['Players']){
+  const used=new Set<number>()
+  const ids=players.map(p=>{
+    const id=Number(p.Avatar?.split('-')[1])
+    if(!id||used.has(id))return 0
+    used.add(id)
+    return id
+  })
+  return ids.map((id,i)=>{
+    if(!id){
+      id=1+[...players[i].Name].reduce((n,c)=>(31*n+c.charCodeAt(0))%9,0)
+      while(used.has(id))id=id%16+1
+      used.add(id)
+    }
+    return 'portrait-'+String(id).padStart(2,'0')
+  })
+}
+
+function TableMotion({game:g}:{game:Game}){
+  const layer=useRef<HTMLDivElement>(null)
+  const last=useRef({round:0,phase:'',turn:-1})
+  useEffect(()=>{
+    const root=layer.current, before=last.current
+    last.current={round:g.Round,phase:g.Phase,turn:g.Turn}
+    if(!root||!root.animate||document.hidden||document.documentElement.dataset.motion==='reduce'||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+    const deal=before.round!==g.Round
+    const transfer=!deal&&before.phase==='exchange'&&(g.Turn!==before.turn||g.Phase!=='exchange')
+    if(!deal&&!transfer)return
+    const box=root.getBoundingClientRect()
+    const targets=g.Players.map((_,i)=>{
+      const rect=root.parentElement?.querySelector('[data-seat="'+i+'"] .hg-photo')?.getBoundingClientRect()
+      return rect?'translate('+(rect.left+rect.width/2-box.left-box.width/2)+'px,'+(rect.top+rect.height/2-box.top-box.height/2)+'px)':'none'
+    })
+    const fly=(frames:string[],delay:number,duration:number)=>{
+      const card=document.createElement('i')
+      root.append(card)
+      const motion=card.animate(frames.map(transform=>({transform,opacity:1})),{delay,duration,easing:'ease-in-out'})
+      motion.onfinish=()=>card.remove()
+    }
+    if(transfer){
+      const king=g.Previous[0],beggar=g.Previous.at(-1)
+      if(beggar!==undefined)fly([targets[before.turn],'rotate(-12deg) scale(1.4)',targets[before.turn===king?beggar:king]],0,460)
+    }else{
+      // A short opening deal keeps large multi-pack hands immediately playable.
+      for(const side of [-1,1])fly(['none','translateX('+side*28+'px) rotate('+side*14+'deg)','none'],0,240)
+      targets.forEach((target,i)=>fly(['rotate(-8deg)',target+' rotate(12deg) scale(.7)'],220+i*38,220))
+    }
+    return ()=>{root.getAnimations({subtree:true}).forEach(a=>a.cancel());root.replaceChildren()}
+  },[g.Round,g.Phase,g.Turn,g.Players,g.Previous])
+  return <div ref={layer} aria-hidden="true" className="hg-flight"/>
+}
+
 function TableSeats({game:g,speaking}:{game:Game;speaking:string[]}){
   const me=useStateSlice(s=>s.player?.avatar_id)
+  const portraits=tablePortraits(g.Players.map((p,i)=>!g.Code&&i===g.Me?{...p,Avatar:me}:p))
   const count=g.Players.length-1
   const top=count%2===0?2:count===3?1:3
   const side=(count-top)/2
   function seat(offset:number){
     const i=(g.Me+offset)%g.Players.length
     const p=g.Players[i],place=g.Order.indexOf(i)
-    const avatar=offset===0?me:p.Avatar
+    const avatar=portraits[i]
     return <div key={i} className="hg-seat" data-seat={i} data-active={g.Turn===i} data-speaking={speaking.includes(g.VoiceSeats?.[i]??'')}>
       <span aria-hidden="true" className="hg-photo"><Avatar name={p.Name} avatarId={avatar}/></span>
       <div><strong title={p.Name}>{p.Name}</strong>
@@ -148,6 +211,13 @@ export function Higanna({name,close,initialJoin=false}:{initialJoin?:boolean;nam
     return()=>controller.abort()
   },[restoring,code])
   const [error,report]=useState('')
+  const [recover,retry]=useState(false)
+  const [immersive,immerse]=useState(false)
+  useEffect(()=>{
+    const sync=()=>immerse(!!document.fullscreenElement)
+    document.addEventListener('fullscreenchange',sync)
+    return ()=>document.removeEventListener('fullscreenchange',sync)
+  },[])
   const [lost,setLost]=useState(false)
   const [leaving,leave]=useState(false)
   function finish(){sessionStorage.removeItem('higanna-room');close()}
@@ -184,7 +254,11 @@ export function Higanna({name,close,initialJoin=false}:{initialJoin?:boolean;nam
       setGame(old=>old && old.Version>next.Version?old:next);select([]);setOptions([])
       if(mode!==0&&kind==="play")setMoveLatency(recordTiming('higanna.play',start))
     }catch(e){
-      if(mode===0)engine=undefined
+      if(mode===0||kind==='restore'){
+        engine=undefined
+        monitorFault('engine')
+        retry(!!game&&!game.Code)
+      }else if(!(e instanceof ApiError)||!e.status||e.status>=500)monitorFault('request')
       report(e instanceof ApiError&&e.code==='illegal_move'?invalid():explain(e))
       if(e instanceof ApiError&&e.status===404&&game)setLost(true)
     }finally{setBusy(false)}
@@ -200,7 +274,7 @@ export function Higanna({name,close,initialJoin=false}:{initialJoin?:boolean;nam
     })
   },[game])
   useEffect(()=>{
-    if(!game||busy||lost||leaving||(!game.Code&&!game.Players[game.Turn]?.Bot))return
+    if(!game||busy||lost||recover||leaving||(!game.Code&&!game.Players[game.Turn]?.Bot))return
     const controller=new AbortController()
     let pending=false
     const interval=visibleInterval(async()=>{
@@ -212,22 +286,31 @@ export function Higanna({name,close,initialJoin=false}:{initialJoin?:boolean;nam
         if(!controller.signal.aborted&&next.Version>game.Version){setGame(old=>old && old.Version>=next.Version?old:next);select([]);setOptions([]);report('')}
       }catch(e){
         if(controller.signal.aborted)return
+        if(!game.Code){
+          monitorFault('offline-poll')
+          engine=undefined
+          retry(true)
+        }else monitorFault('sync')
         if(e instanceof ApiError&&e.status===404){setLost(true);report(t('Room closed','කාමරය වැසුණා'))}
         else report(explain(e))
       }finally{pending=false}
     // Bots advance on poll. Human turns normally arrive over WebSocket.
     },!game.Code?720:game.Players[game.Turn]?.Bot?780:online?8000:1500)
     return ()=>{interval();controller.abort()}
-  },[game,busy,lost,leaving,online])
+  },[game,busy,lost,recover,leaving,online])
   useEffect(()=>{setHigannaActive(!!game?.Code&&!lost);return()=>setHigannaActive(false)},[game?.Code,lost])
   const g=game
-  const myTurn=g&&g.Turn===g.Me&&!busy&&!lost&&(!g.Code||online)
+  const myTurn=g&&g.Turn===g.Me&&!busy&&!recover&&!lost&&(!g.Code||online)
   const exchange=g?.Phase==='exchange'
   const waiting=g?.Phase==='waiting'
   const done=g?.Phase==='done'
   useEffect(()=>{if(done)playSound('finish')},[done])
   const anchor=selected[0]
   const playing=!!g&&!waiting&&!done
+  useEffect(()=>{
+    if(!playing)return
+    return ()=>{if(document.fullscreenElement===document.documentElement)void document.exitFullscreen().catch(()=>{})}
+  },[playing])
   const seats=g?.VoiceSeats??[]
   const humans=seats.filter(Boolean)
   const voiceRoom=g?.Code&&!waiting&&!lost&&humans.length>1?g.VoiceID:undefined
@@ -242,8 +325,14 @@ export function Higanna({name,close,initialJoin=false}:{initialJoin?:boolean;nam
   const readyCount=g?.Players.filter(p=>p.Name&&(p.Bot||p.Ready)).length??0
   const humansNeeded=mode===0?1:mode===2?size-bots:size
   const labels=[t('Offline','තනිව'),t('Online','ඔන්ලයින්'),t('Mixed','මිශ්‍ර')]
-  return <main className={playing?'hg shell hg-live':'hg shell'} data-expanded={expanded&&!!g?.Hand.length&&!exchange}>
+  return <main data-immersive={playing&&immersive} className={playing?'hg shell hg-live':'hg shell'} data-expanded={expanded&&!!g?.Hand.length&&!exchange}>
     {settings&&<Dialog title={t('Table menu','මේසයේ මෙනුව')} close={()=>showSettings(false)}>
+      <button className="button secondary" aria-pressed={immersive} onClick={()=>{
+        showSettings(false)
+        if(document.fullscreenElement)void document.exitFullscreen().catch(()=>immerse(false))
+        else if(!immersive&&document.fullscreenEnabled)void document.documentElement.requestFullscreen().catch(()=>immerse(true))
+        else immerse(!immersive)
+      }}>{immersive?t('Exit full screen','පූර්ණ තිරයෙන් ඉවත් වන්න'):t('Full screen','පූර්ණ තිරය')}</button>
       <SoundSettings/>
     </Dialog>}
     <header><button className="icon-button" onClick={back} disabled={busy} aria-label="Back"><Icon name="back"/></button>
@@ -319,12 +408,15 @@ export function Higanna({name,close,initialJoin=false}:{initialJoin?:boolean;nam
       <p>{t('Play equal ranks or a suited run of 2 or more. Follow with the same count. Start your run above the previous high card. Any one suit works, e.g. 7♣ 8♣ → 10♠ J♠. Three consecutive singles lock the next rank. Passes last one turn.','එකම අංකයේ කාඩ් හෝ එකම වංශයේ අනුපිළිවෙළින් කාඩ් 2ක් හෝ වැඩි ගණනක් දාන්න. ඊළඟ ගොඩත් ඒ ගණනමයි. කලින් පෙළේ අන්තිම කොළයට වඩා ඉහළ ඕනෑම කොළයකින් පටන් ගන්න. ඔබේ පෙළ එකම වංශයකින් දාන්න. උදා. 7♣ 8♣ → 10♠ J♠. තනි කාඩ් තුනක් පිළිවෙළට වැටුණොත් ඊළඟ අංකය පමණයි. පාස් එක වාරයකටයි.')}</p>
       <p>{t('Finish first to become King. The last player gives their highest card to the King next deal. The King returns any card and the runner-up leads.','මුලින්ම කොළ ඉවර කරන කෙනා රජා. ඊළඟ අතේ හිඟන්නා වැඩිම කොළය රජාට දෙනවා. රජා කැමති කොළයක් ආපහු දෙනවා. දෙවැනියා අත පටන් ගන්නවා.')}</p></details>
     </section>:<>
+      {done&&<h2 className="hg-outcome" data-last={g.Order.at(-1)===g.Me} data-place={g.Order.indexOf(g.Me)+1} role="status">{g.Order[0]===g.Me?t('You won the crown','ඔබ රජා වුණා!'):g.Order.at(-1)===g.Me?t('Last place · Try again','අවසන් ස්ථානය · නැවත උත්සාහ කරමු'):t('Your place','ඔබේ ස්ථානය')+' #'+(g.Order.indexOf(g.Me)+1)}</h2>}
       {!playing&&<div className={waiting?"hg-people hg-wait":"hg-people hg-ranking"}>{(done?g.Order:g.Players.map((_,i)=>i)).map(i=>{
         const p=g.Players[i],place=g.Order.indexOf(i)
         return <div key={i} data-speaking={voice.snapshot.speaking.includes(seats[i])} className={g.Turn===i&&!waiting&&!done?'active':''}>
           {done&&<span className="hg-medal">{place===0?<Crown/>:place===g.Players.length-1?<ArrowDownCircle/>:<Medal/>}</span>}
           <strong>{waiting&&i===0?'★ ':''}{p.Name||'…'} {i===g.Me&&p.Name!=='You'&&p.Name!=='ඔබ'?t(' (you)',' (ඔබ)'):''}</strong>
           <small>{place===0?t('King','රජා'):place===g.Players.length-1?t('Beggar','හිඟන්නා'):place>=0?'#'+(place+1):waiting?p.Bot?'✓ Bot':p.Ready?t('✓ Ready','✓ සූදානම්'):p.Name?t('Waiting','රැඳී සිටී'):t('Open','හිස්'):p.Count+' ▤'+(p.Bot?' Bot':p.AwayUntil?t(' Away',' ඉවතට'):'')}</small>
+          {done&&p.Stats&&<details className="hg-stats"><summary>{p.Stats.Cards} {t('played','දැමූ කොළ')} · {p.Count} {t('left','ඉතිරි')} · {t('Details','විස්තර')}</summary>
+            <dl>{[t('Plays','වාර'),t('Passes','පාස්'),t('Runs','පෙළ'),t('Sets','කට්ටල'),t('Jokers','ජෝකර්'),t('Largest play','විශාලම ගොඩ')].map((label,j)=><div key={label}><dt>{label}</dt><dd>{[p.Stats!.Moves,p.Stats!.Passed,p.Stats!.Runs,p.Stats!.Sets,p.Stats!.Jokers,p.Stats!.Largest][j]}</dd></div>)}</dl></details>}
         </div>
       })}</div>}
       {waiting||done?<section>
@@ -339,11 +431,11 @@ export function Higanna({name,close,initialJoin=false}:{initialJoin?:boolean;nam
         {g.Me===host?<button className="button primary" disabled={busy||lost||(waiting&&readyCount!==g.Players.length)} onClick={()=>act('start')}>{done?t('Next deal','ඊළඟ අත'):t('Start game','අරඹන්න')}</button>:<p>{t('Waiting for the host','හිමිකරු එනතුරු රැඳෙන්න')}</p>}
       </section>:<>
         <div className="hg-board">
-        <TableSeats game={g} speaking={voice.snapshot.speaking}/>
+        <TableMotion game={g}/><TableSeats game={g} speaking={voice.snapshot.speaking}/>
         <div className="hg-felt" data-turn={g.Turn===g.Me}>
           <small>{g.Last>=0?g.Players[g.Last].Name:t('New pile','අලුත් ගොඩක්')} {g.Passes>0&&' · '+t('Passed','පාස්')+' '+g.Passes}</small>
           <div className="hg-pile" key={played.join(',')} ref={el=>{
-            if(!el||el.dataset.dealt||!played.length||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+            if(!el||el.dataset.dealt||!played.length||document.hidden||document.documentElement.dataset.motion==='reduce'||matchMedia('(prefers-reduced-motion: reduce)').matches)return
             const seat=el.closest('.hg-board')?.querySelector('[data-seat="'+g.Last+'"]')
             if(!seat)return
             el.dataset.dealt='yes'
@@ -385,6 +477,9 @@ export function Higanna({name,close,initialJoin=false}:{initialJoin?:boolean;nam
         </div></>:<p>{t('You finished. Watching the table…','ඔබේ කාඩ් අවසන්. තරගය නරඹන්න…')}</p>}
       </>}
     </>}
+    {recover&&<Dialog title={t('Game interrupted','ක්‍රීඩාව නතර වුණා')} close={()=>{retry(false);finish()}}>
+      <button className="button primary" onClick={()=>location.reload()}>{t('Reload to resume saved match','සුරැකි තරගයට නැවත පිවිසෙන්න')}</button>
+    </Dialog>}
     {error&&<p role="alert">{error}</p>}
     {options.length>0&&<Dialog title={t('Choose Joker combination','ජෝකර් ගොඩ තෝරන්න')} close={()=>setOptions([])}>
       <div className="hg-options">{options.map((cards,i)=><button className="button secondary" key={i} onClick={()=>{setOptions([]);void act('play',cards)}} disabled={!myTurn}>

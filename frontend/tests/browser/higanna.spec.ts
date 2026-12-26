@@ -71,10 +71,18 @@ for(const mixed of [true,false])test('Higanna private table '+(mixed?'mixed':'on
     }
     await pages[0].getByLabel('Mute microphone',{exact:true}).click()
     await expect(pages[0].getByLabel('Unmute microphone',{exact:true})).toBeVisible()
+    // Hold the HTTP reply so a socket update can arrive first.
+    await pages[0].route('**/api/v1/higanna',async route=>{
+      const response=await route.fetch()
+      await new Promise(resolve=>setTimeout(resolve,450))
+      await route.fulfill({response})
+    },{times:1})
     await pages[0].locator('.hg-hand button').first().click()
     await pages[0].getByRole('button',{name:/^Play [1-9]/}).click()
     await expect(pages[1].getByText('Your turn')).toBeVisible()
     await expect.poll(()=>pages[0].evaluate(()=>performance.getEntriesByName('higanna.play','measure').length)).toBe(1)
+    await expect(pages[0].locator('.hg-seat[data-active=true]')).toHaveAttribute('data-seat','1')
+    await expect(pages[1].locator('.hg-seat[data-active=true]')).toHaveAttribute('data-seat','1')
     console.log('Higanna last play ms',await pages[0].evaluate(()=>performance.getEntriesByName('higanna.play','measure')[0].duration))
     await pages[1].getByText('Pass',{exact:true}).click()
     await expect(pages[mixed?0:2].getByText('Your turn')).toBeVisible({timeout:25000})
@@ -95,6 +103,11 @@ test('Higanna offline deals four packs to ten seats',async({page})=>{
   await page.getByText('Play with bots').click()
   await expect(page.locator('.hg-hand button')).toHaveCount(22,{timeout:15000})
   await expect(page.locator('.hg-people strong')).toHaveCount(10)
+  expect(await page.locator('.hg-seat [data-avatar-id]').evaluateAll(nodes=>new Set(nodes.map(n=>n.getAttribute('data-avatar-id'))).size)).toBe(10)
+  await expect(page.locator('.hg-flight i')).toHaveCount(0)
+  await page.setViewportSize({width:740,height:360})
+  await expect(page.locator('.hg-actions')).toBeInViewport()
+  await expect(page.locator('.hg-board')).toBeInViewport()
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
 })
 

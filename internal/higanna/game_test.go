@@ -293,3 +293,34 @@ func TestHigherSuitedReplies(t *testing.T) {
 		}
 	}
 }
+
+func TestStrategicLeadAndRoundStats(t *testing.T) {
+	g := New("host", 3, 2)
+	g.Phase, g.Turn = "play", 1
+	g.Hands = [][]int{{1}, {0, 9, 13, 17, 21, 52}, {3}}
+	if !g.Bot() || !slices.Equal(g.Played, []int{9,13,17,21}) {
+		t.Fatal("expected longest natural run", g.Played)
+	}
+	if g.Apply(2, Move{Kind:"pass"}) || g.Players[2].Stats.Passed != 0 {
+		t.Fatal("stale pass affected counters")
+	}
+	if !g.Apply(2, Move{Kind:"pass",Version:g.Version}) || g.Players[2].Stats.Passed != 1 {
+		t.Fatal("pass not recorded")
+	}
+	if got := g.Players[1].Stats; got != (RoundStats{Moves:1,Cards:4,Runs:1,Largest:4}) {
+		t.Fatal(got)
+	}
+	g.deal()
+	for _, p := range g.Players {
+		if p.Stats != (RoundStats{}) { t.Fatal("stats leaked across deals") }
+	}
+}
+
+func TestBotFinishesWithWildMultiPackSet(t *testing.T) {
+	g := NewTable("host",3,2,2)
+	g.Phase, g.Turn = "play", 1
+	g.Hands = [][]int{{1}, {0,54,52}, {3}}
+	if !g.Bot() || len(g.Hands[1]) != 0 || g.Players[1].Stats.Sets != 1 || g.Players[1].Stats.Jokers != 1 {
+		t.Fatal("missed wild finish",g.Players[1])
+	}
+}
