@@ -18,6 +18,7 @@ const maxWSMessage = 8192
 const writeTimeout = 5 * time.Second
 
 type peer struct {
+	batch              bool
 	lastGame, lastRoom string // used only by the socket reader
 	id       string
 	identity identity
@@ -217,7 +218,7 @@ func (s *Server) websocket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer conn.Close()
-	p := &peer{id: uuid(), identity: i, socket: conn, out: make(chan event, 64), stop: make(chan event, 1), done: make(chan struct{})}
+	p := &peer{batch: r.URL.Query().Get("batch") == "1", id: uuid(), identity: i, socket: conn, out: make(chan event, 64), stop: make(chan event, 1), done: make(chan struct{})}
 	p.enqueue(newEvent("connection.established", map[string]any{"connection_id": p.id, "player_id": i.Player,
 		"access_expires_at": i.Until, "heartbeat_interval_ms": s.cfg.Heartbeat.Milliseconds()}))
 	if !s.hub.add(p) {
@@ -261,7 +262,7 @@ func (s *Server) writePeer(p *peer) {
 	defer sock.Close()
 	ticker := time.NewTicker(s.cfg.Heartbeat)
 	defer ticker.Stop()
-	write := func(e event) error {
+	write := func(e any) error {
 		if err := sock.SetWriteDeadline(time.Now().Add(writeTimeout)); err != nil {
 			return err
 		}
@@ -285,7 +286,7 @@ func (s *Server) writePeer(p *peer) {
 			finish(e)
 			return
 		case e := <-p.out:
-			if err := write(e); err != nil {
+			if err := write(p.frame(e)); err != nil {
 				return
 			}
 		case <-ticker.C:
@@ -294,6 +295,20 @@ func (s *Server) writePeer(p *peer) {
 			}
 		}
 	}
+}
+
+// Drain only events already queued for this peer. Never wait to fill a frame.
+func (p *peer) frame(first event) any {
+	if !p.batch || len(p.out) == 0 {
+		return first
+	}
+	n := min(len(p.out), 7)
+	batch := make([]event, 1, n+1)
+	batch[0] = first
+	for range n {
+		batch = append(batch, <-p.out)
+	}
+	return batch
 }
 
 func (s *Server) readPeer(ctx context.Context, p *peer, ip string) {
