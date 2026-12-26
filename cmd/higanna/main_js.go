@@ -5,10 +5,22 @@ package main
 import (
 	"encoding/json"
 	"omi/internal/higanna"
+	"omi/internal/extra"
 	"syscall/js"
 )
 
 func main() {
+	var solo *extra.Solo
+	js.Global().Set("soloMove", js.FuncOf(func(_ js.Value, args []js.Value) any {
+		var m extra.Move
+		if len(args)!=1 || json.Unmarshal([]byte(args[0].String()), &m)!=nil{return ""}
+		if m.Action=="solo" {
+			solo=extra.NewSolo(m.Kind,m.Size)
+			if solo==nil{return ""}
+		} else if solo==nil || !solo.Step(m){return ""}
+		out,_:=json.Marshal(solo.Snapshot(0))
+		return string(out)
+	}))
 	var g *higanna.Game
 	js.Global().Set("higannaMove", js.FuncOf(func(_ js.Value, args []js.Value) any {
 		var m struct {

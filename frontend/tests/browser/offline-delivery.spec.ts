@@ -27,6 +27,19 @@ test('mobile shell defers the engine and explicit download survives an offline r
   await page.goto('/')
   await page.reload()
   await page.getByRole('button',{name:'Play games'}).click()
+  for(const name of ['304','29','28','Bluff','Crazy Eights','Rummy']){
+    await page.getByRole('button',{name,exact:true}).click()
+    await page.getByRole('button',{name:/Play with bots/}).click()
+    await expect(page.locator('.extra-seats span')).toHaveCount(4)
+    await expect(page.locator('.extra-cards button').first()).toBeEnabled()
+    if(name==='304'){
+      await page.getByRole('button',{name:'Bid',exact:true}).click()
+      await expect(page.locator('.extra-seats [data-turn=true]')).toContainText('Amal')
+      await expect(page.locator('.extra-seats [data-turn=true]')).toContainText('You',{timeout:12000})
+    }
+    await page.locator('.extras .text-button').first().click()
+    await page.locator('.extras .text-button').first().click()
+  }
   await page.getByRole('button',{name:/Higanna/}).click()
   await page.getByRole('button',{name:/^New match/}).click()
   await page.getByRole('combobox',{name:'Players',exact:true}).selectOption('3')

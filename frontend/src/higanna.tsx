@@ -14,7 +14,7 @@ import {z} from 'zod'
 import {api,ApiError,explain} from './api'
 import {say as t} from './garden'
 import {Avatar,Dialog,Icon,SoundButton,SoundSettings} from './ui'
-import wasm from './generated/higanna.wasm?url'
+import {localEngine,resetEngine} from './localEngine'
 import './higanna.css'
 
 const cards=z.array(z.number()).nullable().transform(a=>a??[])
@@ -44,22 +44,6 @@ function localMove(raw:string){
   return next
 }
 type Game=z.infer<typeof view>
-declare global {
-  interface Window {
-    Go:new()=>{importObject:WebAssembly.Imports;run(instance:WebAssembly.Instance):Promise<void>}
-    higannaMove:(move:string)=>string
-  }
-}
-let engine:Promise<void>|undefined
-async function load(){
-  const [response]=await Promise.all([fetch(wasm),import('./generated/wasm_exec.js')])
-  if(!response.ok)throw new Error('Offline engine unavailable')
-  const go=new window.Go()
-  const mod=typeof WebAssembly.instantiateStreaming==='function' && response.headers.get('content-type')?.split(';')[0]==='application/wasm'
-    ?await WebAssembly.instantiateStreaming(response,go.importObject)
-    :await WebAssembly.instantiate(await response.arrayBuffer(),go.importObject)
-  void go.run(mod.instance)
-}
 const ranks='3 4 5 6 7 8 9 10 J Q K A 2'.split(' ')
 const face=(id:number)=>id%54
 const isWild=(id:number)=>face(id)>=52
@@ -241,7 +225,7 @@ export function Higanna({name,close,initialJoin=false}:{initialJoin?:boolean;nam
       }
       let next:Game
       if(mode===0||kind==="restore"){
-        await (engine??=load())
+        await localEngine()
         const raw=window.higannaMove(JSON.stringify(kind==='restore'?{Kind:'restore',State:checkpoint}:body))
         if(kind==='restore')setMode(0)
         if(!raw){report(invalid());return}
@@ -255,7 +239,7 @@ export function Higanna({name,close,initialJoin=false}:{initialJoin?:boolean;nam
       if(mode!==0&&kind==="play")setMoveLatency(recordTiming('higanna.play',start))
     }catch(e){
       if(mode===0||kind==='restore'){
-        engine=undefined
+        resetEngine()
         monitorFault('engine')
         retry(!!game&&!game.Code)
       }else if(!(e instanceof ApiError)||!e.status||e.status>=500)monitorFault('request')
@@ -288,7 +272,7 @@ export function Higanna({name,close,initialJoin=false}:{initialJoin?:boolean;nam
         if(controller.signal.aborted)return
         if(!game.Code){
           monitorFault('offline-poll')
-          engine=undefined
+          resetEngine()
           retry(true)
         }else monitorFault('sync')
         if(e instanceof ApiError&&e.status===404){setLost(true);report(t('Room closed','කාමරය වැසුණා'))}

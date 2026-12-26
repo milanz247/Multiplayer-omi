@@ -75,7 +75,7 @@ export function Home({ tools, invite, openTable, openPractice, installApp, openP
   const library=(inviteOnly=false)=>{join(inviteOnly);go('games')}
   const loading = <main className="shell loading" role="status">{tr('Loading table…')}</main>
   if(tab==='Higanna')return <Suspense fallback={loading}><Higanna initialJoin={joining} name={player?.display_name} close={()=>go('games')}/></Suspense>
-  if(games.indexOf(tab)>1&&player)return <Suspense fallback={loading}><Extra initial={tab} joinOnly={joining} close={()=>go('games')}/></Suspense>
+  if(games.indexOf(tab)>1)return <Suspense fallback={loading}><Extra signedIn={!!player} initial={tab} joinOnly={joining} close={()=>go('games')}/></Suspense>
   return <>
     <main className="hub">
       <section className={'hub-page page-'+tab+' '+(tab==='settings'?'settings-page':'hub-'+tab)} key={tab}>
@@ -111,7 +111,7 @@ export function Home({ tools, invite, openTable, openPractice, installApp, openP
             {joining&&<small>{say('Choose the game on your invitation','ඇරයුමේ ඇති ක්‍රීඩාව තෝරන්න')}</small>}
             <div className="game-grid">{games.map((game,i)=><button key={game} aria-label={labels[i]} onClick={()=>game==='Omi'&&joining&&player?setModal('join'):go(game)}>
               <span aria-hidden="true"><Card card={['AS','2H','JC','9D','JS','QC','8H','7S'][i]}/><Card card={['KH','3C','9H','JH','9C','QS','8S','8S'][i]}/></span>
-              <strong>{labels[i]}</strong><small>{['4','3–10','4','4','4','3–8','2–6','2–6'][i]} {say('players','දෙනෙක්')} · {i<2?say('Online + offline','තනිව / සමඟ'):say('Online','ඔන්ලයින්')}</small></button>)}</div>
+              <strong>{labels[i]}</strong><small>{['4','3–10','4','4','4','3–8','2–6','2–6'][i]} {say('players','දෙනෙක්')} · {say('Online + offline','තනිව / සමඟ')}</small></button>)}</div>
           </>:tab==='Omi'?<>
             {player?<><button className="button primary" disabled={disabled} onClick={()=>setModal('create')}>{tr('Create room')}</button>
             <button className="button secondary" disabled={disabled} onClick={()=>setModal('join')}>{tr('Join room')}</button>

@@ -3,6 +3,7 @@ WORKDIR /src
 COPY go.mod ./
 COPY cmd/higanna ./cmd/higanna
 COPY internal/higanna ./internal/higanna
+COPY internal/extra ./internal/extra
 RUN mkdir /offline && cp /usr/local/go/lib/wasm/wasm_exec.js /offline/ && GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o /offline/higanna.wasm ./cmd/higanna
 
 FROM node:22-bookworm-slim AS web

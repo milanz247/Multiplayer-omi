@@ -1,4 +1,7 @@
 import {say as t} from './garden'
+import {localEngine} from './localEngine'
+import {useOfflineAssets} from './pwa'
+import {Bot} from 'lucide-react'
 import {visibleInterval} from './visible'
 import {useEffect,useState} from 'react'
 import {z} from 'zod'
@@ -10,19 +13,40 @@ const games=['304','29','28','Bluff','Crazy Eights','Rummy']
 const ranks='2 3 4 5 6 7 8 9 10 J Q K A'.split(' ')
 const card=(id:number)=>ranks[Math.floor(id/4)]+'CDHS'[id%4]
 const suits=['♣','♦','♥','♠']
-export function Extra({close,initial,joinOnly}:{initial:string;joinOnly:boolean;close:()=>void}){
+export function Extra({close,initial,joinOnly,signedIn}:{signedIn:boolean;initial:string;joinOnly:boolean;close:()=>void}){
  const [game,set]=useState<z.infer<typeof schema>>()
  const [kind]=useState(initial),[size,count]=useState(4),[code,enter]=useState('')
  const [selected,pick]=useState<number[]>([]),[value,choose]=useState(0),[error,fail]=useState(''),[busy,wait]=useState(false)
  const v=game?.v,turn=v?.Turn===game?.me
+ const solo=!!v&&!v.Code
+ useOfflineAssets(solo)
  const min=kind==='Bluff'?3:2,max=kind==='Bluff'?8:6
  async function act(Action:string,Value=value){
   wait(true);fail('')
   try{
+   if(Action==='solo'||solo){
+    await localEngine()
+    const raw=window.soloMove(JSON.stringify({Action,Value,Size:Action==='solo'&&v?v.Size:size,Kind:v?.Kind??kind,Version:v?.Version??0,Cards:selected}))
+    if(!raw){fail(t('Check your move and selected cards.','තෝරාගත් කාඩ් සහ වාරය බලන්න.'));return}
+    set(schema.parse(JSON.parse(raw)));pick([]);choose(0)
+    return
+   }
    const d=await api('/tables',schema,{method:'POST',body:{Action,Value,Size:size,Code:v?.Code??code,Kind:kind,Version:v?.Version??0,Cards:selected}})
    set(d);pick([]);choose(0);enter(d.v.Code)
   }catch(e){fail(e instanceof ApiError&&e.code==='illegal_move'?'Check your turn and the selected cards.':explain(e))}finally{wait(false)}
  }
+ useEffect(()=>{
+  if(!solo||!v||v.Turn<=0||busy)return
+  let stepped=false
+  return visibleInterval(()=>{
+   if(stepped)return
+   stepped=true
+   try{
+    const raw=window.soloMove(JSON.stringify({Action:'bot',Version:v.Version}))
+    set(schema.parse(JSON.parse(raw)))
+   }catch{fail(t('Bot interrupted. Start a new deal.','බොට් වාරය නැවතුණා. නැවත අරඹන්න.'))}
+  },620)
+ },[solo,v,busy])
  const id=v?.Code
  useEffect(()=>{
   if(!id||busy||v?.Phase==='done')return
@@ -45,14 +69,17 @@ export function Extra({close,initial,joinOnly}:{initial:string;joinOnly:boolean;
  <h1>{k}</h1><details><summary>{t('How to play','සෙල්ලම් කරන හැටි')}</summary><p>{rules}</p></details>
  {!game||!v?<>{!joinOnly&&<>
  {games.indexOf(kind)>2&&<label>{t('Players','ක්‍රීඩකයන්')} <select value={size} onChange={e=>count(+e.target.value)}>{Array.from({length:max-min+1},(_,i)=><option key={i}>{min+i}</option>)}</select></label>}
- <small>{t('Private online · Starts when full. Save your code to rejoin. Rooms expire after an hour of inactivity or a server restart.','කාමරය පිරුණු විට තරගය ඇරඹේ. නැවත එක්වීමට කේතය තබාගන්න. පැයක් ක්‍රීඩා නොකළොත් හෝ සේවාදායකය නැවත ආරම්භ කළොත් කාමරය වැසේ.')}</small>
- <button className="button primary" disabled={busy} onClick={()=>act('create')}>{t('Create','කාමරයක් හදන්න')} · {size} {t('players','දෙනෙක්')}</button></>}
- <input aria-label={t('Room code','කාමර කේතය')} placeholder={t('6-digit code','අංක හයේ කේතය')} value={code} inputMode="numeric" onChange={e=>enter(e.target.value.replace(/\D/g,'').slice(0,6))}/>
- <button className="button secondary" disabled={busy||code.length!==6} onClick={()=>act('join')}>{t('Join or resume','එක්වන්න හෝ දිගටම සෙල්ලම් කරන්න')}</button></>:<>
- <strong>{t('Room','කාමරය')} {v.Code} · {v.Names.length}/{v.Size}</strong>
- <div className="extra-seats">{v.Names.map((name,i)=><span key={i} data-turn={i===v.Turn}>{name}{i===game.me?t(' (you)',' (ඔබ)'):''} · {v.Counts?.[i]}</span>)}</div>
+ <button className="button primary" disabled={busy} onClick={()=>act('solo')}><Bot size={20}/>{t('Play with bots','බොට්ලා සමඟ සෙල්ලම් කරන්න')} · {size-1} {t(size===2?'bot':'bots','බොට්')}</button>
+ {signedIn&&<><small>{t('Private online · Starts when full. Save your code to rejoin. Rooms expire after an hour of inactivity or a server restart.','කාමරය පිරුණු විට තරගය ඇරඹේ. නැවත එක්වීමට කේතය තබාගන්න. පැයක් ක්‍රීඩා නොකළොත් හෝ සේවාදායකය නැවත ආරම්භ කළොත් කාමරය වැසේ.')}</small>
+ <button className="button secondary" disabled={busy} onClick={()=>act('create')}>{t('Create','කාමරයක් හදන්න')} · {size} {t('players','දෙනෙක්')}</button></>}</>}
+ {signedIn?<><input aria-label={t('Room code','කාමර කේතය')} placeholder={t('6-digit code','අංක හයේ කේතය')} value={code} inputMode="numeric" onChange={e=>enter(e.target.value.replace(/\D/g,'').slice(0,6))}/>
+ <button className="button secondary" disabled={busy||code.length!==6} onClick={()=>act('join')}>{t('Join or resume','එක්වන්න හෝ දිගටම සෙල්ලම් කරන්න')}</button></>:<small>{t('Sign in on Home for online rooms.','ඔන්ලයින් කාමර සඳහා මුල් පිටුවෙන් පිවිසෙන්න.')}</small>}</>:<>
+ {solo?<strong role="status">{v.Phase==='done'?t('Game over','තරගය අවසන්'):turn?t('Your turn','ඔබේ වාරය'):v.Names[v.Turn]+t(' is playing…',' ක්‍රීඩා කරමින්…')}</strong>:<strong>{t('Room','කාමරය')} {v.Code} · {v.Names.length}/{v.Size}</strong>}
+ <div className="extra-seats">{v.Names.map((name,i)=><span key={i} data-turn={i===v.Turn}>{solo?(i===0?t('You','ඔබ'):name+' · Bot'):name+(i===game.me?t(' (you)',' (ඔබ)'):'')} · {v.Counts?.[i]}</span>)}</div>
  {v.Bid>0&&<p>Bid {v.Bid} · {v.Names[v.Leader]} · Teams {v.Score.join(' – ')}</p>}
  <strong>{v.Log} {v.Trump>=0&&k!=='Rummy'?suits[v.Trump]:''}</strong>
+ {solo&&(v.Phase==='done'||error)&&<button className="button primary" disabled={busy} onClick={()=>act('solo')}>{t('Play again','නැවත අරඹන්න')}</button>}
+ {solo&&turn&&v.Phase==='trump'&&<span>{t('Choose trump','තුරුම්පු තෝරන්න')}</span>}
  <div className="extra-cards">{v.Table?.map(c=><Card key={c} card={card(c)}/>)}</div>
  {v.Phase==='challenge'&&<strong>Claim · {v.Amount} × {ranks[v.Claim]}</strong>}
  <div className="extra-cards">{game.hand.slice().sort((a,b)=>a-b).map(c=><button key={c} disabled={!turn||busy} aria-pressed={selected.includes(c)} onClick={()=>pick(selected.includes(c)?selected.filter(x=>x!==c):k==='Bluff'||k==='Rummy'?[...selected,c]:[c])}><Card card={card(c)}/></button>)}</div>
