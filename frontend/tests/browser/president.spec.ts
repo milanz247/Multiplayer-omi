@@ -2,19 +2,25 @@ import {namedGuest} from './namedGuest'
 import {test,expect} from 'playwright/test'
 
 test.use({reducedMotion:'reduce'})
-test('Higanna offline uses a full deck and plays a legal lead',async({page},info)=>{
+test('President offline uses a full deck and plays a legal lead',async({page},info)=>{
   await page.setViewportSize({width:360,height:780})
   await namedGuest(page)
   await page.goto('/')
   await page.getByRole('button',{name:'Play games'}).click()
-  await page.getByRole('button',{name:/Higanna/}).click()
+  await page.getByRole('button',{name:/President/}).click()
   await page.getByRole('button',{name:/^New match/}).click()
   await expect(page.locator('.hg-modes button').first()).toHaveAttribute('aria-pressed','true')
+  await page.getByText('House rules',{exact:true}).click()
+  await page.getByLabel('Match end').selectOption('points')
+  await page.getByLabel('Points',{exact:true}).selectOption('10')
+  await page.getByLabel('Equal rank skips a player').check()
+  await page.getByText('House rules',{exact:true}).click()
   await page.getByRole('combobox',{name:'Players',exact:true}).selectOption('3')
   await page.getByText('Play with bots').click()
   await expect(page.locator('.hg-hand button')).toHaveCount(18,{timeout:12000})
   await expect(page.locator('.voice-join')).toHaveCount(0)
   const first=page.locator('.hg-hand button').first()
+  await expect(first).toBeEnabled({timeout:30000})
   const label=await first.getAttribute('aria-label')
   await first.click()
   await page.getByRole('button',{name:'Suit',exact:true}).click()
@@ -23,24 +29,30 @@ test('Higanna offline uses a full deck and plays a legal lead',async({page},info
   await expect(page.locator('.hg-hand [aria-pressed=true]')).toHaveCount(0)
   await page.getByText('Hint',{exact:true}).click()
   await page.screenshot({path:info.outputPath('lead.png')})
-  await page.getByRole('button',{name:/^Play [1-9]/}).click()
+  const play=page.getByRole('button',{name:/^Play [1-9]/})
+  if(!await play.isVisible()){
+    await page.getByText('Pass',{exact:true}).click()
+    await expect(page.locator('.hg-actions button').nth(1)).toBeEnabled({timeout:30000})
+    await page.getByText('Hint',{exact:true}).click()
+  }
+  await play.click()
   await expect.poll(()=>page.locator('.hg-hand button').count()).toBeLessThan(18)
-  await expect(page.getByText('Your turn')).toBeVisible({timeout:10000})
+  await expect(page.locator('.hg-actions button').nth(1)).toBeEnabled({timeout:30000})
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
 })
 
-for(const mixed of [true,false])test('Higanna private table '+(mixed?'mixed':'online'),async({browser})=>{
+for(const mixed of [true,false])test('President private table '+(mixed?'mixed':'online'),async({browser})=>{
   test.skip(process.env.OMI_E2E_DISPOSABLE!=='1','Requires isolated server')
   const pages=await Promise.all(Array.from({length:mixed?2:5},()=>browser.newPage()))
   for(const page of pages)page.setDefaultTimeout(15000)
   try{
     for(const [i,page] of pages.entries()){
       await page.goto('/')
-      await page.getByLabel('Display name').fill('Higanna '+i)
+      await page.getByLabel('Display name').fill('Seat '+i)
       await page.getByText('Enter the card room').click()
-      await expect(page.locator('.home-player')).toContainText('Higanna '+i)
+      await expect(page.locator('.home-player')).toContainText('Seat '+i)
       await page.getByRole('button',{name:'Play games'}).click()
-      await page.getByRole('button',{name:/Higanna/}).click()
+      await page.getByRole('button',{name:/President/}).click()
       await page.getByRole('button',{name:i===0?/^New match/:/^Join room/}).click()
       if(i===0){
         await page.getByText(mixed?'Mixed':'Online',{exact:true}).click()
@@ -58,7 +70,7 @@ for(const mixed of [true,false])test('Higanna private table '+(mixed?'mixed':'on
     await expect(pages[0].getByText('Start game')).toBeDisabled()
     await Promise.all(pages.map(page=>page.getByRole('button',{name:'Ready',exact:true}).click()))
     await pages[0].getByText('Start game').click()
-    await expect(pages[0].locator('.hg-hand button')).toHaveCount(mixed?11:22)
+    await expect(pages[0].locator('.hg-hand button')).toHaveCount(mixed?11:21)
     // Synthetic media source, real signaling and WebRTC peer connections.
     for(const page of pages){
       await page.evaluate(()=>{
@@ -74,39 +86,50 @@ for(const mixed of [true,false])test('Higanna private table '+(mixed?'mixed':'on
     }
     await pages[0].getByLabel('Mute microphone',{exact:true}).click()
     await expect(pages[0].getByLabel('Unmute microphone',{exact:true})).toBeVisible()
-    // Hold the HTTP reply so a socket update can arrive first.
-    await pages[0].route('**/api/v1/higanna',async route=>{
+    // The opener is random and may be a bot. Wait for a human turn.
+    const active=async()=>Promise.all(pages.map(page=>page.locator('.hg-actions button').nth(1).isEnabled()))
+    await expect.poll(async()=>(await active()).some(Boolean),{timeout:30000}).toBe(true)
+    const actor=(await active()).indexOf(true)
+    const acting=pages[actor]
+    await acting.route('**/api/v1/president',async route=>{
       const response=await route.fetch()
       await new Promise(resolve=>setTimeout(resolve,450))
       await route.fulfill({response})
     },{times:1})
-    await pages[0].locator('.hg-hand button').first().click()
-    await pages[0].getByRole('button',{name:/^Play [1-9]/}).click()
-    await expect(pages[1].getByText('Your turn')).toBeVisible()
-    await expect.poll(()=>pages[0].evaluate(()=>performance.getEntriesByName('higanna.play','measure').length)).toBe(1)
-    await expect(pages[0].locator('.hg-seat[data-active=true]')).toHaveAttribute('data-seat','1')
-    await expect(pages[1].locator('.hg-seat[data-active=true]')).toHaveAttribute('data-seat','1')
-    console.log('Higanna last play ms',await pages[0].evaluate(()=>performance.getEntriesByName('higanna.play','measure')[0].duration))
-    await pages[1].getByText('Pass',{exact:true}).click()
-    await expect(pages[mixed?0:2].getByText('Your turn')).toBeVisible({timeout:25000})
+    await acting.getByText('Hint',{exact:true}).click()
+    const play=acting.getByRole('button',{name:/^Play [1-9]/})
+    if(await play.isVisible()){
+      await play.click()
+      await expect.poll(()=>acting.evaluate(()=>performance.getEntriesByName('president.play','measure').length)).toBe(1)
+    }else{
+      expect(mixed).toBe(true)
+      await acting.getByText('Pass',{exact:true}).click()
+    }
+    if(!mixed){
+      const next=(actor+1)%pages.length
+      await expect(pages[next].getByText('Your turn')).toBeVisible()
+      for(const page of pages)await expect(page.locator('.hg-seat[data-active=true]')).toHaveAttribute('data-seat',String(next))
+      await pages[next].getByText('Pass',{exact:true}).click()
+      await expect(pages[(next+1)%pages.length].getByText('Your turn')).toBeVisible()
+    }else await expect.poll(async()=>(await active()).some(Boolean),{timeout:30000}).toBe(true)
     await pages[0].getByLabel('Leave voice chat').click()
     await expect(pages[0].locator('.voice-join')).toBeVisible()
     await expect(pages[1].locator('.voice-status')).toHaveText('Voice · '+(pages.length-1)+'/'+pages.length)
   }finally{await Promise.all(pages.map(page=>page.close()))}
 })
 
-test('Higanna offline deals four packs to ten seats',async({page})=>{
+test('President offline deals two packs to ten seats',async({page})=>{
   await page.setViewportSize({width:320,height:680})
   await namedGuest(page)
   await page.goto('/')
   await page.getByRole('button',{name:'Play games'}).click()
-  await page.getByRole('button',{name:/Higanna/}).click()
+  await page.getByRole('button',{name:/President/}).click()
   await page.getByRole('button',{name:/^New match/}).click()
   await expect(page.locator('.hg-modes button').first()).toHaveAttribute('aria-pressed','true')
   await page.getByRole('combobox',{name:'Players',exact:true}).selectOption('10')
-  await page.getByRole('combobox',{name:'Packs',exact:true}).selectOption('4')
+  await page.getByRole('combobox',{name:'Packs',exact:true}).selectOption('2')
   await page.getByText('Play with bots').click()
-  await expect(page.locator('.hg-hand button')).toHaveCount(22,{timeout:15000})
+  await expect(page.locator('.hg-hand button')).toHaveCount(11,{timeout:15000})
   await expect(page.locator('.hg-people strong')).toHaveCount(10)
   expect(await page.locator('.hg-seat [data-avatar-id]').evaluateAll(nodes=>new Set(nodes.map(n=>n.getAttribute('data-avatar-id'))).size)).toBe(10)
   await expect(page.locator('.hg-flight i')).toHaveCount(0)
@@ -116,19 +139,20 @@ test('Higanna offline deals four packs to ten seats',async({page})=>{
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
 })
 
-test('Higanna keeps selection and actions accessible across a 72-card hand',async({page})=>{
+test('President keeps selection and actions accessible across a 35-card hand',async({page})=>{
   await page.setViewportSize({width:320,height:568})
   await namedGuest(page)
   await page.goto('/')
   await page.getByRole('button',{name:'Play games'}).click()
-  await page.getByRole('button',{name:/Higanna/}).click()
+  await page.getByRole('button',{name:/President/}).click()
   await page.getByRole('button',{name:/^New match/}).click()
   await expect(page.locator('.hg-modes button').first()).toHaveAttribute('aria-pressed','true')
   await page.getByRole('combobox',{name:'Players'}).selectOption('3')
-  await page.getByRole('combobox',{name:'Packs'}).selectOption('4')
+  await page.getByRole('combobox',{name:'Packs'}).selectOption('2')
   await page.getByText('Play with bots').click()
   const hand=page.locator('.hg-hand button')
-  await expect(hand).toHaveCount(72,{timeout:15000})
+  await expect(hand).toHaveCount(35,{timeout:15000})
+  await expect(hand.first()).toBeEnabled({timeout:30000})
   await hand.first().click()
   await page.getByRole('button',{name:'Expand hand'}).click()
   await hand.last().click()
@@ -147,13 +171,14 @@ test('Arrange, overlap and reset leave card selection intact',async({page},info)
   await page.goto('/')
   await page.screenshot({path:info.outputPath('home.png')})
   await page.getByRole('button',{name:'Play games'}).click()
-  await page.getByRole('button',{name:/Higanna/}).click()
+  await page.getByRole('button',{name:/President/}).click()
   await page.getByRole('button',{name:/^New match/}).click()
   await expect(page.locator('.hg-modes button').first()).toHaveAttribute('aria-pressed','true')
   await page.getByText('Play with bots').click()
   const cards=page.locator('.hg-hand button')
-  await expect(cards).toHaveCount(14,{timeout:15000})
+  await expect(cards).toHaveCount(13,{timeout:15000})
   const ids=()=>cards.evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-id')))
+  await expect(cards.first()).toBeEnabled({timeout:30000})
   const original=await ids()
   await cards.first().click()
   await page.getByText('Arrange',{exact:true}).click()
@@ -172,21 +197,21 @@ test('Arrange, overlap and reset leave card selection intact',async({page},info)
   await expect.poll(async()=>(await ids())[3]).toBe(original[0])
 })
 
-test('offline Higanna restores the same physical cards after reload',async({page})=>{
+test('offline President restores the same physical cards after reload',async({page})=>{
   await namedGuest(page)
   await page.goto('/')
-  const enter=async()=>{await page.getByRole('button',{name:'Play games'}).click();await page.getByRole('button',{name:/Higanna/}).click()}
+  const enter=async()=>{await page.getByRole('button',{name:'Play games'}).click();await page.getByRole('button',{name:/President/}).click()}
   await enter()
   await page.getByRole('button',{name:/^New match/}).click()
   await expect(page.locator('.hg-modes button').first()).toHaveAttribute('aria-pressed','true')
   await page.getByText('Play with bots').click()
   const hand=page.locator('.hg-hand button')
-  await expect(hand).toHaveCount(14,{timeout:15000})
+  await expect(hand).toHaveCount(13,{timeout:15000})
   const ids=()=>hand.evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-id')))
   const before=await ids()
   await page.reload()
   await enter()
   await page.getByText('Resume offline match',{exact:false}).first().click()
-  await expect(hand).toHaveCount(14,{timeout:15000})
+  await expect(hand).toHaveCount(13,{timeout:15000})
   expect(await ids()).toEqual(before)
 })

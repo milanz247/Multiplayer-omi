@@ -1,9 +1,9 @@
 FROM golang:1.26-bookworm AS wasm
 WORKDIR /src
 COPY go.mod ./
-COPY cmd/higanna ./cmd/higanna
-COPY internal/higanna ./internal/higanna
-RUN mkdir /offline && cp /usr/local/go/lib/wasm/wasm_exec.js /offline/ && GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o /offline/higanna.wasm ./cmd/higanna
+COPY cmd/president ./cmd/president
+COPY internal/president ./internal/president
+RUN mkdir /offline && cp /usr/local/go/lib/wasm/wasm_exec.js /offline/ && GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o /offline/president.wasm ./cmd/president
 
 FROM node:22-bookworm-slim AS web
 WORKDIR /web

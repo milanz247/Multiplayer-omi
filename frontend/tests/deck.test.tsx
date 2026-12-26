@@ -46,26 +46,17 @@ describe('sound storage', () => {
   })
 })
 
-describe('Higanna jokers', () => {
-  it('renders two distinct accessible jokers outside the OMI artwork', async () => {
-    const {HigannaJoker} = await import('../src/HigannaJoker')
-    const black = renderToStaticMarkup(<HigannaJoker id={52}/>)
-    const red = renderToStaticMarkup(<HigannaJoker id={53}/>)
-    expect(black).toContain('Black Joker')
-    expect(red).toContain('Red Joker')
-    expect(black).not.toEqual(red)
+describe('President plays',()=>{
+  it('distinguishes two physical decks and excludes mixed ranks',async()=>{
+    const {fits}=await import('../src/PresidentHand')
+    expect(fits([0,52],[0,52],[],false)).toBe(true)
+    expect(fits([0,52],[0,0],[],false)).toBe(false)
+    expect(fits([0,4],[0,4],[],false)).toBe(false)
   })
-})
-
-describe('Higanna selection previews',()=>{
-  it('recognises higher runs, wild gaps, duplicate packs and the single lock',async()=>{
-    const {fits}=await import('../src/HigannaHand')
-    expect(fits([28,32],[28],[16,20],0)).toBe(true)
-    expect(fits([28,33],[28],[16,20],0)).toBe(false)
-    expect(fits([28,36,106],[28,36],[1,5,9],0)).toBe(true)
-    expect(fits([28,82],[28,82],[16,20],0)).toBe(false)
-    expect(fits([28,82],[28,82],[16,17],0)).toBe(true)
-    expect(fits([28,52],[28],[20],3)).toBe(false)
-    expect(fits([28,52],[52],[20],3)).toBe(true)
+  it('checks equal rank and bomb overrides',async()=>{
+    const {fits}=await import('../src/PresidentHand')
+    expect(fits([8],[8],[9],false)).toBe(false)
+    expect(fits([8],[8],[9],true)).toBe(true)
+    expect(fits([8,9,10,11],[8,9,10,11],[40],false)).toBe(true)
   })
 })

@@ -32,7 +32,7 @@ test('mobile shell defers the engine and explicit download survives an offline r
   await page.getByRole('button',{name:'Play games'}).click()
   await expect(page.locator('.game-grid button')).toHaveCount(2)
   await expect(page.getByRole('button',{name:'Omi',exact:true})).toBeVisible()
-  await page.getByRole('button',{name:/Higanna/}).click()
+  await page.getByRole('button',{name:/President/}).click()
   await page.getByRole('button',{name:/^New match/}).click()
   await expect(page.locator('.hg-modes button').first()).toHaveAttribute('aria-pressed','true')
   await page.getByRole('combobox',{name:'Players',exact:true}).selectOption('3')

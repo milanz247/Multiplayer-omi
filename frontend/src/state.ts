@@ -3,7 +3,7 @@ import * as p from './protocol'
 import { ApiError, authKey, currentAuth, explain, forgetSession, onAuth, refresh, requestId, restore, service } from './api'
 
 // Keep only the latest duration per operation in the browser's Performance timeline.
-export function recordTiming(name: 'omi.ping' | 'omi.play' | 'higanna.play', start: number) {
+export function recordTiming(name: 'omi.ping' | 'omi.play' | 'president.play', start: number) {
   const end = performance.now()
   try {
     performance.clearMeasures(name)
@@ -130,8 +130,8 @@ let lastReceived = 0
 let heartbeat = 15000
 let watchdog: ReturnType<typeof setInterval> | undefined
 let recoveryTimer: ReturnType<typeof setTimeout> | undefined
-let higannaActive=false
-export function setHigannaActive(active:boolean){higannaActive=active}
+let presidentActive=false
+export function setPresidentActive(active:boolean){presidentActive=active}
 let probe: { id: string; sent: number; started: number } | undefined
 let lastProbe = 0
 let readyFallback: ReturnType<typeof setTimeout> | undefined
@@ -228,14 +228,14 @@ const effectKinds = new Set([
   'game.turn.changed', 'game.card.played', 'game.trick.completed', 'game.hand.completed', 'game.score.updated',
   'game.paused', 'game.resumed', 'game.completed', 'game.abandoned', 'game.rematch.updated',
 ])
-const higannaListeners = new Set<(value: unknown) => void>()
-export function onHiganna(listener: (value: unknown) => void) {
-  higannaListeners.add(listener)
-  return () => { higannaListeners.delete(listener) }
+const presidentListeners = new Set<(value: unknown) => void>()
+export function onPresident(listener: (value: unknown) => void) {
+  presidentListeners.add(listener)
+  return () => { presidentListeners.delete(listener) }
 }
 export function ingest(packet: p.Packet) {
-  if (packet.type === 'higanna.snapshot') {
-    higannaListeners.forEach(listener => listener(packet.payload))
+  if (packet.type === 'president.snapshot') {
+    presidentListeners.forEach(listener => listener(packet.payload))
     return
   }
   if (packet.type.startsWith('voice.')) {
@@ -334,7 +334,7 @@ function monitorConnection() {
   // A silent TCP connection can survive a Wi-Fi/mobile handover without a
   // close event. Probe the application and replace only the stale socket.
   if (probe && now - probe.sent >= 4500) { restart(); return }
-  if (!probe && now - lastProbe >= (model.room?.game_id || higannaActive ? ((model.jitter ?? 0) > 80 ? 2000 : 3000) : 10000)) pingNow()
+  if (!probe && now - lastProbe >= (model.room?.game_id || presidentActive ? ((model.jitter ?? 0) > 80 ? 2000 : 3000) : 10000)) pingNow()
 }
 function markReady(ws: WebSocket) {
   if (socket !== ws || model.network === 'online') return
