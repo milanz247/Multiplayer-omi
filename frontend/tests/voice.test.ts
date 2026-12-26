@@ -58,3 +58,27 @@ it('limits upstream speech traffic for large tables and constrained networks',()
   expect(voiceCeiling(3,false)).toBeLessThan(voiceCeiling(1,false))
   expect(voiceCeiling(1,true)).toBeLessThan(voiceCeiling(9,false))
 })
+
+it('restarts only the failed peer and cancels recovery when removed', async () => {
+  vi.useFakeTimers()
+  const id = '50000000-0000-4000-8000-000000000000'
+  const mesh = new VoiceMesh(room, player, () => new Set([id]))
+  const pc = {
+    signalingState: 'stable', iceGatheringState: 'complete',
+    createOffer: vi.fn(async () => ({type:'offer',sdp:'v=0'})),
+    setLocalDescription: vi.fn(async () => undefined), close: vi.fn(),
+  }
+  const peer = {pc, connected:false, session:'test'}
+  const state = mesh as unknown as {online:boolean;remotes: Map<string, typeof peer>;recoverPeer:(id:string,r:typeof peer)=>void;remove:(id:string)=>void}
+  try {
+    state.online = true
+    state.remotes.set(id, peer)
+    state.recoverPeer(id, peer)
+    state.recoverPeer(id, peer)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(pc.createOffer).toHaveBeenCalledTimes(1)
+    expect(pc.createOffer).toHaveBeenCalledWith({iceRestart:true})
+    state.remove(id)
+    expect(vi.getTimerCount()).toBe(0)
+  } finally { vi.useRealTimers() }
+})

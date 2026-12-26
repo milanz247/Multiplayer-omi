@@ -932,3 +932,13 @@ dialog::backdrop { background: #09130ec9; }
 .avatar-check { position:absolute; bottom:4px; right:4px; width:18px; height:18px; border-radius:50%; display:grid; place-items:center; font-size:12px; font-weight:800; background:var(--lime); color:#102218 }
 .profile-editor button:focus-visible,.profile-trigger:focus-visible { outline:2px solid var(--lime); outline-offset:2px }
 @media(max-height:650px){.app .profile-preview .avatar{width:60px;height:60px}.avatar-choice{aspect-ratio:1.4;padding:5px}.app .avatar-choice .avatar{max-width:44px}}
+
+/* Readiness-driven startup, including installed phones with safe areas. */
+.splash { box-sizing:border-box; padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom); background:radial-gradient(ellipse at 50% 43%,#16654e 0%,#093d31 48%,#05281f 100%) }
+.splash .brand-seal { width:clamp(88px,24vmin,135px);height:auto;filter:drop-shadow(0 8px 18px #001a1455) }
+.splash .splash-content {gap:12px}
+.splash .intro-line {width:88px;height:2px}
+@media (prefers-reduced-motion:reduce) { .splash .intro-line {display:none} }
+@media (pointer:coarse) { .game-page .icon-button,.game-page .board-tool {min-width:44px;min-height:44px} }
+dialog .inline-actions { flex-wrap:wrap;row-gap:8px }
+dialog .inline-actions button {min-height:44px;white-space:normal;overflow-wrap:anywhere}

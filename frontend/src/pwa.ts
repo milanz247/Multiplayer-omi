@@ -64,7 +64,12 @@ export function downloadOffline(scope: 'practice' | 'all' = 'all') {
 export function useOfflineAssets(enabled: boolean, scope: 'practice' | 'all' = 'all') {
   useEffect(() => {
     if (!enabled || !import.meta.env.PROD || !('serviceWorker' in navigator)) return
-    const prepare = () => { void downloadOffline(scope).catch(() => undefined) }
+    let busy = false
+    const prepare = () => {
+      if (busy) return
+      busy = true
+      void downloadOffline(scope).catch(() => undefined).finally(() => { busy = false })
+    }
     if (navigator.onLine) prepare()
     window.addEventListener('online', prepare)
     return () => window.removeEventListener('online', prepare)

@@ -401,7 +401,7 @@ func (s *Server) apply(r *room, player string, c command, now time.Time) ([]game
 			if r.humanCount() > 1 {
 				old := r.Members[index]
 				events := s.remove(r, index, now)
-				until := now.Add(takeoverDelay)
+				until := now.Add(voluntaryDelay)
 				bot := member{MemberView: MemberView{profile: profile{ID: uuid(), Name: "Bot " + strconv.Itoa(old.Seat+1)}, Seat: old.Seat, Team: old.Team, Bot: true, Ready: true}, Joined: now, ReconnectBy: &until}
 				r.Members = slices.Insert(r.Members, index, bot)
 				events = append(events, one("room.player.joined", bot.MemberView)...)

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/go-sql-driver/mysql"
@@ -350,18 +351,21 @@ func saveMatch(ctx context.Context, tx *sql.Tx, r *room, created bool, events []
 		m.ID, m.Version, state, m.TurnDeadline, m.RecoveryDeadline, r.Updated); err != nil {
 		return err
 	}
+	// Insert the ordered ledger in one round trip within the snapshot transaction.
+	if len(events) == 0 {
+		return nil
+	}
+	args := make([]any, 0, 7*len(events))
 	for i, e := range events {
 		payload, err := json.Marshal(e.Payload)
 		if err != nil {
 			return err
 		}
-		if _, err = tx.ExecContext(ctx, `INSERT INTO game_events
-   (id,game_id,state_version,event_order,event_type,event_payload,created_at) VALUES (?,?,?,?,?,?,?)`,
-			e.ID, m.ID, m.Version, i, e.Type, payload, e.At); err != nil {
-			return err
-		}
+		args = append(args, e.ID, m.ID, m.Version, i, e.Type, payload, e.At)
 	}
-	return nil
+	const row = "(?,?,?,?,?,?,?)"
+	_, err = tx.ExecContext(ctx, "INSERT INTO game_events (id,game_id,state_version,event_order,event_type,event_payload,created_at) VALUES "+row+strings.Repeat(","+row, len(events)-1), args...)
+	return err
 }
 
 func matchPlayers(ctx context.Context, q queryer, id string, live bool, roomID string) ([]MemberView, error) {

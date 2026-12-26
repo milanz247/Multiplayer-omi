@@ -8,12 +8,13 @@ import (
 	"omi/internal/game"
 )
 
+const voluntaryDelay = 2 * time.Second
 const takeoverDelay = 80 * time.Second
 const duoMode = "duo"
 const classicMode = "classic"
-const botDelay = 300 * time.Millisecond
-const botTrickDelay = 650 * time.Millisecond
-const botDealDelay = 750 * time.Millisecond
+const botDelay = 200 * time.Millisecond
+const botTrickDelay = 450 * time.Millisecond
+const botDealDelay = 500 * time.Millisecond
 
 func (r *room) mode() string {
 	if r.Mode == duoMode {
@@ -126,6 +127,7 @@ func (s *Server) processDue(r *room, now time.Time) ([]game.Event, error) {
 		return nil, nil
 	}
 	m := r.Match
+	s.botLag.observe(*m.TurnDeadline, nil)
 	seat := r.Members[index].Seat
 	choice, err := game.ChooseBotAction(m.State.Public(), m.State.Private(seat), seat)
 	if err != nil {

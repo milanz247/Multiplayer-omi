@@ -19,7 +19,7 @@ type VoiceSnapshot = { status: Status; muted:boolean; deaf:boolean; peers:number
 export function voiceCeiling(peers:number, constrained:boolean){
   return constrained ? 18000 : peers>=6 ? 22000 : peers>=3 ? 28000 : 36000
 }
-type Remote = { tuning?:boolean; session:string; pc:RTCPeerConnection; audio?:HTMLAudioElement; analyser?:AnalyserNode; source?:MediaStreamAudioSourceNode; connected:boolean }
+type Remote = { recovery?:ReturnType<typeof setTimeout>; watchdog?:ReturnType<typeof setTimeout>; restarting?:boolean; tuning?:boolean; session:string; pc:RTCPeerConnection; audio?:HTMLAudioElement; analyser?:AnalyserNode; source?:MediaStreamAudioSourceNode; connected:boolean }
 const initial:VoiceSnapshot={status:'off',muted:false,deaf:false,peers:0,connected:0,speaking:[],error:'',playback:false}
 
 // Wait for ICE gathering, so each offer or answer has its candidates. No ICE
@@ -132,6 +132,7 @@ export class VoiceMesh {
   private clearPeers(){for(const id of [...this.remotes.keys()])this.remove(id);this.patch({peers:0,connected:0,speaking:[]})}
   private remove(id:string){
     const r=this.remotes.get(id);if(!r)return
+    clearTimeout(r.recovery);clearTimeout(r.watchdog)
     this.remotes.delete(id)
     r.pc.ontrack=null;r.pc.onconnectionstatechange=null;r.pc.close()
     r.audio?.pause();if(r.audio){r.audio.srcObject=null;r.audio.remove()}
@@ -152,7 +153,7 @@ export class VoiceMesh {
       if(!sender)return
       const stats=await r.pc.getStats()
       stats.forEach(report=>{
-        if(report.type==='remote-inbound-rtp' && (report.fractionLost>=.05||report.roundTripTime>.35))limited=true
+        if(report.type==='remote-inbound-rtp' && (report.fractionLost>=.05||report.roundTripTime>.35||report.jitter>.06))limited=true
       })
       if(!r.connected||r.pc.connectionState!=='connected')return
       const params=sender.getParameters(),encoding=params.encodings?.[0]
@@ -223,12 +224,18 @@ export class VoiceMesh {
       pc.onconnectionstatechange=()=>{
         if(this.remotes.get(id)!==r)return
         r.connected=pc.connectionState==='connected';this.updateCounts()
-        if(r.connected)void this.tune(r,false)
-        if(pc.connectionState==='failed')this.scheduleRetry()
-        else if(pc.connectionState==='disconnected')setTimeout(()=>{if(this.remotes.get(id)===r&&pc.connectionState==='disconnected')this.scheduleRetry()},6000)
+        if(r.connected){
+          clearTimeout(r.recovery);clearTimeout(r.watchdog);r.restarting=false
+          void this.tune(r,false)
+          return
+        }
+        if(pc.connectionState==='failed'||pc.connectionState==='disconnected'){
+          clearTimeout(r.recovery)
+          r.recovery=setTimeout(()=>this.recoverPeer(id,r),pc.connectionState==='failed'?100:3000)
+        }
       }
       this.updateCounts()
-      setTimeout(()=>{if(this.remotes.get(id)===r&&!r.connected)this.scheduleRetry()},25000)
+      r.watchdog=setTimeout(()=>this.recoverPeer(id,r),20000)
       return r
     }catch{this.scheduleRetry();return}
   }
@@ -237,8 +244,18 @@ export class VoiceMesh {
     if(this.remotes.get(id)!==r||!this.session||!d)return
     if(!sendVoice('voice.signal',this.room,{session:this.session,target:id,target_session:r.session,description:{type:d.type,sdp:d.sdp}}))this.scheduleRetry()
   }
-  private async offer(id:string,r:Remote){
-    try{await r.pc.setLocalDescription(await r.pc.createOffer());await gather(r.pc);this.sendDescription(id,r)}catch{if(this.remotes.get(id)===r)this.scheduleRetry()}
+  private recoverPeer(id:string,r:Remote){
+    if(this.remotes.get(id)!==r||r.connected||!this.online||r.restarting)return
+    r.restarting=true
+    clearTimeout(r.watchdog)
+    // Only the original offerer restarts ICE. Keep healthy peer audio running.
+    if(this.player<id&&r.pc.signalingState==='stable')void this.offer(id,r,true)
+    r.watchdog=setTimeout(()=>{
+      if(this.remotes.get(id)===r&&!r.connected)this.scheduleRetry()
+    },this.player<id?18000:21000)
+  }
+  private async offer(id:string,r:Remote,restart=false){
+    try{await r.pc.setLocalDescription(await r.pc.createOffer(restart ? {iceRestart:true} : undefined));await gather(r.pc);this.sendDescription(id,r)}catch{if(this.remotes.get(id)===r)this.scheduleRetry()}
   }
   private async accept(id:string,r:Remote,d:RTCSessionDescriptionInit){
     try{
