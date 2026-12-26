@@ -52,6 +52,15 @@ async function visualFixture(page: Page, scene: Scene, local: number, action?: F
   await page.route('**/api/v1/**', async route => {
     const path = new URL(route.request().url()).pathname
     switch (path) {
+      case '/api/v1/club': {
+        const action = route.request().postDataJSON().Action
+        return route.fulfill({json:{data:action==='progress'?{games:23,wins:15,xp:530,today:1,best:4,streak:2}:
+          players.map((p,i)=>({Name:p.display_name,ID:p.player_id,Games:20,Wins:15-i,Me:i===local,Friend:true}))}})
+      }
+      case '/api/v1/social':
+        return route.fulfill({json:{data:route.request().postDataJSON().Action==='invites'?{count:0}:{people:[
+          {ID:uid(21),Name:'Kavi',Incoming:true,Sent:true,Blocked:false,Muted:false,Online:true,Chat:true,Recent:true}
+        ],notes:[]}}})
       case '/api/v1/auth/refresh':
         return route.fulfill({ json: { data: {
           player: me, access_token: 'visual-access', refresh_token: 'visual-refresh',
@@ -349,8 +358,36 @@ test('Games library opens all eight games and keeps navigation separate',async({
   for(const tab of ['Friends','Rankings','Profile','Home']){
     await page.locator('.hub-tabs').getByText(tab,{exact:true}).click()
     await expect(page.locator('.hub-tabs [aria-current]')).toHaveText(tab)
+    if(tab==='Friends')await expect(page.locator('.person').first()).toContainText('Kavi')
+    if(tab==='Rankings')await expect(page.locator('.podium>div')).toHaveCount(3)
+    if(tab==='Profile')await expect(page.locator('.stats-panel progress')).toHaveAttribute('value','130')
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
+    await page.screenshot({path:info.outputPath(tab+'.png')})
   }
   await page.getByRole('button',{name:'Join room'}).click()
   await grid.getByText('Omi',{exact:true}).click()
   await expect(page.getByLabel('Six-digit room code')).toBeVisible()
+})
+
+for(const lang of ['si','en'])test('settings layout stays clear of navigation '+lang,async({page},info)=>{
+  await page.addInitScript(lang=>localStorage.setItem('omi.language',lang),lang)
+  await page.setViewportSize({width:320,height:640})
+  await page.goto('/')
+  await page.locator('.hub-settings').click()
+  await expect(page.locator('.hub-settings')).toHaveCount(0)
+  const title=page.locator('.settings-page h1')
+  await expect(title).toBeVisible()
+  const appearance=page.locator('.settings-page details').nth(1)
+  await appearance.locator('summary').click()
+  for(const [width,height] of [[320,640],[360,800],[390,844],[412,915],[844,390]]){
+    await page.setViewportSize({width,height})
+    await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}))
+    await expect.poll(()=>page.evaluate(()=>{
+      const header=document.querySelector('.site-header')!.getBoundingClientRect()
+      const page=document.querySelector('.settings-page')!.getBoundingClientRect()
+      const title=document.querySelector('.settings-page h1')!.getBoundingClientRect()
+      return title.top>=header.bottom-1 && Math.abs(page.left+page.right-innerWidth)<3 && document.documentElement.scrollWidth<=innerWidth
+    })).toBe(true)
+    if(width===360)await page.screenshot({path:info.outputPath('settings.png')})
+  }
 })

@@ -47,7 +47,7 @@ func (s *Server) applyHiganna(r *http.Request, i identity, save func(context.Con
 		start := time.Now()
 		defer func() { s.higMoveMetrics.observe(start, err) }()
 	}
-	var name string
+	var name, avatar string
 	if m.Kind == "create" || m.Kind == "join" {
 		if !s.allowJoin(s.ip(r), i.Player) {
 			return nil, limited
@@ -56,7 +56,7 @@ func (s *Server) applyHiganna(r *http.Request, i identity, save func(context.Con
 		if err != nil {
 			return nil, err
 		}
-		name = user.Name
+		name, avatar = user.Name, user.Avatar
 	}
 	h := &s.hig
 	h.Lock()
@@ -101,6 +101,7 @@ func (s *Server) applyHiganna(r *http.Request, i identity, save func(context.Con
 			}
 		}
 		m.Code = g.Code
+		g.Players[0].Avatar = avatar
 		old = nil
 		room = &higRoom{Game: g, voiceID: uuid(), ids: []string{i.Player}, expires: now.Add(time.Hour), botAt: now}
 	} else {
@@ -149,6 +150,7 @@ func (s *Server) applyHiganna(r *http.Request, i identity, save func(context.Con
 		}
 		room.ids = append(room.ids, i.Player)
 		room.Players[seat].Name = name
+		room.Players[seat].Avatar = avatar
 		room.Version++
 	}
 	if returning {

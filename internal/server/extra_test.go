@@ -38,6 +38,7 @@ func TestMySQLSocialPrivacy(t *testing.T) {
 	a.http("POST","/social",map[string]string{"Action":"request","Peer":b.auth.Player.ID},200,nil)
 	b.http("POST","/social",map[string]string{"Action":"accept","Peer":a.auth.Player.ID},200,nil)
 	a.http("POST","/social",send,200,nil)
+	b.http("POST","/social",map[string]string{"Action":"invites"},200,nil)
 	var inbox struct { Notes []struct { Text string; Mine bool } }
 	b.http("POST","/social",map[string]string{"Action":"list","Peer":a.auth.Player.ID},200,&inbox)
 	if len(inbox.Notes)!=1 || inbox.Notes[0].Mine || inbox.Notes[0].Text!="Good game"{t.Fatal("incorrect conversation")}

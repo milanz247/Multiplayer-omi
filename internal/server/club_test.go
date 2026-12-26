@@ -15,4 +15,5 @@ func TestMySQLClubQueues(t *testing.T) {
 	}
 	a.http("POST","/club",map[string]string{"Action":"list"},200,nil)
 	a.http("POST","/club",map[string]string{"Action":"standings"},200,nil)
+	a.http("POST","/club",map[string]string{"Action":"all_time"},200,nil)
 }

@@ -13,7 +13,7 @@ import {recordTiming,onHiganna,setHigannaActive,useStateSlice} from './state'
 import {z} from 'zod'
 import {api,ApiError,explain} from './api'
 import {say as t} from './garden'
-import {Dialog,Icon,SoundButton,SoundSettings} from './ui'
+import {Avatar,Dialog,Icon,SoundButton,SoundSettings} from './ui'
 import wasm from './generated/higanna.wasm?url'
 import './higanna.css'
 
@@ -21,7 +21,7 @@ const cards=z.array(z.number()).nullable().transform(a=>a??[])
 const view=z.object({
   Packs:z.number().optional(),Code:z.string(), Phase:z.string(), Version:z.number(), Me:z.number(), Turn:z.number(),
   Round:z.number(), Last:z.number(), Streak:z.number(), Passes:z.number(),
-  Players:z.array(z.object({Name:z.string(),Bot:z.boolean(),AwayUntil:z.number().optional(),Ready:z.boolean().optional(),Count:z.number()})),
+  Players:z.array(z.object({Avatar:z.string().optional(),Name:z.string(),Bot:z.boolean(),AwayUntil:z.number().optional(),Ready:z.boolean().optional(),Count:z.number()})),
   VoiceID:z.uuid().optional(), VoiceSeats:z.array(z.union([z.uuid(),z.literal('')])).optional(),
   Hand:cards, Played:cards.optional(), Pile:cards, Hint:cards, Order:cards, Previous:cards,
 })
@@ -81,17 +81,16 @@ function AwayClock({until}:{until:number}){
 }
 
 function TableSeats({game:g,speaking}:{game:Game;speaking:string[]}){
+  const me=useStateSlice(s=>s.player?.avatar_id)
   const count=g.Players.length-1
   const top=count%2===0?2:count===3?1:3
   const side=(count-top)/2
   function seat(offset:number){
     const i=(g.Me+offset)%g.Players.length
     const p=g.Players[i],place=g.Order.indexOf(i)
-    const avatar=i%9
+    const avatar=offset===0?me:p.Avatar
     return <div key={i} className="hg-seat" data-seat={i} data-active={g.Turn===i} data-speaking={speaking.includes(g.VoiceSeats?.[i]??'')}>
-      <span aria-hidden="true" className="hg-photo" style={{backgroundPosition:(avatar%3)*50+'% '+Math.floor(avatar/3)*50+'%'}}>
-        {i===9&&<b>{p.Name.slice(0,1)}</b>}
-      </span>
+      <span aria-hidden="true" className="hg-photo"><Avatar name={p.Name} avatarId={avatar}/></span>
       <div><strong title={p.Name}>{p.Name}</strong>
         {p.AwayUntil&&!p.Bot?<AwayClock until={p.AwayUntil}/>:offset!==0&&<small>{place===0?<Crown size={14}/>:place>=0?'#'+(place+1):<><Layers size={12}/>{p.Count}{p.Bot?' Bot':p.AwayUntil?' …':''}</>}</small>}
       </div>
@@ -355,7 +354,7 @@ export function Higanna({name,close,initialJoin=false}:{initialJoin?:boolean;nam
               :<Paper id={id} key={id}/>
           )}</div>
         </div>
-          <strong className="hg-turn" role="status">{g.Streak>=3?t('Locked to ','ලොක් වී ඇත ')+ranks[Math.floor(g.Pile[0]/4)+1]+' · ':''}{g.Turn===g.Me?t('Your turn','ඔබේ වාරය'):g.Players[g.Turn].Name}</strong>
+          <strong className="hg-turn" role="status">{g.Streak>=3?t('Locked to ','ලොක් වී ඇත ')+ranks[Math.floor(g.Pile[0]/4)+1]+' · ':''}{g.Turn===g.Me?t('Your turn','ඔබේ වාරය'):g.Players[g.Turn].Name+t("’s turn","ගේ වාරය")}</strong>
           {exchange&&<p>{g.Turn===g.Previous[0]?t('King gives one card of choice','රජා කැමති කාඩ් එකක් දෙන්න'):t('Give the king your highest card','රජාට වැඩිම කාඩ් එක දෙන්න')}</p>}
         </div>
         {g.Hand.length?<><div className="hg-rack">
