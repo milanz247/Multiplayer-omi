@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"omi/internal/config"
-	"omi/internal/higanna"
+	"omi/internal/president"
 )
 
 func TestVoiceRoomIsolationAndSessionRotation(t *testing.T) {
@@ -72,7 +72,7 @@ func TestVoiceSignalAndICE(t *testing.T) {
 
 func TestHigannaVoiceMembership(t *testing.T) {
 	now := time.Now()
-	r := &higRoom{Game: higanna.New("Host", 5, 1), voiceID: uuid(), ids: []string{"a", "b", "", "d"}, expires: now.Add(time.Hour)}
+	r := &higRoom{Game: president.New("Host", 5, 1), voiceID: uuid(), ids: []string{"a", "b", "", "d"}, expires: now.Add(time.Hour)}
 	if _, ok := r.voiceView("a", now); ok { t.Fatal("waiting room joined voice") }
 	r.Phase = "playing"
 	for _, id := range []string{"", "outsider"} {

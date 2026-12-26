@@ -10,6 +10,11 @@ test('President offline uses a full deck and plays a legal lead',async({page},in
   await page.getByRole('button',{name:/President/}).click()
   await page.getByRole('button',{name:/^New match/}).click()
   await expect(page.locator('.hg-modes button').first()).toHaveAttribute('aria-pressed','true')
+  await page.getByText('House rules',{exact:true}).click()
+  await page.getByLabel('Match end').selectOption('points')
+  await page.getByLabel('Points',{exact:true}).selectOption('10')
+  await page.getByLabel('Equal rank skips a player').check()
+  await page.getByText('House rules',{exact:true}).click()
   await page.getByRole('combobox',{name:'Players',exact:true}).selectOption('3')
   await page.getByText('Play with bots').click()
   await expect(page.locator('.hg-hand button')).toHaveCount(18,{timeout:12000})
@@ -32,7 +37,7 @@ test('President offline uses a full deck and plays a legal lead',async({page},in
   }
   await play.click()
   await expect.poll(()=>page.locator('.hg-hand button').count()).toBeLessThan(18)
-  await expect(page.getByText('Your turn')).toBeVisible({timeout:30000})
+  await expect(page.locator('.hg-actions button').nth(1)).toBeEnabled({timeout:30000})
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
 })
 
