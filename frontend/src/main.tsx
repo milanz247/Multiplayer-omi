@@ -3,7 +3,7 @@ import { tr, sinhala, switchLanguage } from './lang'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { LazyMotion, MotionConfig } from 'motion/react'
-import { ApiError, explain, logout, service } from './api'
+import { offlineGuest, ApiError, explain, logout, service } from './api'
 import { Home, Splash } from './home'
 import { Lobby } from './lobby'
 import * as p from './protocol'
@@ -16,6 +16,7 @@ import '@fontsource-variable/dm-sans'
 import '@fontsource-variable/noto-sans-sinhala'
 import './style.css'
 import './premium.css'
+import './guest.css'
 
 const motionFeatures = () => import('motion/react').then(mod => mod.domMax)
 
@@ -170,7 +171,8 @@ function App() {
   if (!ready) return <LazyMotion features={motionFeatures}><MotionConfig reducedMotion={reduceMotion?"always":"user"}><Splash /></MotionConfig></LazyMotion>
   const table = path === '/table' && !!player
   const historyPath = /^\/history(?:\/([0-9a-f-]{36}))?$/.exec(path)
-  const practice = path === '/practice' && !room
+  const guestPlayer = player ?? (network === 'offline' ? offlineGuest() : null)
+  const practice = path === '/practice' && !room && !!guestPlayer?.display_name.trim()
   const playing = room?.status === 'IN_PROGRESS' || practice
   const tableScene = (table && !!game) || practice
   const onHome = !table && !historyPath
@@ -201,7 +203,7 @@ function App() {
       {pwa.update && <div className="update-banner">
         <button className="text-button" onClick={() => playing ? showUpdate(true) : pwa.activate()}>{tr('Update available')}</button>
       </div>}
-      {practice ? <Suspense fallback={<main className="shell loading" role="status">{tr('Loading table…')}</main>}><PracticePage home={home} name={player?.display_name} avatarId={player?.avatar_id} /></Suspense> : table && room ? room.game_id ?
+      {practice ? <Suspense fallback={<main className="shell loading" role="status">{tr('Loading table…')}</main>}><PracticePage home={home} name={guestPlayer?.display_name} avatarId={guestPlayer?.avatar_id} /></Suspense> : table && room ? room.game_id ?
         game ? <Suspense fallback={<main className="shell loading" role="status">{tr('Loading table…')}</main>}><Table key={game.game_id} room={room} game={game} home={home} history={() => openHistory(game.game_id)} /></Suspense> :
           <main className="shell loading"><p role="status">{tr('Restoring the table…')}</p><button className="button secondary" onClick={() => void action.run(synchronize)}>{tr('Retry')}</button><ErrorLine error={action.error} /></main>
         : <Lobby key={room.room_id} room={room} home={home} />

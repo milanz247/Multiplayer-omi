@@ -80,13 +80,14 @@ export function NameForm({ action, initial = '', label }: { initial?: string; la
   const { busy, error, run } = useAction()
   function submit(event: FormEvent) {
     event.preventDefault()
-    const name=value.trim() || 'Guest ' + crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase().padStart(6,'0').slice(-6)
+    const name=value.trim()
+    if (!name || busy) return
     void run(()=>action(name))
   }
   return <form className="form guest-entry" onSubmit={submit}>
-    <label className="field">{tr('Display name')}<input autoComplete="nickname" maxLength={40} value={value} onChange={e => setValue(e.target.value)} placeholder={say('Optional nickname','නමක් යොදන්න (අත්‍යවශ්‍ය නැත)')} /></label>
+    <label className="field">{tr('Display name')}<input required autoComplete="nickname" maxLength={40} value={value} onChange={e => setValue(e.target.value)} placeholder={say('Your guest name','ඔබේ නම')} /></label>
     <ErrorLine error={error} />
-    <button className="button primary full" disabled={busy}>{busy ? tr('Please wait…') : value.trim()?label:say('Continue as guest','අමුත්තෙකු ලෙස පිවිසෙන්න')}</button>
+    <button className="button primary full" disabled={busy || !value.trim()}>{busy ? tr('Please wait…') : label}</button>
     <small>{say('Play online as a guest. This browser remembers you until you sign out or your session expires.','අමුත්තෙකු ලෙස ඔන්ලයින් සෙල්ලම් කරන්න. ඉවත් වන තුරු හෝ සැසිය අවසන් වන තුරු මෙහි ඔබව මතක තබා ගනී.')}</small>
   </form>
 }
