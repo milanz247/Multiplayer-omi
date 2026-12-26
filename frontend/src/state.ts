@@ -208,8 +208,6 @@ function submit(action: Outgoing): Promise<void> {
   })
 }
 
-export const sendRoom = (type: p.RoomCommand, payload: unknown, roomId?: string) =>
-  submit({ protocol_version: 1, type, request_id: requestId(), payload, room_id: roomId })
 export function gameplay(type: p.GameCommand, payload: unknown = {}) {
   const game = model.game
   if (!game || (acknowledgedGame?.id === game.game_id && acknowledgedGame.version > game.state_version)) {

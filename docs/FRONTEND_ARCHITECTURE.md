@@ -36,7 +36,7 @@ A single pending game action is sent at a time. An uncertain acknowledgment can 
 
 ## Identity and storage
 
-The browser holds access credentials in memory and saves one opaque refresh secret and expiry in origin-scoped local storage. This permits guest restoration after a browser restart. XSS, malicious extensions or access to the device profile can expose local storage. Keep production on HTTPS and deploy the integrated app on a dedicated origin. Logout clears local credentials even if revocation is unavailable. Use supported clients with Web Locks for cross-tab refresh serialization; refresh always uses a single in-flight operation per tab. A socket replaced by another tab stays disconnected until the player explicitly reconnects it.
+The browser holds access credentials in memory and saves the guest profile, opaque refresh secret and expiry in origin-scoped local storage. This permits guest restoration after a browser restart. XSS, malicious extensions or access to the device profile can expose local storage. Keep production on HTTPS and deploy the integrated app on a dedicated origin. Logout clears local credentials even if revocation is unavailable. Use supported clients with Web Locks for cross-tab refresh serialization; refresh always uses a single in-flight operation per tab. A socket replaced by another tab stays disconnected until the player explicitly reconnects it.
 
 The app stores a small local list of recent match IDs and summaries for each guest ID. It fetches history events with authorization and pagination. The API has no historical match-list endpoint, so the list contains matches observed on this device that finished while signed in.
 

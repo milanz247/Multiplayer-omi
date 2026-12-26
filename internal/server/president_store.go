@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-func (s *Server) saveHiganna(ctx context.Context, r *higRoom) error {
+func (s *Server) savePresident(ctx context.Context, r *presidentRoom) error {
 	start := time.Now()
 	defer s.observeDatabase(start)
 	state, err := json.Marshal(r.Game)
@@ -24,8 +24,8 @@ func (s *Server) saveHiganna(ctx context.Context, r *higRoom) error {
 	return err
 }
 
-func (s *Server) recoverHiganna(ctx context.Context) error {
-	h := &s.hig
+func (s *Server) recoverPresident(ctx context.Context) error {
+	h := &s.president
 	h.Lock()
 	defer h.Unlock()
 	if _, err := s.db.ExecContext(ctx, "DELETE FROM higanna_rooms WHERE expires_at<=UTC_TIMESTAMP(6)"); err != nil {
@@ -36,10 +36,10 @@ func (s *Server) recoverHiganna(ctx context.Context) error {
 		return err
 	}
 	defer rows.Close()
-	rooms := map[string]*higRoom{}
-	voices := map[string]*higRoom{}
+	rooms := map[string]*presidentRoom{}
+	voices := map[string]*presidentRoom{}
 	for rows.Next() {
-		r := &higRoom{Game: &president.Game{}}
+		r := &presidentRoom{Game: &president.Game{}}
 		var state, seats []byte
 		if err = rows.Scan(&r.voiceID, &state, &seats, &r.expires, &r.botAt); err != nil {
 			return err
@@ -64,8 +64,8 @@ func (s *Server) recoverHiganna(ctx context.Context) error {
 	return nil
 }
 
-func (s *Server) pruneHiganna(ctx context.Context) error {
-	h := &s.hig
+func (s *Server) prunePresident(ctx context.Context) error {
+	h := &s.president
 	h.Lock()
 	defer h.Unlock()
 	now := time.Now()
@@ -74,7 +74,7 @@ func (s *Server) pruneHiganna(ctx context.Context) error {
 	}
 	for code, r := range h.rooms {
 		if h.pending[code] == nil && !now.Before(r.expires) {
-			s.closeHigRoom(code, r)
+			s.closePresidentRoom(code, r)
 		}
 	}
 	return nil

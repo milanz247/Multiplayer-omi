@@ -80,6 +80,6 @@ export type Settings = z.infer<typeof settings>
 export type Suit = z.infer<typeof suit>
 export type Packet = z.infer<typeof packet>
 export type GameCommand = 'game.card.play' | 'game.trump.select' | 'game.reconnect' | 'game.rematch.accept' | 'game.rematch.request'
-export type RoomCommand = 'room.join' | 'room.leave' | 'room.ready' | 'room.start' | 'room.team.assign' | 'room.team.shuffle'
+
 export const relativeSeat = (local: number, other: number) => ['bottom', 'right', 'top', 'left'][(other - local + 4) % 4]
 export const secondsLeft = (deadline: string, offset: number, now = Date.now()) => Math.max(0, Math.ceil((Date.parse(deadline) - now - offset) / 1000))

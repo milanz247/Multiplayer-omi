@@ -55,12 +55,8 @@ async function visualFixture(page: Page, scene: Scene, local: number, action?: F
       case '/api/v1/club': {
         const action = route.request().postDataJSON().Action
         return route.fulfill({json:{data:action==='progress'?{games:23,wins:15,xp:530,today:1,best:4,streak:2}:
-          players.map((p,i)=>({Name:p.display_name,ID:p.player_id,Games:20,Wins:15-i,Me:i===local,Friend:true}))}})
+          players.map((p,i)=>({Name:p.display_name,ID:p.player_id,Games:20,Wins:15-i,Me:i===local}))}})
       }
-      case '/api/v1/social':
-        return route.fulfill({json:{data:route.request().postDataJSON().Action==='invites'?{count:0}:{people:[
-          {ID:uid(21),Name:'Kavi',Incoming:true,Sent:true,Blocked:false,Muted:false,Online:true,Chat:true,Recent:true}
-        ],notes:[]}}})
       case '/api/v1/auth/refresh':
         return route.fulfill({ json: { data: {
           player: me, access_token: 'visual-access', refresh_token: 'visual-refresh',

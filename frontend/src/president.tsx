@@ -14,7 +14,7 @@ import {api,ApiError,explain} from './api'
 import {say as t} from './garden'
 import {Avatar,Dialog,Icon,SoundButton,SoundSettings} from './ui'
 import {localEngine,resetEngine} from './localEngine'
-import './president.css'
+import './styles/president.css'
 
 const cards=z.array(z.number()).nullable().transform(a=>a??[])
 const view=z.object({

@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-func TestHigannaPushPrivateAndImmediate(t *testing.T) {
+func TestPresidentPushPrivateAndImmediate(t *testing.T) {
 	s := &Server{}
 	g := president.New("A", 3, 0)
 	g.Code = "123456"
@@ -21,7 +21,7 @@ func TestHigannaPushPrivateAndImmediate(t *testing.T) {
 	for i := range g.Players {
 		g.Players[i].Ready = true
 	}
-	s.hig.rooms = map[string]*higRoom{g.Code: {Game: g, voiceID: "test-room", ids: []string{"a", "b", "c"}, expires: time.Now().Add(time.Hour)}}
+	s.president.rooms = map[string]*presidentRoom{g.Code: {Game: g, voiceID: "test-room", ids: []string{"a", "b", "c"}, expires: time.Now().Add(time.Hour)}}
 	s.hub.peers = map[string]*peer{}
 	for _, id := range []string{"a", "b", "c", "outsider"} {
 		s.hub.peers[id] = &peer{out: make(chan event, 3)}
@@ -29,7 +29,7 @@ func TestHigannaPushPrivateAndImmediate(t *testing.T) {
 	request := func(body string) {
 		r := httptest.NewRequest("POST", "/api/v1/president", strings.NewReader(body))
 		r.Header.Set("Content-Type", "application/json")
-		if _, err := s.applyHiganna(r, identity{Player: "a"}, func(context.Context, *higRoom) error { return nil }); err != nil {
+		if _, err := s.applyPresident(r, identity{Player: "a"}, func(context.Context, *presidentRoom) error { return nil }); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -54,14 +54,14 @@ func TestHigannaPushPrivateAndImmediate(t *testing.T) {
 			president.Snapshot
 			VoiceID    string
 			VoiceSeats []string
-		}{s.hig.rooms[g.Code].Snapshot(seat), "test-room", []string{"a", "b", "c"}})
+		}{s.president.rooms[g.Code].Snapshot(seat), "test-room", []string{"a", "b", "c"}})
 		if e.Type != "president.snapshot" || string(e.Payload.(json.RawMessage)) != string(want) {
 			t.Fatal("wrong private view")
 		}
 	}
 }
 
-func TestHigannaFailedWriteDoesNotPublish(t *testing.T) {
+func TestPresidentFailedWriteDoesNotPublish(t *testing.T) {
 	s := &Server{}
 	g := president.New("host", 3, 0)
 	g.Code = "123456"
@@ -70,20 +70,20 @@ func TestHigannaFailedWriteDoesNotPublish(t *testing.T) {
 	for i := range g.Players {
 		g.Players[i].Ready = true
 	}
-	s.hig.rooms = map[string]*higRoom{g.Code: {Game: g, ids: []string{"a", "b", "c"}, expires: time.Now().Add(time.Hour)}}
+	s.president.rooms = map[string]*presidentRoom{g.Code: {Game: g, ids: []string{"a", "b", "c"}, expires: time.Now().Add(time.Hour)}}
 	p := &peer{out: make(chan event, 3)}
 	s.hub.peers = map[string]*peer{"b": p}
 	r := httptest.NewRequest("POST", "/api/v1/president", strings.NewReader(`{"Kind":"start","Code":"123456","Version":0}`))
 	r.Header.Set("Content-Type", "application/json")
-	_, err := s.applyHiganna(r, identity{Player: "a"}, func(context.Context, *higRoom) error { return errors.New("db unavailable") })
-	if err == nil || g.Phase != "waiting" || g.Version != 0 || len(p.out) > 0 || s.hig.rooms[g.Code].Game != g {
+	_, err := s.applyPresident(r, identity{Player: "a"}, func(context.Context, *presidentRoom) error { return errors.New("db unavailable") })
+	if err == nil || g.Phase != "waiting" || g.Version != 0 || len(p.out) > 0 || s.president.rooms[g.Code].Game != g {
 		t.Fatal("uncommitted state visible")
 	}
 }
 
-func TestIndependentHigannaWrites(t *testing.T) {
+func TestIndependentPresidentWrites(t *testing.T) {
 	s := &Server{}
-	s.hig.rooms = map[string]*higRoom{}
+	s.president.rooms = map[string]*presidentRoom{}
 	const count = 32
 	started := make(chan bool, count)
 	release := make(chan struct{})
@@ -93,14 +93,14 @@ func TestIndependentHigannaWrites(t *testing.T) {
 		code := fmt.Sprintf("%06d", i)
 		g := president.New("host", 3, 2)
 		g.Code = code
-		s.hig.rooms[code] = &higRoom{Game:g, ids:[]string{"a"}, voiceID:code, expires:time.Now().Add(time.Hour)}
+		s.president.rooms[code] = &presidentRoom{Game:g, ids:[]string{"a"}, voiceID:code, expires:time.Now().Add(time.Hour)}
 	}
 	for i := range count {
 		code := fmt.Sprintf("%06d", i)
 		go func() {
 			r := httptest.NewRequest("POST", "/", strings.NewReader(`{"Kind":"ready","Code":"`+code+`"}`))
 			r.Header.Set("Content-Type","application/json")
-			_, err := s.applyHiganna(r, identity{Player:"a"}, func(context.Context,*higRoom) error {
+			_, err := s.applyPresident(r, identity{Player:"a"}, func(context.Context,*presidentRoom) error {
 				started <- true
 				<-release
 				return nil
@@ -124,14 +124,14 @@ func TestIndependentHigannaWrites(t *testing.T) {
 	release = nil
 }
 
-// Exercise the same private hand rendering and JSON encoding used by pushHiganna.
-func BenchmarkHigannaDelivery(b *testing.B) {
+// Exercise the same private hand rendering and JSON encoding used by pushPresident.
+func BenchmarkPresidentDelivery(b *testing.B) {
 	g := president.NewTable("host", 10, 9, 2)
 	g.Players[0].Ready = true
 	if !g.Apply(0, president.Move{Kind: "start"}) {
 		b.Fatal("could not start table")
 	}
-	r := &higRoom{Game: g, ids: make([]string, 10)}
+	r := &presidentRoom{Game: g, ids: make([]string, 10)}
 	b.ReportAllocs()
 	for b.Loop() {
 		for seat := range g.Players {

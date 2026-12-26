@@ -13,28 +13,28 @@ import (
 	"time"
 )
 
-type higRoom struct {
+type presidentRoom struct {
 	*president.Game
 	voiceID        string
 	ids            []string
 	expires, botAt time.Time
 	offlineSince   [10]time.Time
 }
-type higRooms struct {
+type presidentRooms struct {
 	sync.Mutex
 	pending map[string]chan struct{}
-	rooms  map[string]*higRoom
-	voices map[string]*higRoom
+	rooms  map[string]*presidentRoom
+	voices map[string]*presidentRoom
 }
 
-func (s *Server) higMove(r *http.Request, i identity) (result any, err error) {
+func (s *Server) presidentMove(r *http.Request, i identity) (result any, err error) {
 	start := time.Now()
-	defer func() { s.observeHiganna(start, err) }()
-	return s.applyHiganna(r, i, s.saveHiganna)
+	defer func() { s.observePresident(start, err) }()
+	return s.applyPresident(r, i, s.savePresident)
 }
 
 // Mutate a copy and publish only after the database write succeeds.
-func (s *Server) applyHiganna(r *http.Request, i identity, save func(context.Context, *higRoom) error) (result any, err error) {
+func (s *Server) applyPresident(r *http.Request, i identity, save func(context.Context, *presidentRoom) error) (result any, err error) {
 	var m struct {
 		president.Move
 		Code              string
@@ -45,7 +45,7 @@ func (s *Server) applyHiganna(r *http.Request, i identity, save func(context.Con
 	}
 	if m.Kind == "play" {
 		start := time.Now()
-		defer func() { s.higMoveMetrics.observe(start, err) }()
+		defer func() { s.presidentMoveMetrics.observe(start, err) }()
 	}
 	var name, avatar string
 	if m.Kind == "create" || m.Kind == "join" {
@@ -58,7 +58,7 @@ func (s *Server) applyHiganna(r *http.Request, i identity, save func(context.Con
 		}
 		name, avatar = user.Name, user.Avatar
 	}
-	h := &s.hig
+	h := &s.president
 	h.Lock()
 	defer h.Unlock()
 	if h.pending == nil {
@@ -76,11 +76,11 @@ func (s *Server) applyHiganna(r *http.Request, i identity, save func(context.Con
 		h.Lock()
 	}
 	if h.rooms == nil {
-		h.rooms = map[string]*higRoom{}
-		h.voices = map[string]*higRoom{}
+		h.rooms = map[string]*presidentRoom{}
+		h.voices = map[string]*presidentRoom{}
 	}
 	now := time.Now().UTC()
-	var room *higRoom
+	var room *presidentRoom
 	old := h.rooms[m.Code]
 	if m.Kind == "create" {
 		if len(h.rooms)+len(h.pending) >= 2048 {
@@ -103,7 +103,7 @@ func (s *Server) applyHiganna(r *http.Request, i identity, save func(context.Con
 		m.Code = g.Code
 		g.Players[0].Avatar = avatar
 		old = nil
-		room = &higRoom{Game: g, voiceID: uuid(), ids: []string{i.Player}, expires: now.Add(time.Hour), botAt: now}
+		room = &presidentRoom{Game: g, voiceID: uuid(), ids: []string{i.Player}, expires: now.Add(time.Hour), botAt: now}
 	} else {
 		if old == nil || !now.Before(old.expires) {
 			return nil, missing
@@ -124,7 +124,7 @@ func (s *Server) applyHiganna(r *http.Request, i identity, save func(context.Con
 		return json.RawMessage(data), err
 	}
 	if old != nil {
-		room = cloneHigRoom(old)
+		room = clonePresidentRoom(old)
 	}
 	if seat < 0 {
 		if m.Kind != "join" {
@@ -148,7 +148,7 @@ func (s *Server) applyHiganna(r *http.Request, i identity, save func(context.Con
 			if _, err := s.db.ExecContext(r.Context(), "DELETE FROM higanna_rooms WHERE room_code=?", m.Code); err != nil {
 				return nil, err
 			}
-			s.closeHigRoom(m.Code, room)
+			s.closePresidentRoom(m.Code, room)
 			return struct{}{}, nil
 		}
 		if room.Phase == "waiting" {
@@ -190,14 +190,14 @@ func (s *Server) applyHiganna(r *http.Request, i identity, save func(context.Con
 	}
 	h.rooms[m.Code] = room
 	if h.voices == nil {
-		h.voices = map[string]*higRoom{}
+		h.voices = map[string]*presidentRoom{}
 	}
 	h.voices[room.voiceID] = room
 	if m.Kind == "leave" {
 		s.hub.removeVoice(i.Player, room.voiceID)
 	}
 	if old != nil && old.Version != room.Version {
-		s.pushHiganna(room, i.Player)
+		s.pushPresident(room, i.Player)
 	}
 	if m.Kind == "leave" {
 		return struct{}{}, nil
@@ -206,7 +206,7 @@ func (s *Server) applyHiganna(r *http.Request, i identity, save func(context.Con
 	return json.RawMessage(data), err
 }
 
-func cloneHigRoom(old *higRoom) *higRoom {
+func clonePresidentRoom(old *presidentRoom) *presidentRoom {
 	r := *old
 	g := *old.Game
 	g.Players = slices.Clone(g.Players)
@@ -223,24 +223,24 @@ func cloneHigRoom(old *higRoom) *higRoom {
 	return &r
 }
 
-// Called with the Higanna lock held. Voice seats stay aligned with the game.
-func (r *higRoom) snapshot(seat int) any {
+// Called with the President lock held. Voice seats stay aligned with the game.
+func (r *presidentRoom) snapshot(seat int) any {
 	return struct {
 		president.Snapshot
 		VoiceID    string
 		VoiceSeats []string
 	}{r.Snapshot(seat), r.voiceID, r.ids}
 }
-func (s *Server) closeHigRoom(code string, r *higRoom) {
+func (s *Server) closePresidentRoom(code string, r *presidentRoom) {
 	for _, id := range r.ids {
 		if id != "" {
 			s.hub.removeVoice(id, r.voiceID)
 		}
 	}
-	delete(s.hig.voices, r.voiceID)
-	delete(s.hig.rooms, code)
+	delete(s.president.voices, r.voiceID)
+	delete(s.president.rooms, code)
 }
-func (r *higRoom) voiceView(player string, now time.Time) (RoomView, bool) {
+func (r *presidentRoom) voiceView(player string, now time.Time) (RoomView, bool) {
 	if r.Phase == "waiting" || !now.Before(r.expires) || player == "" || !slices.Contains(r.ids, player) {
 		return RoomView{}, false
 	}

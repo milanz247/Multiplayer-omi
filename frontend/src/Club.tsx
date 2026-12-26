@@ -5,7 +5,7 @@ import {api} from './api'
 import {Avatar,ErrorLine,useAction} from './ui'
 import {say as t} from './garden'
 
-const entry=z.object({ID:z.string().optional(),Name:z.string(),Games:z.number(),Wins:z.number(),Friend:z.boolean().optional(),Me:z.boolean().optional(),Avatar:z.string().optional()})
+const entry=z.object({Name:z.string(),Games:z.number(),Wins:z.number(),Me:z.boolean().optional(),Avatar:z.string().optional()})
 function Reset(){
   const [now,set]=useState(Date.now)
   useEffect(()=>{const timer=setInterval(()=>set(Date.now()),60000);return()=>clearInterval(timer)},[])

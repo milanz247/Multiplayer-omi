@@ -22,7 +22,7 @@
     },
     {
       "id": 2,
-      "title": "Higanna p95 seconds",
+      "title": "President p95 seconds",
       "type": "timeseries",
       "gridPos": {
         "x": 12,
@@ -90,7 +90,7 @@
     },
     {
       "id": 6,
-      "title": "Higanna rooms",
+      "title": "President rooms",
       "type": "timeseries",
       "gridPos": {
         "x": 12,

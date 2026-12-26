@@ -14,9 +14,9 @@ import { listenForSoundGesture } from './sound'
 import { ProfileEditor } from './profile'
 import '@fontsource-variable/dm-sans'
 import '@fontsource-variable/noto-sans-sinhala'
-import './style.css'
-import './premium.css'
-import './guest.css'
+import './styles/style.css'
+import './styles/premium.css'
+import './styles/guest.css'
 
 const motionFeatures = () => import('motion/react').then(mod => mod.domMax)
 

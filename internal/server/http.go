@@ -50,7 +50,7 @@ func (s *Server) Handler() http.Handler {
 		r.Get("/ws", s.websocket)
 		r.Group(func(r chi.Router) {
 			r.Use(s.authHTTP)
-			r.Post("/president", s.respond(s.higMove))
+			r.Post("/president", s.respond(s.presidentMove))
 			r.Post("/club", s.respond(s.club))
 			r.Post("/social", s.respond(s.social))
 			r.Post("/auth/logout", s.respond(func(r *http.Request, i identity) (any, error) { return struct{}{}, s.logout(r.Context(), i) }))

@@ -5,17 +5,16 @@ import {say as t} from './garden'
 import {useAction,ErrorLine} from './ui'
 const n=z.number()
 const schema=z.object({games:n,wins:n,streak:n,best:n,today:n,xp:n})
-export function Progress({compact=false}:{compact?:boolean}){
+export function Progress(){
  const [d,set]=useState<z.infer<typeof schema>>()
  const {run,error}=useAction()
  useEffect(()=>{
    void run(async()=>set(await api('/club',schema,{method:'POST',body:{Action:'progress'}})))
    // eslint-disable-next-line react-hooks/exhaustive-deps
  },[])
- if(!d)return compact?null:<ErrorLine error={error}/>
+ if(!d)return <ErrorLine error={error}/>
  const level=1+Math.floor(d.xp/200)
  const meter=<div className="xp"><span>{t('Level','මට්ටම')} {level}</span><small>{d.xp} XP · {d.xp%200}/200</small><progress aria-label="XP" value={d.xp%200} max={200}/></div>
- if(compact)return meter
  const stats=[[t('Matches','තරග'),d.games],[t('Wins','ජය'),d.wins],[t('Win rate','ජය %'),Math.round(100*d.wins/(d.games||1))+'%']]
  return <section className="stats-panel">
  {meter}
