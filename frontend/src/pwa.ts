@@ -10,6 +10,7 @@ export function usePwa() {
   const [update, setUpdate] = useState<ServiceWorker>()
   const [installed, setInstalled] = useState(() => matchMedia('(display-mode: standalone)').matches ||
     Boolean((navigator as Navigator & { standalone?: boolean }).standalone))
+  useOfflineAssets(installed)
   useEffect(() => {
     const life = new AbortController()
     const { signal } = life
@@ -40,4 +41,32 @@ export function usePwa() {
       update.postMessage('OMI_UPDATE')
     },
   }
+}
+
+export function downloadOffline(scope: 'practice' | 'all' = 'all') {
+  return new Promise<void>((resolve, reject) => {
+    const channel = new MessageChannel()
+    const finish = (ok: boolean) => {
+      clearTimeout(timer)
+      channel.port1.close()
+      if (ok) resolve()
+      else reject(new Error('Offline download unavailable'))
+    }
+    const timer = setTimeout(() => finish(false), 90000)
+    channel.port1.onmessage = event => finish(event.data === true)
+    void navigator.serviceWorker.ready.then(reg => {
+      if (!reg.active) return finish(false)
+      reg.active.postMessage(scope === 'practice' ? 'OMI_PRACTICE' : 'OMI_OFFLINE', [channel.port2])
+    }).catch(() => finish(false))
+  })
+}
+
+export function useOfflineAssets(enabled: boolean, scope: 'practice' | 'all' = 'all') {
+  useEffect(() => {
+    if (!enabled || !import.meta.env.PROD || !('serviceWorker' in navigator)) return
+    const prepare = () => { void downloadOffline(scope).catch(() => undefined) }
+    if (navigator.onLine) prepare()
+    window.addEventListener('online', prepare)
+    return () => window.removeEventListener('online', prepare)
+  }, [enabled, scope])
 }

@@ -1,3 +1,4 @@
+import {useOfflineAssets} from './pwa'
 import {playSound} from './sound'
 import {saved,save} from './offline'
 import {HigannaHand} from './HigannaHand'
@@ -38,9 +39,12 @@ declare global {
 }
 let engine:Promise<void>|undefined
 async function load(){
-  await import('./generated/wasm_exec.js')
+  const [response]=await Promise.all([fetch(wasm),import('./generated/wasm_exec.js')])
+  if(!response.ok)throw new Error('Offline engine unavailable')
   const go=new window.Go()
-  const mod=await WebAssembly.instantiate(await (await fetch(wasm)).arrayBuffer(),go.importObject)
+  const mod=typeof WebAssembly.instantiateStreaming==='function' && response.headers.get('content-type')?.split(';')[0]==='application/wasm'
+    ?await WebAssembly.instantiateStreaming(response,go.importObject)
+    :await WebAssembly.instantiate(await response.arrayBuffer(),go.importObject)
   void go.run(mod.instance)
 }
 const ranks='3 4 5 6 7 8 9 10 J Q K A 2'.split(' ')
@@ -124,6 +128,7 @@ export function Higanna({name,close,initialJoin=false}:{initialJoin?:boolean;nam
   const [mode,setMode]=useState(()=>initialJoin||name&&sessionStorage.getItem("higanna-room")?1:0)
   const [code,setCode]=useState(()=>sessionStorage.getItem('higanna-room')??'')
   const [game,setGame]=useState<Game>()
+  useOfflineAssets(mode===0 && (screen==="create" || !!game))
   const [selected,select]=useState<number[]>([])
   const [busy,setBusy]=useState(false)
   const [options,setOptions]=useState<number[][]>([])
