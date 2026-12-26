@@ -1,5 +1,5 @@
 import {createPortal} from 'react-dom'
-import {SlidersHorizontal, Shield, CircleHelp, Info, Accessibility, Download, RotateCcw} from 'lucide-react'
+import {SlidersHorizontal, Shield, CircleHelp, Info, Accessibility, Download} from 'lucide-react'
 import {downloadOffline} from './pwa'
 import {BookOpen, Bot, Plus, Trophy, Settings as Gear, ArrowLeft, ChevronRight, Play, KeyRound} from 'lucide-react'
 import {Progress} from './Progress'
