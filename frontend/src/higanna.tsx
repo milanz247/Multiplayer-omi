@@ -337,7 +337,7 @@ export function Higanna({name,close,initialJoin=false}:{initialJoin?:boolean;nam
     {restoring?<p role="status">{t('Restoring your table…','මේසය නැවත ලබා ගනිමින්…')}</p>:!g?<section className="hg-setup">
       {screen==='menu'?<div className="hg-menu">
         {!!checkpoint&&<button disabled={busy} onClick={()=>act('restore')}><Play/><span>{t('Resume offline match','නැවත තරගයට')}<small>{t('On this device','මේ උපාංගයේ')}</small></span></button>}
-        <button onClick={()=>{setMode(name?1:0);setScreen('create')}}>
+        <button onClick={()=>{setMode(name&&online?1:0);setScreen('create')}}>
           <Plus/><span>{t('New match','අලුත් තරගයක්')}<small>{t('Online, mixed or offline','ඔන්ලයින්, මිශ්‍ර හෝ තනිව')}</small></span>
         </button>
         <button onClick={()=>{setMode(1);setScreen('join')}}>

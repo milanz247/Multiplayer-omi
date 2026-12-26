@@ -34,6 +34,7 @@ test('mobile shell defers the engine and explicit download survives an offline r
   await expect(page.getByRole('button',{name:'Omi',exact:true})).toBeVisible()
   await page.getByRole('button',{name:/Higanna/}).click()
   await page.getByRole('button',{name:/^New match/}).click()
+  await expect(page.locator('.hg-modes button').first()).toHaveAttribute('aria-pressed','true')
   await page.getByRole('combobox',{name:'Players',exact:true}).selectOption('3')
   await page.getByText('Play with bots').click()
   await expect(page.locator('.hg-hand button')).toHaveCount(18,{timeout:12000})
