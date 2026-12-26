@@ -1,4 +1,4 @@
-import { Palette, Gamepad2, ArrowLeft, ChevronRight, CircleQuestionMark, Download, Info, Menu, Mic, MicOff, PhoneOff, Play, Plus, Settings as Gear, User, UsersRound, Volume2, VolumeX } from 'lucide-react'
+import { Palette, Gamepad2, ArrowLeft, Menu, Mic, MicOff, PhoneOff, Settings as Gear, User, UsersRound, Volume2, VolumeX } from 'lucide-react'
 import { HapticSettings } from './gameplay-ux'
 import { Portrait, Appearance, say } from './garden'
 import { DeckSettings } from './deck'
@@ -11,8 +11,8 @@ import { availableCues, playSound, setSound, unlockSound, useSoundPreferences } 
 
 export { Card, cardName, suits } from './deck'
 
-export function Mark({ alone = false }: { alone?: boolean }) {
-  return <span className="wordmark"><img className="home-icon" src="/icons/omi-192.png" alt="" />{!alone && 'OMI'}</span>
+export function Mark() {
+  return <span className="wordmark"><img className="home-icon" src="/icons/omi-192.png" alt="" />OMI</span>
 }
 function PlayerPhoto({id,name}:{id:string;name:string}){
   const [src,show]=useState('')
@@ -91,15 +91,10 @@ export function NameForm({ action, initial = '', label }: { initial?: string; la
     <small>{say('Play online as a guest. This browser remembers you until you sign out or your session expires.','අමුත්තෙකු ලෙස ඔන්ලයින් සෙල්ලම් කරන්න. ඉවත් වන තුරු හෝ සැසිය අවසන් වන තුරු මෙහි ඔබව මතක තබා ගනී.')}</small>
   </form>
 }
-export function SeatFrame({ children, seat, className = '' }: { children: ReactNode; seat: number; className?: string }) {
-  return <m.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
-    transition={{ duration: 0.23 }} className={className} data-seat={seat}>{children}</m.div>
-}
-
 const icons = {
   sound: Volume2, mute: VolumeX, settings: Gear, menu: Menu, back: ArrowLeft,
-  plus: Plus, users: UsersRound, chevron: ChevronRight, play: Play, help: CircleQuestionMark,
-  info: Info, user: User, mic: Mic, 'mic-off': MicOff, 'phone-off': PhoneOff, download: Download,
+  users: UsersRound,
+  user: User, mic: Mic, 'mic-off': MicOff, 'phone-off': PhoneOff,
 }
 export function Icon({ name }: { name: keyof typeof icons }) {
   const Glyph = icons[name]

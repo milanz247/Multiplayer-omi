@@ -75,13 +75,13 @@ func (l *limiters) allow(key string, r rate.Limit, burst int) bool {
 }
 
 type Server struct {
-	hig                    higRooms
+	president                    presidentRooms
 	quick                  sync.Mutex
-	higMetrics             higannaMetrics
-	higMoveMetrics         higannaMetrics
-	actionLatency          higannaMetrics
-	roomLatency            higannaMetrics
-	botLag                 higannaMetrics
+	presidentMetrics             latencyHistogram
+	presidentMoveMetrics         latencyHistogram
+	actionLatency          latencyHistogram
+	roomLatency            latencyHistogram
+	botLag                 latencyHistogram
 	cfg                    config.Config
 	db                     *sql.DB
 	log                    *slog.Logger
@@ -193,7 +193,7 @@ func (s *Server) operational(w http.ResponseWriter, r *http.Request) {
 	stats := s.db.Stats()
 	fmt.Fprintf(w, "omi_db_idle %d\nomi_db_open %d\nomi_db_max %d\n", stats.Idle, stats.OpenConnections, stats.MaxOpenConnections)
 	fmt.Fprintf(w, "omi_db_in_use %d\nomi_db_wait_total %d\nomi_db_wait_seconds_total %f\n", stats.InUse, stats.WaitCount, stats.WaitDuration.Seconds())
-	s.writeHigannaMetrics(w)
+	s.writePresidentMetrics(w)
 }
 
 func writeLog(log *slog.Logger, request, method string, start time.Time) {

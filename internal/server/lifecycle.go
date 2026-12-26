@@ -155,7 +155,7 @@ func (s *Server) expireDue(r *room, now time.Time) []game.Event {
 // Recover invalidates persisted socket ownership before the listener opens.
 // Existing absolute deadlines survive a restart, including paused matches.
 func (s *Server) Recover(ctx context.Context) error {
-	if err := s.recoverHiganna(ctx); err != nil {
+	if err := s.recoverPresident(ctx); err != nil {
 		return err
 	}
 	for {
@@ -216,11 +216,11 @@ func (s *Server) Run(ctx context.Context) {
 		case <-ticker.C:
 			s.sweep(ctx)
 		case <-presence.C:
-			s.checkHigannaPresence(ctx, time.Now())
+			s.checkPresidentPresence(ctx, time.Now())
 		case <-maintenance.C:
 			s.prune(ctx)
-			if err := s.pruneHiganna(ctx); err != nil {
-				s.report("higanna_prune", err)
+			if err := s.prunePresident(ctx); err != nil {
+				s.report("president_prune", err)
 			}
 			s.reconcile(ctx)
 		}

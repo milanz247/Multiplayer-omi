@@ -103,14 +103,14 @@ func (s *Server) voiceCommand(ctx context.Context, p *peer, req wsRequest) {
 	if !s.limits.allow("voice:"+p.identity.Player, 4, 12) {fail("voice_rate_limited");return}
 	// Keep the relevant membership lock through delivery so a leave cannot race a join.
 	var room RoomView
-	s.hig.Lock()
-	if r := s.hig.voices[req.Room]; r != nil {
-		defer s.hig.Unlock()
+	s.president.Lock()
+	if r := s.president.voices[req.Room]; r != nil {
+		defer s.president.Unlock()
 		var ok bool
 		room, ok = r.voiceView(p.identity.Player, time.Now())
 		if !ok {fail("voice_room_unavailable");return}
 	} else {
-		s.hig.Unlock()
+		s.president.Unlock()
 		unlock := s.roomLocks.lock(req.Room)
 		defer unlock()
 		var err error

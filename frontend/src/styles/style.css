@@ -34,7 +34,6 @@ h2 { font-size: 1.63rem; }
 .header-inner { min-height: 58px; display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
 .logo-button, .settings-button { border: 0; background: transparent; color: inherit; min-height: 44px; }
 .wordmark { display: inline-flex; align-items: center; gap: .47rem; font: bold 1.26rem Georgia, serif; letter-spacing: .12em; }
-.brand-icon { display: grid; place-items: center; width: 31px; height: 31px; border-radius: 7px; color: #f3d7a0; border: 1px solid #73654a; background: #243e2e; letter-spacing: 0; }
 .header-actions, .inline-actions, .settings-links { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; }
 .settings-button { display: inline-flex; align-items: center; gap: .22rem; padding-inline: .22rem; }
 .settings-button .ui-icon { width: 16px; height: 16px; color: var(--muted); }
@@ -79,24 +78,9 @@ dialog::backdrop { background: #09130ec9; }
 .connection-banner button, .update-banner button { min-height: 28px; }
 .splash { min-height: 100svh; display: grid; place-items: center; }
 .splash-content { display: grid; justify-items: center; gap: 1rem; }
-.splash-cards { display: flex; --card-w: 58px; }
-.splash-cards .card:first-child { transform: rotate(-12deg) translateX(8px); }
-.splash-cards .card:last-child { transform: rotate(10deg) translateX(-8px); }
-
-.home { width: min(calc(100% - 2rem), 505px); padding-block: clamp(1.5rem, 8vh, 5.5rem); }
-.home-panel { padding: clamp(1rem, 5.5vw, 1.8rem); background: var(--surface); border: 1px solid #53684f; border-radius: 14px; box-shadow: 0 14px 36px #070e0a55; }
-.home-heading { display: grid; grid-template-columns: 1fr 111px; align-items: center; gap: .55rem; min-height: 105px; margin-bottom: .75rem; }
 .home-player { display: flex; align-items: center; gap: .48rem; margin-top: .64rem; min-width: 0; }
 .home-player strong { overflow-wrap: anywhere; font-size: .95rem; }
 .home-player .avatar { width: 31px; height: 31px; }
-.menu-deck { --card-w: 49px; height: 90px; position: relative; }
-.menu-deck .card { position: absolute; top: 7px; left: 27px; }
-.menu-deck .card:nth-child(1) { transform: translate(-21px, 10px) rotate(-14deg); }
-.menu-deck .card:nth-child(2) { transform: translate(7px, 6px) rotate(15deg); }
-.menu-deck .card:nth-child(3) { transform: rotate(-5deg); }
-.invite-note { color: #e8c997; margin-bottom: .66rem; }
-.home-actions { display: grid; gap: .53rem; }
-.action-row { display: grid; grid-template-columns: 1fr 1fr; gap: .55rem; }
 .home-signin .form { padding-top: .5rem; border-top: 1px solid #4a5f4b; }
 
 .lobby { max-width: 720px; padding: clamp(1rem, 4vh, 2.35rem) 0; }
@@ -134,13 +118,6 @@ dialog::backdrop { background: #09130ec9; }
 .suit-red, .trump-label .suit-red { color: #ffc6b7; }
 .game-right { display: flex; gap: .3rem; justify-content: flex-end; }
 .scoreboard { display: grid; grid-template-columns: repeat(2, minmax(52px, 1fr)); min-width: 126px; justify-items: stretch; align-items: center; padding: .27rem .3rem .13rem; border: 1px solid #495d4e; border-radius: 9px; background: #182e22; font-variant-numeric: tabular-nums; }
-.score-side { display: grid; grid-template-columns: auto auto; justify-content: center; justify-items: center; column-gap: .34rem; line-height: 1; }
-.score-side + .score-side { border-left: 1px solid #4e6453; }
-.team-score-label { font: 650 .76rem/1.3 system-ui, sans-serif; align-self: center; color: #e8d4aa; }
-.team-1 .team-score-label { color: #b9d3af; }
-.score-number { min-width: 1.8ch; display: grid; position: relative; }
-.score-number strong { text-align: center; color: var(--ivory); font: 1.48rem/.93 Georgia, serif; }
-.score-side small { grid-column: 1 / -1; color: var(--muted); font-size: .71rem; margin-top: .12rem; line-height: 1; }
 .score-target { grid-column: 1 / -1; justify-self: center; color: var(--gold); font-size: .66rem; margin-top: .24rem; }
 .felt-table { border-width: 5px; border-radius: clamp(52px, 13vw, 110px); isolation: isolate; min-height: 0; container-type: size; }
 .felt-ring { position: absolute; inset: 6px; border: 1px solid #86a1804d; border-radius: inherit; pointer-events: none; }
@@ -168,21 +145,10 @@ dialog::backdrop { background: #09130ec9; }
 
 .card { --card-radius: 6px; width: var(--card-w, 70px); aspect-ratio: var(--card-ratio); display: inline-flex; flex: none; position: relative; overflow: hidden; isolation: isolate; border-radius: var(--card-radius); box-shadow: 0 1px 2px #12121172, 0 4px 9px #131a1550; }
 .card-face { color: #1b211c; background: #f6edd9; border: 1px solid #e1d4bd; }
-.card-face.card-red { color: var(--red); }
-.card-corner { display: grid; justify-items: center; position: absolute; top: 5%; left: 6%; font: 700 calc(var(--card-w, 70px) * .245)/.87 Georgia, serif; z-index: 1; }
-.card-corner small { font: .83em/.94 Georgia, serif; }
-.card-opposite { inset: auto 6% 5% auto; transform: rotate(180deg); }
-.card-field { position: absolute; inset: 13% 17%; text-align: center; }
-.pip { position: absolute; font: calc(var(--card-w, 70px) * .25)/1 Georgia, serif; translate: -50% -50%; }
-.pip-inverted { rotate: 180deg; }
-.ace-emblem { position: absolute; inset: 0; display: grid; place-items: center; font: calc(var(--card-w, 70px) * .52)/1 Georgia, serif; }
-.court-art { display: block; width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; }
 .card-back { display: grid; place-items: center; background: #183932; border: 1px solid #d8bc8b; color: #f2d5a0; }
 .card-back::before { content: ""; position: absolute; inset: 8%; border: 1px solid #bda170; border-radius: 3px; background:
   repeating-linear-gradient(45deg, transparent 0 4px, #c2ac771f 4px 5px),
   repeating-linear-gradient(-45deg, transparent 0 4px, #c2ac771f 4px 5px); }
-.back-stamp { position: relative; display: grid; place-items: center; width: 43%; aspect-ratio: 1; rotate: 45deg; border: 1px solid #d5bb84; background: #23463b; }
-.back-stamp span { rotate: -45deg; font: calc(var(--card-w, 70px) * .31)/1 Georgia, serif; }
 .trick { --card-w: clamp(39px, 7cqw, 65px); --reach-x: 26cqw; --reach-y: 24cqh; position: absolute; top: 54%; left: 50%; translate: -50% -50%; width: calc(var(--card-w) * 3.08); height: calc(var(--card-w) * 3.02); pointer-events: none; }
 .trick-card { position: absolute; display: grid; }
 .trick-card > div { display: grid; }
@@ -230,7 +196,6 @@ dialog::backdrop { background: #09130ec9; }
 .hand-button .card { pointer-events:none; rotate:var(--angle,0deg); translate:0 var(--fan-y,0px); transition:translate .15s cubic-bezier(.21,.67,.3,1),rotate .15s ease; }
 .hand-button:disabled { opacity: 1; }
 .hand-button.legal .card { outline: 2px solid #f2d58d; outline-offset: -2px; box-shadow: 0 2px 7px #11201683; }
-.hand-button.legal .card-corner { font-weight: 800; }
 @media (hover:hover) and (pointer:fine) {
   /* Keep the pointer target stationary on overlapping, fanned cards. */
   .hand-button.legal:hover .card { outline:2px solid var(--lime); outline-offset:-2px }
@@ -243,7 +208,6 @@ dialog::backdrop { background: #09130ec9; }
 .result-mark { --card-w: 55px; rotate: -8deg; }
 .result-winner { color: var(--gold); font-size: .9rem; font-weight: 680; }
 .result-page .scoreboard { padding: .48rem .62rem; gap: .16rem; min-width: 200px; }
-.result-page .score-side { grid-template-columns: 1fr; row-gap: .2rem; }
 .result-page .inline-actions { justify-content: center; }
 .rematch-status { color: var(--muted); font-size: .88rem; }
 .history-page, .loading { padding-block: 1.1rem; }
@@ -296,8 +260,6 @@ dialog::backdrop { background: #09130ec9; }
   .game-info { font-size: .73rem; }
   .game-right .icon-button { width: 40px; min-height: 40px; }
   .scoreboard { padding-top: .18rem; padding-bottom: .1rem; }
-  .score-number strong { font-size: 1.27rem; }
-  .score-side small { font-size: .64rem; }
   .score-target { margin-top: .14rem; }
   .felt-table { border-width: 4px; border-radius: 65px; }
   .felt-ring { inset: 4px; }
@@ -339,24 +301,11 @@ dialog::backdrop { background: #09130ec9; }
 .site-header { background:#061e1c66; border-color:#fff1c81c }
 .language-switch { min-height:40px; padding:0 12px; border:1px solid #c8ddc645; border-radius:24px; color:var(--ivory); font-size:.86rem }
 .language-switch:hover { background:#ffffff10 }
-.home { width:min(92%,420px); padding-block:clamp(25px,9dvh,110px) 30px }
-.home-panel { padding:0 8px; background:none; border:0; box-shadow:none }
-.home-heading { display:flex; flex-direction:column-reverse; text-align:center; gap:18px; margin-bottom:26px }
-.home-heading h1 { font-size:clamp(2.15rem,7vw,3.45rem); text-wrap:balance }
 .home-player { justify-content:center }
-.menu-deck { --card-w:clamp(75px,13dvh,115px); width:calc(2.6 * var(--card-w)); height:calc(1.8 * var(--card-w)); filter:drop-shadow(0 14px 14px #001a1566) }
-.menu-deck .card { left:calc(50% - var(--card-w) / 2); top:4%; transform-origin:center 92%; border-radius:9%; box-shadow:0 3px 13px #04120f55 }
-.menu-deck .card:nth-child(1) { transform:translate(-43%,10%) rotate(-23deg) }
-.menu-deck .card:nth-child(2) { transform:translate(43%,10%) rotate(23deg) }
-.menu-deck .card:nth-child(3) { transform:rotate(-3deg) }
 .home-signin .form { border:0; padding:0; gap:14px }
-.home .field input { background:#051f1c99; border:1px solid #bad4bd59; font-size:16px; min-height:52px; border-radius:14px }
 .button { border-radius:13px; min-height:46px; transition:transform .15s,background .18s }
 .button:active:not(:disabled) { transform:scale(.974) }
 .button.primary { color:#29200e; background:linear-gradient(#ffe2a2,#e8b864); border:1px solid #ffdf9c; box-shadow:0 3px 9px #031b1738 }
-.home .button { min-height:54px; font-size:1.05rem }
-.home .button.secondary { background:#ffffff08; border-color:#bfdbc670 }
-.home .action-row { grid-template-columns:1fr; gap:12px }
 .lobby-board,.felt-table { background:radial-gradient(ellipse at 50% 43%,#27815f,#12684f 48%,#094a3b 87%); border-color:#694831; box-shadow:0 0 0 1px #d5ab69,inset 0 0 0 1px #efca80aa,inset 0 0 36px #001d1abd,0 9px 24px #00100e66 }
 .felt-ring { inset:9px; border-color:#ffe7a736 }
 .felt-ring::after { content:""; position:absolute; top:50%; left:50%; translate:-50% -50%; width:min(32cqw,39cqh); aspect-ratio:1; border-radius:50%; opacity:.11; background:repeating-conic-gradient(from 15deg,#fff3bb 0 1deg,transparent 1deg 15deg); mask:radial-gradient(circle,transparent 38%,black 39% 56%,transparent 57% 60%,black 61% 62%,transparent 63%) }
@@ -393,38 +342,27 @@ dialog::backdrop { background: #09130ec9; }
  .hand-label { margin-bottom:8px }
 }
 @media(max-height:525px) and (orientation:landscape) {
- .menu-deck { --card-w:52px }
- .home { padding-block:10px }
- .home-heading { flex-direction:row; justify-content:space-around; margin-bottom:8px }
- .home-heading h1 { font-size:1.65rem }
- .home .action-row { grid-template-columns:1fr 1fr }
  .trump-picker { padding:4px; gap:3px }
  .trump-picker button { min-height:44px }
  .hand-label { margin:0; font-size:.76rem }
  .hand { --step:min(calc((100cqw - var(--card-w) - 8px)/7),calc(var(--card-w)*.84)) }
 }
 @media(prefers-reduced-motion:no-preference){
- .menu-deck .card { animation:open-fan .54s cubic-bezier(.2,.72,.25,1) both }
- .menu-deck .card:nth-child(2) { animation-delay:.07s }
  @keyframes open-fan { from { transform:translateY(20px) rotate(0); opacity:0 } }
 }
 
 /* Nelum table */
 :root { --shade:#092e22; --bloom:#467a34; --lime:#d4fa88; --petals:.19; --base:var(--shade); --surface:color-mix(in srgb,var(--shade),white 7%); --gold:var(--lime); --muted:#e2e9de; --deep:var(--shade); font-family:"Avenir Next", "Noto Sans Sinhala", system-ui, sans-serif }
 .app { position:relative; isolation:isolate; background:radial-gradient(ellipse at 58% 42%,var(--bloom),var(--shade) 82%); }
-.app::before,.theme-row::before { content:""; position:absolute; inset:0; pointer-events:none; background:url('./lotus.svg') 90% 42% / min(130vw,92vh) auto no-repeat; opacity:var(--petals); z-index:-1 }
+.app::before { content:""; position:absolute; inset:0; pointer-events:none; background:url('../assets/lotus.svg') 90% 42% / min(130vw,92vh) auto no-repeat; opacity:var(--petals); z-index:-1 }
 .app::before { background-position:calc(50% + min(35vw,310px)) 45%; mask-image:linear-gradient(160deg,#0008,#000 62%,#0005) }
 .app .site-header { border:none; background:none }
 .app :is(h1,h2,.button,.score-number strong,.trump-picker strong,.person-copy strong) { font-family:"Avenir Next", "Trebuchet MS","Noto Sans Sinhala",system-ui,sans-serif; font-weight:800; letter-spacing:-.02em }
 .app :is(.button,.icon-button,.language-switch,.board-tool,.theme-row button,.partner-cycle button) { border-radius:99px; background:linear-gradient(#ffffff14,transparent 57%),color-mix(in srgb,var(--shade),black 32%); color:#fff; border:1px solid #ffffff75; box-shadow:inset 0 1px 0 #ffffff40,0 4px 10px #0002 }
 .app .button.primary,.app .button.primary:hover:not(:disabled) { background:linear-gradient(#ffffff55,transparent),color-mix(in srgb,var(--lime),white 28%); color:#102118; border-color:#ffffff8a }
-.app .text-button,.app .hand-label,.app .team-score-label,.app .trump-label strong { color:color-mix(in srgb,var(--lime),white 35%) }
+.app .text-button,.app .hand-label,.app .trump-label strong { color:color-mix(in srgb,var(--lime),white 35%) }
 .app dialog { background:linear-gradient(140deg,var(--surface),var(--shade)); color:#fff; max-height:88dvh; overflow:auto; border:1px solid #fff4; border-radius:24px }
 .app dialog::backdrop { background:#02160fcc; backdrop-filter:blur(5px) }
-.home { max-width:375px; padding-top:clamp(18px,7dvh,84px) }
-.home-heading h1 { font-size:clamp(36px,6.5dvh,62px); text-shadow:0 4px 0 #00180877 }
-.garden-links { display:grid; grid-template-columns:repeat(3,1fr); gap:7px; margin-top:14px }
-.garden-links .button { font-size:.86rem; padding-inline:5px; min-height:44px }
 .avatar { overflow:hidden; flex-shrink:0 }
 .app .avatar svg { display:block; width:100%; height:100% }
 .app .home-player .avatar { width:43px; height:43px }
@@ -432,13 +370,9 @@ dialog::backdrop { background: #09130ec9; }
 .appearance legend { margin-bottom:9px }
 .appearance label { display:flex; align-items:center; gap:7px; font-size:.9rem }
 .appearance input { width:24px; height:24px; accent-color:var(--lime) }
-.theme-row,.partner-cycle,.stars,.swatches { display:flex; align-items:center; justify-content:center; gap:12px; grid-column:1/-1 }
-.theme-row { position:relative; isolation:isolate; padding:16px 10px; border-radius:16px; justify-content:space-between; background:radial-gradient(ellipse,var(--bloom),var(--shade)); border:1px solid #fff3 }
-.theme-row::before { background-size:165px; background-position:50% }
-.theme-row button,.stars button,.swatches button,.board-tool { width:44px; height:44px; display:grid; place-items:center; font-size:26px; line-height:1 }
+.partner-cycle,.stars { display:flex; align-items:center; justify-content:center; gap:12px; grid-column:1/-1 }
+.stars button,.board-tool { width:44px; height:44px; display:grid; place-items:center; font-size:26px; line-height:1 }
 .stars { gap:3px; color:#ffdf91 }
-.swatches button { border-radius:50%; border:2px solid #ffffff55 }
-.swatches button[aria-pressed=true] { outline:2px solid #fff; outline-offset:2px }
 .partner-cycle { margin:12px auto }
 .partner-cycle strong { order:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .partner-cycle button:nth-child(2) { order:2 }
@@ -450,7 +384,6 @@ dialog::backdrop { background: #09130ec9; }
 .has-game .game-page { max-height:930px; gap:5px }
 .game-page .scoreboard,.game-page .table-person,.game-page .trump-picker,.game-page .table-message { background:color-mix(in srgb,var(--shade) 73%,transparent); border-color:#ffffff3b; box-shadow:0 4px 14px #0002 }
 .game-page .scoreboard { border-radius:16px; min-width:130px }
-.game-page .team-score-label { font-size:.8rem }
 .game-page .is-turn .table-person { outline-color:var(--lime); background:var(--shade) }
 .table-seat .table-person .avatar { width:44px; height:44px; border:0; background:#ffffff1a }
 .seat-bottom .table-person .avatar { width:32px; height:32px }
@@ -521,16 +454,6 @@ dialog::backdrop { background: #09130ec9; }
 :root[data-deck-face="ivory"] { --deck-paper: #f8efd9; --deck-ink: #29231c; --deck-red: #a4262e; }
 :root[data-deck-face="contrast"] { --deck-paper: #fff; --deck-ink: #000; --deck-red: #a90020; }
 .card-face { background: var(--deck-paper); border-color: #c8c5bc; color: var(--deck-ink); }
-.card-face.card-red { color: var(--deck-red); }
-.card-corner { font-size: calc(var(--card-w,70px) * .245); line-height: .91; }
-.card-corner small { display:grid; place-items:center; width: .83em; height: .83em; margin-top: 1px; }
-.card-corner small svg { display:block; }
-.card-field { inset: 12% 19%; }
-.pip { display:block; width: calc(var(--card-w,70px) * .215); aspect-ratio:1; }
-.ace-emblem { display:grid; place-items:center; }
-.ace-emblem svg { width: 72%; height: auto; }
-.court-field { inset: 9% 17%; }
-.court-art { display:block; width:100%; height:100%; mix-blend-mode:normal; }
 .card-back { display:block; color:var(--deck-back-color); background:#fffdf6; border:1px solid #cbc8be; }
 .card-back::before { content:none; }
 .deck-back-art { display:block; width:100%; height:100%; }
@@ -557,16 +480,9 @@ dialog::backdrop { background: #09130ec9; }
 .classic-back { display:none;position:absolute;inset:0; }
 :root[data-deck-pattern="classic-red"] .classic-back-red,:root[data-deck-pattern="classic-blue"] .classic-back-blue { display:block }
 :root[data-deck-pattern="classic-red"] .deck-back-art,:root[data-deck-pattern="classic-blue"] .deck-back-art { visibility:hidden }
-.home { width:min(calc(100% - 2 * var(--page-gutter)),420px);padding-block:clamp(14px,4dvh,48px) 24px; }
-.home-panel { padding:0;display:grid;gap:14px; }
-.home-heading { margin:0;gap:12px; }
-.home-actions,.home .action-row { gap:10px; }
-.home .practice-entry { background:color-mix(in srgb,var(--shade),white 10%);border:1px solid #ffffff75; }
-.garden-links { margin-top:0;gap:8px; }
 .app dialog { width:min(calc(100% - 24px), 480px); max-height:calc(100dvh - 32px); }
 .dialog-inner { padding:clamp(14px,4vw,22px);gap:16px;min-width:0; }
 .dialog-inner fieldset { min-width:0; }
-.dialog-inner .swatches { gap:10px;flex-wrap:wrap; }
 .deck-colors { gap:8px; }
 .has-game .game-page { width:min(calc(100% - 2 * var(--page-gutter)),960px); max-height:100%;margin:0 auto; padding:var(--layout-gap) 0;gap:var(--layout-gap);grid-template-rows:auto minmax(0,1fr) auto; }
 .game-top { gap:8px;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); }
@@ -638,36 +554,20 @@ dialog::backdrop { background: #09130ec9; }
 /* Launch and Home */
 .splash { min-height:100dvh;background:radial-gradient(ellipse at 50% 40%,#16654e,#072e25 66%);color:#fff5da }
 .splash-content { gap:8px }
-.intro-art { width:min(54vw,32dvh,224px);filter:drop-shadow(0 12px 14px #001e1b66) }
-.intro-leaf { transform-origin:120px 172px;animation:arrive .6s cubic-bezier(.18,.8,.3,1) both }
 .splash-content strong { font:700 42px Georgia,serif;letter-spacing:.18em;padding-left:.18em }
 .intro-line { width:92px;height:3px;background:#ffe4a029;border-radius:4px;overflow:hidden }
 .intro-line::before { content:"";display:block;height:100%;background:#f4c372;animation:load-deck 1.1s infinite ease-in-out }
 @keyframes arrive { from{opacity:0;transform:translateY(38px) rotate(-16deg) scale(.74)} to{opacity:1;transform:none} }
 @keyframes load-deck { from{transform:translateX(-100%)} to{transform:translateX(100%)} }
-@media(prefers-reduced-motion:reduce){.intro-leaf,.intro-line::before {animation:none}}
+@media(prefers-reduced-motion:reduce){.intro-line::before {animation:none}}
 .app .logo-button {display:inline-flex;align-items:center;gap:8px;font-weight:700;white-space:nowrap}
-.home-icon,.phone-install img {border-radius:23%;box-shadow:0 2px 6px #0003}
+.home-icon {border-radius:23%;box-shadow:0 2px 6px #0003}
 .home-icon {width:34px;height:34px}
 .app .header-inner {padding-block:8px;min-height:60px}
-.app .home {width:min(420px,calc(100% - 36px));padding-block:clamp(10px,3dvh,32px) 24px}
-.home-panel {gap:12px}
-.home-heading {gap:6px;margin-bottom:8px}
-.home-heading h1 {font-size:clamp(32px,5.6dvh,50px);letter-spacing:-.035em;text-shadow:0 2px 7px #00180844}
-.home .menu-deck {--card-w:clamp(64px,12dvh,105px)}
-.app .home .button {border-radius:16px;min-height:50px}
-.app .garden-links .button {background:transparent;box-shadow:none;border:0;min-height:44px;color:var(--muted)}
-.garden-links {border-top:1px solid #ffffff20;padding-top:6px}
-.phone-install {display:flex;align-items:center;text-align:left;gap:12px;padding:11px 14px;border-radius:16px;background:#00191038;border:1px solid #fff3;font-weight:700;line-height:1.45}
-.phone-install span {flex:1}
-.phone-install small {display:block;color:var(--muted);font-weight:400}
-.phone-install svg {color:var(--lime)}
-.phone-install:hover,.app .garden-links .button:hover {background:#ffffff14}
 .app .dialog-inner,.app .practice-setup {gap:14px}
 .app .dialog-inner fieldset + fieldset {border-top:1px solid #ffffff26;padding-top:12px}
 .app .lobby-actions {gap:10px;margin-top:16px}
 @media(max-width:380px){.app .header-inner{width:calc(100% - 16px);gap:4px}.app .logo-button{font-size:.8rem;gap:4px}.home-icon{width:28px;height:28px}.header-actions{justify-content:flex-end}}
-@media(max-height:540px) and (orientation:landscape){.home .menu-deck{--card-w:52px}.home-heading h1{font-size:26px}.app .home{padding-block:6px 18px}}
 
 /* Reserve both side rails and keep all four corner indices clear. */
 .game-page .trick {
@@ -768,25 +668,9 @@ dialog::backdrop { background: #09130ec9; }
 @media(prefers-reduced-motion:reduce) {.step-share svg {animation:none}}
 
 /* A focused home menu and a clear four-seat room setup. */
-.home-heading h1 {display:flex;align-items:baseline;gap:.34em;justify-content:center;font-size:clamp(2.1rem,6dvh,3.1rem);letter-spacing:.045em}
-.home-heading h1 span {font-size:.46em;letter-spacing:0;color:var(--lime);font-weight:650}
-.home-subtitle {font-size:.84rem;color:var(--muted);margin:3px 0 0}
-.home .home-player {margin-top:9px;gap:7px}
 .app .home-player .avatar {width:28px;height:28px}
-.home-online-menu {display:grid;gap:9px}
-.app .home .menu-action {display:grid;grid-template-columns:25px minmax(0,1fr) 20px;align-items:center;min-height:56px;gap:10px;text-align:start;padding:9px 14px;border-radius:14px}
-.menu-action > span {display:grid;gap:2px;line-height:1.3}
-.menu-action small {font-size:.74rem;font-weight:500;opacity:.86;line-height:1.25}
-.menu-action .ui-icon:last-child {width:17px;height:17px;justify-self:end}
-.app .garden-links .button {display:flex;flex-direction:column;gap:4px;font-size:.74rem;padding:5px 1px}
-.garden-links .ui-icon {width:20px;height:20px}
 .app .room-setup-form {gap:16px}
 .room-mode {display:grid;gap:12px;border:1px solid #ffffff3a;border-radius:15px;padding:12px;background:color-mix(in srgb,var(--shade),white 8%)}
-.room-mode-heading {display:flex;align-items:center;gap:10px}
-.room-mode-heading > div {display:grid;gap:3px;flex:1}
-.room-mode-heading strong {font-size:1rem}
-.room-mode-heading small {font-size:.76rem;color:var(--muted)}
-.room-mode-check {border-radius:50%;width:23px;height:23px;display:grid;place-items:center;background:var(--lime);color:#163323;font-size:.84rem;font-weight:800}
 .room-teams {display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .room-team {display:grid;justify-items:center;gap:6px;padding:8px;background:#0002;border-radius:9px;font-size:.76rem;color:var(--muted)}
 .room-team > div {display:flex;gap:6px}
@@ -794,11 +678,6 @@ dialog::backdrop { background: #09130ec9; }
 .room-team:nth-child(2) > div > span {background:#f4bf902b;color:#f3c79b}
 .room-team .ui-icon {width:19px;height:19px}
 .room-setup-form .segments > button {min-height:48px}
-@media(max-height:700px) and (orientation:portrait) {
-  .home .menu-deck {--card-w:clamp(52px,10.5dvh,78px)}
-  .app .home {padding-block:8px 16px}
-  .home-panel {gap:9px}
-}
 /* Feedback uses a small label next to the existing local seat, without moving the board. */
 .seat-portrait {display:grid;position:relative;flex:none;line-height:0}
 .game-page .play-feedback {display:flex;align-items:center;gap:6px;min-width:0;max-width:46%;text-align:start;font-size:clamp(.68rem,2.75vw,.88rem);line-height:1.25}

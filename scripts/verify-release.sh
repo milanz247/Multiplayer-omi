@@ -17,7 +17,7 @@ grep -q 'omi.play' "$dir/app" || {
   get "$state" state
   grep -q 'omi.play' "$dir/state"
 }
-engine=$(grep -oE 'assets/higanna-[A-Za-z0-9_-]+\.wasm' "$dir/worker" | head -1)
+engine=$(grep -oE 'assets/president-[A-Za-z0-9_-]+\.wasm' "$dir/worker" | head -1)
 get "$engine" engine
 test "$(od -An -tx1 -N4 "$dir/engine" | tr -d ' ')" = 0061736d
 echo "Verified readiness, shell, multiplayer timing and offline engine: $entry"

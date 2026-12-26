@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-func TestMySQLHigannaRestart(t *testing.T) {
+func TestMySQLPresidentRestart(t *testing.T) {
 	s := mysqlTest(t)
 	a, b, c, outsider := s.player(t), s.player(t), s.player(t), s.player(t)
 	type snapshot struct {
@@ -72,12 +72,12 @@ func TestMySQLHigannaRestart(t *testing.T) {
 	at := time.UnixMilli(restored.Players[0].AwayUntil)
 	b.connect()
 	c.connect()
-	s.app.checkHigannaPresence(t.Context(), at.Add(-time.Millisecond))
+	s.app.checkPresidentPresence(t.Context(), at.Add(-time.Millisecond))
 	b.http("POST", "/president", map[string]any{"Kind": "poll", "Code": code}, 200, &restored)
 	if restored.Players[0].Bot {
 		t.Fatal("early bot")
 	}
-	s.app.checkHigannaPresence(t.Context(), at)
+	s.app.checkPresidentPresence(t.Context(), at)
 	b.http("POST", "/president", map[string]any{"Kind": "poll", "Code": code}, 200, &restored)
 	if !restored.Players[0].Bot {
 		t.Fatal("host not covered")

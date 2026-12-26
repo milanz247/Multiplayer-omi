@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-func (r *higRoom) markAway(seat int, now time.Time, left bool) {
+func (r *presidentRoom) markAway(seat int, now time.Time, left bool) {
 	p := &r.Players[seat]
 	if p.AwayUntil == 0 {
 		p.AwayUntil = now.Add(takeoverDelay).UnixMilli()
@@ -15,14 +15,14 @@ func (r *higRoom) markAway(seat int, now time.Time, left bool) {
 	r.Version++
 }
 
-func (r *higRoom) returnSeat(seat int) {
+func (r *presidentRoom) returnSeat(seat int) {
 	p := &r.Players[seat]
 	p.AwayUntil, p.Left, p.Bot = 0, false, false
 	r.offlineSince[seat] = time.Time{}
 	r.Version++
 }
 
-func (s *Server) pushHiganna(r *higRoom, skip string) {
+func (s *Server) pushPresident(r *presidentRoom, skip string) {
 	for j, id := range r.ids {
 		if id == "" || id == skip || r.Players[j].Left {
 			continue
@@ -35,15 +35,15 @@ func (s *Server) pushHiganna(r *higRoom, skip string) {
 
 // Only human seats have an ID. Do not time out a connected player thinking
 // about a move. A returning socket must poll the table to reclaim a seat.
-func (s *Server) checkHigannaPresence(ctx context.Context, now time.Time) {
-	h := &s.hig
+func (s *Server) checkPresidentPresence(ctx context.Context, now time.Time) {
+	h := &s.president
 	h.Lock()
 	defer h.Unlock()
 	for code, r := range h.rooms {
 		if h.pending[code] != nil || r.Phase == "waiting" || !now.Before(r.expires) {
 			continue
 		}
-		var next *higRoom
+		var next *presidentRoom
 		for seat, id := range r.ids {
 			p := r.Players[seat]
 			if p.Bot {
@@ -63,12 +63,12 @@ func (s *Server) checkHigannaPresence(ctx context.Context, now time.Time) {
 					continue
 				}
 				if next == nil {
-					next = cloneHigRoom(r)
+					next = clonePresidentRoom(r)
 				}
 				next.markAway(seat, r.offlineSince[seat], false)
 			} else if now.UnixMilli() >= p.AwayUntil {
 				if next == nil {
-					next = cloneHigRoom(r)
+					next = clonePresidentRoom(r)
 				}
 				next.Players[seat].Bot = true
 				next.Version++
@@ -77,11 +77,11 @@ func (s *Server) checkHigannaPresence(ctx context.Context, now time.Time) {
 		if next == nil {
 			continue
 		}
-		if err := s.saveHiganna(ctx, next); err != nil {
-			s.report("higanna_presence", err)
+		if err := s.savePresident(ctx, next); err != nil {
+			s.report("president_presence", err)
 			continue
 		}
 		h.rooms[code], h.voices[next.voiceID] = next, next
-		s.pushHiganna(next, "")
+		s.pushPresident(next, "")
 	}
 }

@@ -70,9 +70,9 @@ func TestVoiceSignalAndICE(t *testing.T) {
 	}
 }
 
-func TestHigannaVoiceMembership(t *testing.T) {
+func TestPresidentVoiceMembership(t *testing.T) {
 	now := time.Now()
-	r := &higRoom{Game: president.New("Host", 5, 1), voiceID: uuid(), ids: []string{"a", "b", "", "d"}, expires: now.Add(time.Hour)}
+	r := &presidentRoom{Game: president.New("Host", 5, 1), voiceID: uuid(), ids: []string{"a", "b", "", "d"}, expires: now.Add(time.Hour)}
 	if _, ok := r.voiceView("a", now); ok { t.Fatal("waiting room joined voice") }
 	r.Phase = "playing"
 	for _, id := range []string{"", "outsider"} {
